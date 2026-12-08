@@ -424,7 +424,7 @@
       },
       "wordmark": {
         "displayName": "Wordmark (Caveat)",
-        "purpose": "Yalnızca 'burda' adı; 40px, karşılamada 44px."
+        "purpose": "Yalnızca 'burda' adı; 40px, karşılamada 44px. Sonunda kırmızı (bad) ünlem: burda!"
       },
       "moment": {
         "displayName": "Moment (Caveat)",
