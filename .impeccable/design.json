@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T15:33:42+00:00",
+  "generatedAt": "2026-12-08T18:00:00+00:00",
   "title": "Design System: burda",
   "extensions": {
     "colorMeta": {
@@ -115,6 +115,12 @@
           "#C3CBD6",
           "#E7EFFA"
         ]
+      },
+      "ctl": {
+        "role": "neutral",
+        "displayName": "Kontrol Grisi",
+        "canonical": "#7C8698",
+        "oklch": "oklch(61.8% 0.030 262.3)"
       },
       "soft": {
         "role": "neutral",
@@ -390,7 +396,7 @@
       },
       "headline-sm": {
         "displayName": "Headline-sm",
-        "purpose": "Alt sayfa ve sınıf ayrıntı başlığı."
+        "purpose": "Alt sayfa, ders ve sınıf ayrıntı başlığı."
       },
       "title": {
         "displayName": "Title",
@@ -429,7 +435,7 @@
       {
         "name": "shadow",
         "value": "0 1px 2px rgba(15,23,41,.05),0 14px 34px -14px rgba(15,23,41,.16)",
-        "purpose": "Ortam: her beyaz kart, karo, yuvarlak ikon düğmesi, segment kabı, arama, katılımcı çipi. CSS: --shadow."
+        "purpose": "Ortam: her beyaz kart, karo, yuvarlak ikon düğmesi, segment kabı, arama, bildirim, kod alanı kutusu, bitmiş takvim etkinliği. CSS: --shadow."
       },
       {
         "name": "shadow-lg",
@@ -464,7 +470,7 @@
       {
         "name": "ring-field",
         "value": "inset 0 0 0 1.5px var(--line)",
-        "purpose": "Alan, seçim kartı, katılımcı kutusu dinlenme hâli."
+        "purpose": "Alan ve seçim kartı dinlenme hâli."
       },
       {
         "name": "ring-ghost",
@@ -536,7 +542,7 @@
       {
         "name": "chip-drop",
         "value": "drop .5s var(--spring)",
-        "purpose": "Eklenen katılımcı çipi."
+        "purpose": "Listeye düşen yeni satır ve eklenen öğe."
       },
       {
         "name": "press",
@@ -810,11 +816,21 @@
         "name": "Eş Merkezli Köşe Kuralı",
         "body": "İç yarıçap, dış yarıçaptan aradaki boşluk çıkarılarak bulunur: telefon 56px ve 10px çerçeve, ekran 46px; panel çerçevesi 42px ve 10px, pencere 32px (dar ekranda 32px ve 6px, pencere 26px); ekran 46px ve 8px boşluk, alt sayfa 38px.",
         "section": "shapes"
+      },
+      {
+        "name": "Ders ve Sınıf Kuralı",
+        "body": "Yoklama derse göre alınır. Her dersin kodu, adı, öğretim elemanı, sınıfı ve OBS ders kaydından gelen kendi öğrenci listesi vardır. Sınıf her yerde derslik demektir (B204, Amfi 1); öğrenci grubu anlamında kullanılmaz. Ders hep kodu ve adıyla, sınıf hep koduyla yazılır.",
+        "section": "overview"
+      },
+      {
+        "name": "Kontrol Sınırı Kuralı",
+        "body": "Boş onay kutusu, kapalı anahtar ve bekleyen sihirbaz adımı `ctl` (#7C8698, beyazda 3.67:1) ile çizilir. `line-2` dekoratif ayırıcıdır, kontrol sınırı değildir.",
+        "section": "colors"
       }
     ],
     "dos": [
       "**Cihazda bekleyen her kaydı amber çizgiyle göster:** geniş yüzeyde `--stripe`, küçük işarette `--stripe-hot`. Geç için düz `warn` kullan.",
-      "**Durum kelimelerini aynen kullan:** Burda, Cihazda, Gelmedi, Geç, Listede yok. Çip, karo, lejant, matris ve uygulamada aynı kelime, aynı renk, aynı doku.",
+      "**Durum kelimelerini aynen kullan:** Burda, Cihazda, Geç, Gelmedi, Mazeretli, Listede yok. Çip, karo, lejant, matris ve uygulamada aynı kelime, aynı renk, aynı doku.",
       "**Kaydın yerini dürüstçe söyle:** Telefon → Cihaz → Panel yolculuğu, eşitleme süresi, \"N kayıt cihazda\" şeridi.",
       "**Değişen ve hizalanan her rakama `.num` ver** (`font-variant-numeric: tabular-nums`).",
       "**Yeşil ve amber dolgunun üstüne `ink` koy;** açık durum zemininde `ok-ink` (#166534), `warn-ink` (#9A4A07) ya da `bad` yaz. Metin kontrastı en az 4.5:1.",
@@ -826,7 +842,8 @@
       "**Kartları kenarsız ve ortam gölgeli kur;** sınır gerekiyorsa içe halka kullan.",
       "**İkon ve illüstrasyonu satır içi SVG olarak çiz:** 24px ızgara, 1.9 çizgi, yuvarlak uç.",
       "**Durum hücrelerini yalnız renge bırakma:** her hücre ve çubuk `aria-label` ile durumu söylesin.",
-      "**Tasarımdaki bütün ad, numara ve sayıları sentetik tut** ve sayfada \"Tüm veriler sentetik\" diye belirt."
+      "**Tasarımdaki bütün ad, numara ve sayıları sentetik tut** ve sayfada \"Tüm veriler sentetik\" diye belirt.",
+      "**Dersi kodu ve adıyla yaz** (\"BM305 · Nesnelerin İnterneti\"), sınıfı koduyla (\"B204\"). Öğrenci listesi dersin OBS kaydından gelir; listeye başka yoldan giren öğrenci etiketle görünür."
     ],
     "donts": [
       "**`text-transform: uppercase` kullanma;** büyük harf gerekiyorsa `toLocaleUpperCase('tr-TR')`.",
@@ -838,7 +855,8 @@
       "**Raster görsel, fotoğraf ya da ikon fontu ekleme.**",
       "**Kartın dış kenarına çizgi çekme.**",
       "**Dinlenen ekrana süs için hareket koyma.**",
-      "**Tam öğrenci numarasını hiçbir listede gösterme.**"
+      "**Tam öğrenci numarasını hiçbir listede gösterme.**",
+      "**\"Sınıf\" kelimesini öğrenci grubu (\"BM 3-A\") anlamında kullanma;** öğrenciler derse kayıtlıdır, sınıfa değil."
     ]
   }
 }

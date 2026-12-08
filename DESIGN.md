@@ -9,6 +9,7 @@ colors:
   muted: "#566173"
   line: "#E3E8F0"
   line-2: "#D3DBE6"
+  ctl: "#7C8698"
   soft: "#F4F7FB"
   brand: "#2466F5"
   brand-d: "#1A4FDB"
@@ -247,6 +248,37 @@ components:
     backgroundColor: "{colors.card}"
     rounded: "{rounded.sheet}"
     padding: "10px 22px 22px"
+  toggle:
+    backgroundColor: "{colors.ctl}"
+    rounded: "{rounded.pill}"
+    width: "46px"
+    height: "28px"
+  toggle-on:
+    backgroundColor: "{colors.brand}"
+  checkbox:
+    backgroundColor: "{colors.card}"
+    rounded: "8px"
+    size: "24px"
+  checkbox-on:
+    backgroundColor: "{colors.brand}"
+    textColor: "{colors.card}"
+  course-code:
+    backgroundColor: "{colors.brand-s}"
+    textColor: "{colors.brand-d}"
+    rounded: "15px"
+    height: "46px"
+  calendar-event:
+    backgroundColor: "{colors.soft}"
+    textColor: "{colors.ink-2}"
+    rounded: "16px"
+    padding: "9px 11px"
+  calendar-event-live:
+    backgroundColor: "{colors.brand}"
+    textColor: "{colors.card}"
+  notification:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.item}"
+    padding: "12px 14px 12px 12px"
 ---
 
 # Design System: burda
@@ -257,7 +289,9 @@ components:
 
 burda'nın arayüzü bir sayaçtır ve sayacın tek işi doğruyu söylemektir: kaç kişi geldi, kim yok, kayıt şu an nerede. Zemin yumuşak bir buz mavisi. Üstünde büyük yarıçaplı beyaz kartlar, tek bir canlı marka mavisi ve iri, sıkı, tablo hizalı rakamlar duruyor. Yer yer koyu mürekkep bir kart dikkati tek bir sayıya toplar. Dil, kullanıcının sabitlediği referansların modern ürün dilidir: dokunsal, cömert boşluklu, gösterişsiz.
 
-İki yüzey aynı dünyayı paylaşır. Uygulama kapıda, ayakta, tek elle kullanılır: bir kahraman kart, tek bir "Yoklama ver" hapı, yüzen hap gezinme. Panel kürsüdeki dizüstünde tek bakışta okunur: beyaz kenar çubuğu, koyu canlı kart, üç durum karosu, canlı akış. Yoğunluk uygulamada seyrek, panelde orta. Durumun kelimeleri (Burda, Cihazda, Gelmedi, Geç, Listede yok) iki yüzeyde de aynı renk ve dokuyla görünür.
+İki yüzey aynı dünyayı paylaşır. Uygulama kapıda, ayakta, tek elle kullanılır: bir kahraman kart, tek bir "Yoklama ver" hapı, yüzen hap gezinme. Panel kürsüdeki dizüstünde tek bakışta okunur: beyaz kenar çubuğu, koyu canlı kart, üç durum karosu, canlı akış. Yoğunluk uygulamada seyrek, panelde orta. Durumun kelimeleri (Burda, Cihazda, Geç, Gelmedi, Mazeretli, Listede yok) iki yüzeyde de aynı renk ve dokuyla görünür.
+
+**Alan dili.** Yoklama derse göre alınır. Her dersin bir kodu (BM305), bir adı (Nesnelerin İnterneti), bir öğretim elemanı, bir sınıfı ve OBS ders kaydından gelen kendi öğrenci listesi vardır. İki dersin listesi aynı değildir: alttan alan, başka bölümden gelen ve Erasmus öğrencisi listede etiketle görünür. **Sınıf her yerde derslik demektir** (B204, A201, Amfi 1, Lab-3); öğrenci grubu anlamında kullanılmaz. Cihaz sınıfa kurulur, ders sınıfta işlenir. Arayüzde ders hep kodu ve adıyla birlikte yazılır, sınıf hep koduyla.
 
 Hareket süs değil, tek bir orkestrasyondur: alttan yükselen yoklama sayfası, "Burda!" anı, panele düşen öğrenci, yuvarlanan rakam. Kullanıcının reddettiği iki yön bu sistemin dışındadır: kavramsal metafor kostümleri (tabela, imza kâğıdı, çini, donanım paneli taklidi) ve gri SaaS tablosu.
 
@@ -277,7 +311,7 @@ Soğuk, açık bir zemin; tek doygun mavi; trafik ışığı gibi okunan üç du
 ### Primary
 - **Marka Mavisi** (`brand`, #2466F5): birincil düğme, uygulamadaki kahraman kart, etkin gezinme hapı, seçili cihaz ve hafta günü, odak halkası, imleç. Beyaz yazıyla 4.89:1.
 - **Derin Mavi** (`brand-d`, #1A4FDB): marka mavisinin üzerine gelme hâli, buz mavisi zemindeki yazı (mavi çip, etkin kenar çubuğu öğesi, ders saati rozeti), bağlantılar, kahraman CTA yazısı.
-- **Buz Mavisi Yüzey** (`brand-s`, #E8F0FF): seçili ve etkin öğenin zemini, sınıf kodu kutusu, avatar tonu, panel akışına yeni düşen satırın kısa parlaması.
+- **Buz Mavisi Yüzey** (`brand-s`, #E8F0FF): seçili ve etkin öğenin zemini, ders ve sınıf kodu kutusu, avatar tonu, panel akışına yeni düşen satırın kısa parlaması.
 
 ### Status
 Durum renkleri ikinci bir vurgu değildir; yalnızca yoklama ve cihaz durumunu taşır.
@@ -287,7 +321,8 @@ Durum renkleri ikinci bir vurgu değildir; yalnızca yoklama ve cihaz durumunu t
 - **Cihaz Amberi** (`warn`, #F59E0B): koyu kartta düz hâliyle Geç; çizgili hâliyle Cihazda.
 - **Koyu Dolgu Yeşili ve Amberi** (`ok-fill` #16A34A, `warn-fill` #D97706): beyaz zemindeki durum işaretleri (devam matrisi hücresi, hafta noktaları, ilerleme çubuğu). Beyazda 3.30:1 ve 3.19:1.
 - **Kehribar Mürekkep** (`warn-ink`, #9A4A07): amber zemin ve çizgi üstündeki yazı (krem zeminde 5.68:1, koyu çizgi bandında 4.57:1), Cihazda sayısı, "Bekliyor" eşleşme etiketi.
-- **Krem Amber** (`warn-s`, #FEF3DC): Geç çipi, panel akışındaki "Listede yok" satırı, onay bekleyen kontrol satırı.
+- **Krem Amber** (`warn-s`, #FEF3DC): Geç çipi, panel akışındaki ve yoklama listesindeki "Listede yok" satırı, onay bekleyen kontrol satırı.
+- **Mazeretli** durum rengi taşımaz: nötr çip (`soft` / `ink-2`). Devam oranına katılmaz, Gelmedi sayılmaz.
 - **Gelmedi Kırmızısı** (`bad`, #B91C1C): gelmedi, çevrimdışı, sınırda, bildirim noktası, kenar çubuğu sayaç rozeti, çıkış satırı. Hem yazı hem dolgu (beyazla 6.47:1).
 - **Gül Zemin** (`bad-s`, #FCEBEB): Gelmedi çipi, hata ikonunun dairesi, başarısız kontrol satırı.
 
@@ -298,7 +333,8 @@ Durum renkleri ikinci bir vurgu değildir; yalnızca yoklama ve cihaz durumunu t
 - **Arduvaz** (`ink-2`, #3A4557): ikincil yazı, açıklamalar, pasif kenar çubuğu öğesi.
 - **Sis** (`muted`, #566173): meta satırları, etiketler, pasif sekme. Uygulama ekranının en koyu zemininde (gradyanın üstü, #D9E6FF) bile 4.98:1.
 - **Çizgi** (`line`, #E3E8F0): kart içi 1px ayırıcı, alan kenarının içe halkası, devre dışı düğme zemini.
-- **Koyu Çizgi** (`line-2`, #D3DBE6): hayalet düğme halkası, sayfa tutamağı, boş yolculuk hattı, gelecek hafta hücresi.
+- **Koyu Çizgi** (`line-2`, #D3DBE6): hayalet düğme halkası, sayfa tutamağı, boş yolculuk hattı, gelecek hafta hücresi, iptal edilen takvim etkinliğinin halkası.
+- **Kontrol Grisi** (`ctl`, #7C8698): etkileşimli kontrolün sınırı. Kapalı anahtarın yatağı, boş onay kutusunun halkası, sihirbazdaki bekleyen adım dairesi. Beyazda 3.67:1, grafik eşiğinin üstünde. `line-2` dekoratif ayırıcıdır, kontrol sınırı olarak kullanılmaz.
 - **Yumuşak Yüzey** (`soft`, #F4F7FB): alan zemini, adım ve kontrol satırları, kurum şeridi, kenar çubuğu kullanıcı kutusu, hover zemini.
 - **Koyu Yüzeyde Sis** (`dark-muted`), **Koyu Ayırıcı** (`dark-line`), **Koyu Yüzeyde Yeşil** (`dark-ok`): koyu kartların içindeki meta yazı, ayırıcı ve çubuk yatağı, canlı ve çevrimiçi işaretleri. Derlemede `:root` değişkeni değil, tekrar eden sabit değerlerdir.
 
@@ -325,10 +361,10 @@ Durum renkleri ikinci bir vurgu değildir; yalnızca yoklama ve cihaz durumunu t
 - **Numeral-lg** (800, 64px, 0.95, -0.05em): koyu karttaki tek büyük değer (Devamım'da %88). Etkinlik önizlemesinde 56px.
 - **Numeral** (800, 44px, 1, -0.045em): durum karolarındaki sayı. Ara basamaklar: uygulama karosu 34px, özet satırı 30px, sınıf bilgisi 24px.
 - **Headline** (800, 28px, 1.1, -0.035em): panel sayfa başlığı ("Günaydın, Murat"). Uygulama karşılamada 30px, kahraman kartta 25px, canlı kart başlığında 24px.
-- **Headline-sm** (800, 22px, -0.025em): alt sayfa başlığı ("Cihaza bağlanıyor"), sınıf ayrıntı başlığı.
+- **Headline-sm** (800, 22px, -0.025em): alt sayfa başlığı ("Cihaza bağlanıyor"), ders ve sınıf ayrıntı başlığı.
 - **Title** (800, 17px, -0.015em): kart başlığı, uygulama selamı, cihaz adı.
 - **Body** (400, 16px, 1.5): paragraflar; açıklama satırları 52–54ch ile sınırlı.
-- **Body-sm** (600, 14px): meta satırları (derslik, öğretmen, tarih). Liste öğesi adları 14.5px/700.
+- **Body-sm** (600, 14px): meta satırları (sınıf, öğretim elemanı, tarih). Liste öğesi adları 14.5px/700.
 - **Button** (800, 15.5px, -0.01em): düğmeler; küçük düğme 14px.
 - **Label** (700, 12.5px): çip, karo etiketi, grup etiketi, tablo başlığı. Büyük harf yok, harf aralığı açılmaz.
 - **Caption** (600, 13px): yardım satırı, not, eşitleme bilgisi (`muted`).
@@ -346,20 +382,22 @@ Durum renkleri ikinci bir vurgu değildir; yalnızca yoklama ve cihaz durumunu t
 
 **Uygulama.** Tek sütun. Yan boşluk 18px, bölümler arası 16px, liste kartları arası 8px, iki karo yan yana (1fr 1fr, 10px aralık). Altta 104px boşluk yüzen gezinmeye ayrılır. Gün şeridi beş eşit sütun. Ana işlem (Yoklama ver) başparmak menzilinde, kahraman kartın içinde.
 
-**Panel.** 236px kenar çubuğu (12px içeride yüzen beyaz kart) ve esnek ana alan. Ana alan 24/28px iç boşluk, bölümler arası 18px, ızgaralar 16px. Oranlar: canlı ızgara 1.7fr / 1fr (canlı kart ve üç durum karosu), akış 1.35fr / 1fr, etkinlik formu 1.5fr / 1fr (önizleme yapışkan), sınıflar .9fr / 1.5fr. Bugünkü dersler dört sütun; cihazlar `auto-fill, minmax(250px, 1fr)`.
+**Panel.** 236px kenar çubuğu (12px içeride yüzen beyaz kart) ve esnek ana alan. Ana alan 24/28px iç boşluk, bölümler arası 18px, ızgaralar 16px. Oranlar: canlı ızgara 1.7fr / 1fr (canlı kart ve üç durum karosu), akış 1.35fr / 1fr, etkinlik formu 1.5fr / 1fr (önizleme yapışkan), dersler ve sınıflar liste .9fr / ayrıntı 1.5fr, yoklama listesi 1fr / 300px (düzeltme kutusu yapışkan), öğrenci .85fr / 1.6fr, ayarlar 200px alt menü / esnek. Haftalık takvim 52px saat sütunu ve beş gün, 28px yarım saat satırları (700px altında yatay kaydırılır). Bugünkü dersler dört sütun; cihazlar `auto-fill, minmax(250px, 1fr)`.
 
 **Duyarlılık.** Panel bir kapsayıcı sorgusuyla (`pf`) daralır:
-- 1080px ve altı: ızgaralar tek sütun, durum karoları yan yana üçlü, dersler iki sütun, önizleme yapışkanlığını bırakır.
+- 1080px ve altı: ızgaralar tek sütun, durum karoları yan yana üçlü, dersler iki sütun, önizleme ve düzeltme kutusu yapışkanlığını bırakır, ayarların alt menüsü yatay şeride döner, OBS sihirbazı iki sütun.
 - 760px ve altı: kenar çubuğu yatay kaydırılan bir şeride döner (yalnız etkin öğenin adı görünür; kurum şeridi ve kullanıcı kutusu gizlenir), dersler yatay kaydırılır (220px), sayaç 80px, kartlar 18px iç boşluk ve 24px yarıçap, arama tam genişlik.
 
-**Sunum sayfası.** En fazla 1240px, 32px yan boşluk (640px altında 16px), bölümler 56/72px. Telefon çerçevesi 344×740; panel çerçevesi tam genişlik.
+**Tablolar.** Dar çerçevede tablo `.tscroll` içinde yatay kaydırılır; sayfa hiçbir genişlikte yana taşmaz. Sütun sayısı az tutulur: numara adın altına, öğretim elemanı dersin altına, son giriş kişinin altına küçük satır olarak yazılır.
+
+**Sunum sayfası.** Uygulama ekranları dört grupta (İlk açılış, Yoklama anı, Dersler ve devam, Hesap), panel ekranları dört grupta (Ders günü, Planlama, Dersler ve öğrenciler, Kurum) sunulur. En fazla 1240px, 32px yan boşluk (640px altında 16px), bölümler 56/72px. Telefon çerçevesi 344×740; panel çerçevesi tam genişlik.
 
 ## Elevation & Depth
 
 Melez bir sistem: ton katmanları (buz zemin, beyaz kart, yumuşak yüzey satırı) ve tek bir ortam gölgesi. Kenar çizgisi yerine içe gölge halkası kullanılır. Mavi ya da mürekkep dolgulu yüzen öğeler altlarına daha koyu ve sıkı, negatif yayılımlı bir gölge toplar. Cihaz çerçeveleri en derin gölgeyi alır.
 
 ### Shadow Vocabulary
-- **Ortam** (`box-shadow: 0 1px 2px rgba(15,23,41,.05), 0 14px 34px -14px rgba(15,23,41,.16)`, `--shadow`): her beyaz kart, karo, yuvarlak ikon düğmesi, segment kabı, arama, katılımcı çipi.
+- **Ortam** (`box-shadow: 0 1px 2px rgba(15,23,41,.05), 0 14px 34px -14px rgba(15,23,41,.16)`, `--shadow`): her beyaz kart, karo, yuvarlak ikon düğmesi, segment kabı, arama, bildirim, kod alanı kutusu, bitmiş takvim etkinliği.
 - **Çerçeve** (`box-shadow: 0 2px 6px rgba(15,23,41,.06), 0 40px 80px -36px rgba(15,23,41,.38)`, `--shadow-lg`): telefon ve panel çerçevesi.
 - **Dolgu kaldırma** (`box-shadow: 0 18px 32px -18px rgba(15,23,41,.55)` kahraman kart; `0 16px 30px -14px rgba(15,23,41,.6)` gezinme hapı; `0 14px 26px -16px rgba(15,23,41,.55)` etkin ders karosu): yalnızca dolgulu yüzen öğeler.
 - **Alt sayfa** (`box-shadow: 0 -10px 40px -20px rgba(15,23,41,.4)`): yukarı doğru, sayfanın üst kenarı.
@@ -373,7 +411,7 @@ Melez bir sistem: ton katmanları (buz zemin, beyaz kart, yumuşak yüzey satır
 
 ## Shapes
 
-Her şey ya hap ya da büyük yuvarlak dikdörtgendir; keskin köşe yoktur. Yarıçap kapsayıcıdan içeriğe doğru küçülür: alt sayfa 38px, öne çıkan dolgulu kart 30px, panel kartı 28px, uygulama kartı 26px, karo 24px, liste öğesi 20px, adım ve seçim satırı 18px, alan 16px, iç kutu 14px, matris hücresi 9px, etiket 6px. Düğme, çip, segment, gezinme, arama ve adımlayıcı hap biçimlidir. Avatar (44 / 38 / 32px), yuvarlak ikon düğmesi (44px), yolculuk düğümü (40px) ve tik dairesi (96px) tam dairedir.
+Her şey ya hap ya da büyük yuvarlak dikdörtgendir; keskin köşe yoktur. Yarıçap kapsayıcıdan içeriğe doğru küçülür: alt sayfa 38px, öne çıkan dolgulu kart 30px, panel kartı 28px, uygulama kartı 26px, karo 24px, liste öğesi ve bildirim 20px, adım ve seçim satırı 18px, alan ve takvim etkinliği 16px, ders kodu kutusu 15px, iç kutu 14px, matris hücresi 9px, onay kutusu 8px, etiket 6px. Düğme, çip, segment, gezinme, arama, adımlayıcı ve anahtar hap biçimlidir. Avatar (44 / 38 / 32px), yuvarlak ikon düğmesi (44px), yolculuk düğümü (40px) ve tik dairesi (96px) tam dairedir.
 
 Kahraman kart ve canlı kartın sağ üst köşesinden taşan yarı saydam büyük bir halka sistemin tek dekoratif biçimidir. Çapraz çizgi her yerde 135°. İkonlar 24px ızgarada, 1.9 çizgi kalınlığında, yuvarlak uçlu satır içi SVG sembolleridir; küçük boy 16px. Cihaz illüstrasyonu tek bir SVG semboldür: yumuşak yastık gövde, buz mavisi yüz, mavi LED.
 
@@ -395,11 +433,11 @@ Dokunsal ve kendinden emin: hap biçimli, kalın yazılı, basınca hafifçe ç�
 
 ### Chips
 - **Style:** 28px hap, 12.5px/700, 11px yan boşluk; başta 7px `currentColor` nokta.
-- **Durum:** ok (`ok-s` / `ok-ink`: Burda, Bitti, Çevrimiçi), wait (`--stripe` zemin, `ink` yazı, noktasız: Cihazda), bad (`bad-s` / `bad`: Gelmedi, Çevrimdışı, Sınırda), late (`warn-s` / `warn-ink`: Geç, Güncelleme var), blue (`brand-s` / `brand-d`: Sırada, Canlı, Yayında, Bugün, ders etiketi), nötr (`soft` / `ink-2`: Cihazsız, Son gelenler).
+- **Durum:** ok (`ok-s` / `ok-ink`: Burda, Bitti, Çevrimiçi), wait (`--stripe` zemin, `ink` yazı, noktasız: Cihazda), bad (`bad-s` / `bad`: Gelmedi, Çevrimdışı, Sınırda), late (`warn-s` / `warn-ink`: Geç, Güncelleme var), blue (`brand-s` / `brand-d`: Sırada, Canlı, Yayında, Bugün, ders etiketi), nötr (`soft` / `ink-2`: Mazeretli, Listede yok, Cihazsız, Son gelenler, Yeni kayıt).
 - **Canlı:** nokta 1.6s nabız atar; yalnızca canlı yüzeylerde (bugünkü canlı ders karosu). Cihaz listesi ve bileşen sayfasında nabız durdurulur.
 - **Koyu ya da mavi zeminde:** koyu kartta yeşil %16 saydam zemin ve `dark-ok` yazı; mavi karoda mürekkep %25 saydam zemin, beyaz yazı, #4ADE80 nokta.
-- **Katılımcı çipi:** 36px beyaz hap, ortam gölgesi, sağda 26px daire içinde çıkar düğmesi; altında `muted` atama türü ("BM 4 · alttan", "Erasmus"). Sınıf çipi `brand` dolgu, düğmesi `brand-d`. "Sınıf ekle" `line-2` halkalı hayalet hap; üzerine gelince marka. Eklenen çip yaylı düşüşle gelir.
-- **Etiket:** 11.5px/700, 6px yarıçap, `brand-s` zemin, `brand-d` yazı; ad yanında atama türü ("Alttan", "BM 4").
+- **Etiket:** 11.5px/700, 6px yarıçap, `brand-s` zemin, `brand-d` yazı; öğrenci adının yanında listeye nasıl girdiği ("Alttan", "EE", "Erasmus"), takvimde tek seferlik etkinlik ("Telafi · tek sefer").
+- **Ders kodu kutusu:** 46px, 15px yarıçap, `brand-s` zemin, `brand-d` 800 yazı ("BM305"); sınıf kodu için 68px geniş varyant ("Ofis 312"). Seçili satırda `brand` zemin, beyaz yazı.
 
 ### Cards / Containers
 - **Corner Style:** panel kartı 28px, uygulama kartı 26px, karo 24px, öne çıkan dolgulu kart 30px.
@@ -419,13 +457,17 @@ Dokunsal ve kendinden emin: hap biçimli, kalın yazılı, basınca hafifçe ç�
 - **Etiket ve yardım:** etiket 13.5px/800, 8px üstte; yardım satırı 13px/500 `muted`, 6px altta.
 - **Arama:** 46px beyaz hap, ortam gölgesi; odakta 2px marka halkası. Yer tutucu #6B7586 (4.65:1).
 - **Seçim kartı:** `soft` zemin ve içe halka; sağ üstte 22px boş tik dairesi. Seçilince beyaz zemin, 2px marka halkası, mavi dolgu tik. Çoklu seçimde son seçili kart kapatılamaz.
-- **Öneri listesi:** beyaz 16px kutu, ortam gölgesi; satır üzerine gelince `soft`. Sağda maskeli numara ve sınıf.
-- **Diğer:** hafta günü düğmeleri (48×40px, 14px yarıçap, seçili `brand`), adımlayıcı (soft hap içinde 36px beyaz daireler).
-- **Error / Disabled:** alan düzeyinde hata durumu henüz yok. Katılımcı yokken oluştur düğmesi devre dışı kalır, uyarı önizlemede görünür.
+- **Diğer:** hafta günü düğmeleri (48×40px, 14px yarıçap, seçili `brand`), adımlayıcı (soft hap içinde 36px beyaz daireler; sınırda ilgili düğme devre dışı).
+- **Anahtar:** 46×28px hap; kapalıyken `ctl` yatak, açıkken `brand`. 22px beyaz topuz 0.35s `--spring` ile kayar. `role="switch"` ve `aria-checked`.
+- **Onay kutusu:** 24px, 8px yarıçap; boşken beyaz zemin ve 1.5px `ctl` içe halka, işaretliyken `brand` zemin ve beyaz tik. `role="checkbox"`. İşareti kaldırılan satır `soft` zemine geçer.
+- **Kod alanı:** altı 58px beyaz kutu, 16px yarıçap, 26px/800 rakam; etkin kutu 2px marka halkası ve yanıp sönen imleç.
+- **Durum seçici:** 2×2 ızgara, 42px, 14px yarıçap, `soft` zemin ve `line` halka; seçili düğme `ink` zemin, beyaz yazı (Burda, Geç, Mazeretli, Gelmedi).
+- **Error / Disabled:** alan düzeyinde hata durumu henüz yok. Seçili değişiklik yokken uygulama düğmesi devre dışı kalır ve "Değişiklik seçilmedi" yazar. Sınıf kapasitesi ya da cihaz sayısı yetmezse uyarı önizlemede düz `warn-s` şeritte görünür.
 
 ### Navigation
 - **Uygulama, yüzen hap:** 66px `ink` hap, ekran kenarlarından 18px içeride, koyu dolgu gölgesi. Pasif öğe 48px daire, ikon #AEB9CB, yalnızca `aria-label`. Etkin öğe `brand` hap, ikon ve 14.5px/700 etiket. Etiket yalnızca etkin öğede görünür.
-- **Panel, kenar çubuğu:** 24px yarıçaplı beyaz kart. Üstte 40px Caveat "burda", altında kurum şeridi (`soft`, 12px yarıçap, okul ikonu, 12.5px/700 kurum adı). Öğe 46px, 14px yarıçap, 15px/600 `ink-2`; üzerine gelince `soft`; etkin öğe `brand-s` zemin, `brand-d` 800. Sayaç rozeti `bad` hap. Altta kullanıcı kutusu (`soft`, 18px; avatar, ad, rol). 760px altında yatay şerit.
+- **Panel, kenar çubuğu:** 24px yarıçaplı beyaz kart. Üstte 40px Caveat "burda", altında kurum şeridi (`soft`, 12px yarıçap, okul ikonu, 12.5px/700 kurum adı). Öğe 46px, 14px yarıçap, 15px/600 `ink-2`; üzerine gelince `soft`; etkin öğe `brand-s` zemin, `brand-d` 800. Sayaç rozeti `bad` hap. Altta kullanıcı kutusu (`soft`, 18px; avatar, ad, rol). 760px altında yatay şerit. Öğeler: Bugün, Etkinlikler, Dersler, Sınıflar, Devam, Cihazlar, Ayarlar. Rol neyi gördüğünü belirler: öğretim elemanı kendi derslerini, bölüm yöneticisi bölümün derslerini ve OBS aktarımını, kurum yöneticisi sınıfları, cihazları ve kuralları.
+- **Adım noktaları:** ilk açılışta 22×6px çubuklar, geçilen adım `brand`, kalan `line-2`; `role="img"` ve "3 adımın 2'ncisi".
 - **Segmentli kontrol:** beyaz hap kap, 4px iç boşluk, ortam gölgesi; düğmeler 38px, 14px/700 `muted`. Seçili düğmenin altına `ink` bir gösterge (`.thumb`) 0.55s `--spring` ile kayar ve yazı beyaza döner. Form içinde `soft` zeminli, gölgesiz düz varyant. Uygulamanın gün şeridi aynı kayan göstergeyi 20px yarıçapla kullanır.
 
 ### Bottom Sheet
@@ -450,11 +492,32 @@ Panelin açılış ekranında en geniş sütundaki koyu kart (`ink`, 30px). Baş
 
 ### Akış ve gelmeyenler
 - **Canlı akış:** 38px avatar; ad 14.5px/700, altında maskeli numara ve yol ("eşleşmiş telefon · 1,9 sn"); sağda saniyeli saat (13px/700, tablo hizalı). Liste aşağıda maskeyle solar. Yeni satır 0.8s `--spring` ile düşer ve 2.4s içinde sönen bir `brand-s` parlaması alır.
-- **Listede yok satırı:** `warn-s` zemin, ad yanında "Listede yok · sınıf · numara", sağda koyu küçük "Derse ekle" hapı; eklenince `ok-s` / `ok-ink` "Eklendi" olur.
+- **Listede yok satırı:** `warn-s` zemin, ad yanında "Listede yok · bölüm · numara", sağda koyu küçük "Derse ekle" hapı; eklenince `ok-s` / `ok-ink` "Eklendi" olur.
 - **Henüz görünmeyen:** iki sütunlu ad listesi (32px avatar). Gelen öğrencinin adı 0.4s'de solarak küçülür ve listeden düşer. Üstte çizgili bilgi şeridi: "3 kayıt cihazda. Adlar eşitlenince listeden düşer."
 
 ### Devam matrisi
-26px hücreler, 9px yarıçap: Burda yeşil, Geç düz amber, Gelmedi kırmızı, Bugün `brand-s` zeminde 2px marka halkası, gelecek hafta boş `line-2` halka. Her hücre `role="img"` ile hafta, tarih ve durumu söyler. Ad sütunu yapışkan; satır üzerine gelince `soft`. Son sütunda 800 ağırlıklı yüzde ve gerekiyorsa "Sınırda" çipi. Üstte segmentli süzgeç (Tümü, sınıf, Sınıf dışı, Sınırda).
+26px hücreler, 9px yarıçap: Burda yeşil, Geç düz amber, Gelmedi kırmızı, Bugün `brand-s` zeminde 2px marka halkası, gelecek hafta boş `line-2` halka. Her hücre `role="img"` ile hafta, tarih ve durumu söyler. Ad sütunu yapışkan; satır üzerine gelince `soft`. Son sütunda 800 ağırlıklı yüzde ve gerekiyorsa "Sınırda" çipi. Üstte segmentli süzgeç (Tümü, Sınırda, Alttan alan).
+
+### Yoklama listesi ve düzeltme
+Bir etkinliğin bütün listesi: öğrenci (avatar, ad, etiket, altında maskeli numara ve bölüm), kayıt saati ve kaynağı ("burda-B204", "Elle · belgeli mazeret"), durum çipi, sağda "Düzelt" ya da "Derse ekle". Üstte sayılı segmentli süzgeç (Tümü 62, Burda, Geç, Gelmedi, Mazeretli, Listede yok). Seçili satır `brand-s`. Sağda yapışkan düzeltme kutusu: şu anki durum, durum seçici, gerekçe, not, Kaydet ve Vazgeç. Altta kalkan ikonlu not: kayıt silinmez, her düzeltme kim, ne zaman ve neden bilgisiyle saklanır. Kaydedilen satır kısa bir `brand-s` parlaması alır ve özet sayılar güncellenir.
+
+### Haftalık takvim
+Saat sütunu ve beş gün; bugünün başlığı `brand-d`. Etkinlik 16px yarıçaplı kutu, ders adı 13.5px/800, altında kod · sınıf · saat, en altta sonuç. Dört hâl: bitti (beyaz, ortam gölgesi, "58 / 63"), canlı (`brand` dolgu, beyaz yazı, koyu dolgu gölgesi), sırada (`brand-s` / `brand-d`), iptal (saydam, `line-2` içe halka, üstü çizili ad, iptal nedeni). Cihazsız ders nötr `soft` kutudur ve "Cihazsız, elle" der. Altta aynı dört hâlin lejantı.
+
+### Etkinlik oluştur
+Ders seçilince öğrenci listesi, sınıf, saat ve haftalık gün dersten gelir; öğrenci listesi elle kurulmaz, OBS ders kaydından okunur ve beş avatar ile sayıyla gösterilir. Sınıf yalnızca bu etkinlikler için değiştirilebilir; yardım satırı dersin asıl sınıfını söyler. Cihaz seçimi sınıftaki cihazlardan yapılır. Koyu önizleme kartı: etkinlik sayısı, ilk altı tarih, cihaz eşitleme notu; ders sınıfa sığmıyorsa ya da 80 öğrenciyi aşan derste ikinci cihaz yoksa düz `warn-s` uyarı.
+
+### Dersler ve sınıflar
+İki ekran aynı iskeleti kullanır: solda kod kutulu liste, sağda ayrıntı kartı. Ders ayrıntısı: kod ve ad, öğretim elemanı ve saat, dört değer (öğrenci, telefonu eşleşmiş, ortalama devam, işlenen hafta), sınıf ve cihaz çipleri, öğrenci tablosu ve OBS eşitleme notu. Sınıf ayrıntısı: kapasite, haftalık ders, en kalabalık ders / kapasite, cihazlar (durum çipiyle), o sınıfta işlenen dersler tablosu. Cihazı olmayan sınıf "Cihaz yok" der; oradaki dersler elle alınır.
+
+### OBS aktarımı
+Dört adımlı sihirbaz (Kaynak, Eşleştirme, Önizleme, Uygula); geçilen adım yeşil dolgu ve `ink` tik, etkin adım 2px marka halkası, bekleyen adım `ctl` halkalı daire. Özet sayılar (yeni kayıt, dersi bırakan, kaydı dondurulan, değişmeyen) ve onay kutulu değişiklik listesi: avatar, ad, numara, değişiklik çipi, ders kodu ve etkisi. Koyu karttaki "Etkisi" değişikliği ders koduna göre toplar ve geçmiş yoklamaların değişmediğini söyler.
+
+### Bildirim listesi
+Beyaz 20px kutular, 8px aralık. Solda 34px daire: kaydın panele geçmesi yeşil dolgu ve `ink` tik, hatırlatma `brand-s`, sınır uyarısı `bad-s` / `bad`, düzeltme ve telafi `soft`. Başlık 14px/800 ve aynı satırda sağda saat; okunmamış bildirimin saati `brand-d` ve önünde 7px mavi nokta. Altında 12.5px açıklama. "Bugün" ve "Daha önce" gruplarıyla.
+
+### Ayarlar
+200px alt menü ve kart içinde satırlar: solda ad ve açıklama, sağda adımlayıcı ya da anahtar. Değişiklik olunca sağ üstteki "Değişiklik yok" düğmesi maviye döner ve "Değişiklikleri kaydet" olur. Devamsızlık sınırı değişince açıklama hak sayısını yeniden yazar ("14 haftalık derste 4 hak"). Kullanıcılar tablosu: kişi (altında son giriş), rol seçici hap, kapsam; altta üç rolün ne gördüğünü anlatan kutular.
 
 ### Avatar
 Ad soyadın baş harfleri, `tr-TR` büyük harfiyle. Ton, adın karmasıyla altı çiftten seçilir: `brand-s` / `brand-d`, `ok-s` / `ok-ink`, `warn-s` / `warn-ink`, `bad-s` / `bad`, #EEE9FF / #5B3CC4, #E0F4F7 / #0E6A80. Son iki çift yalnızca avatar tonudur, başka yerde kullanılmaz. Boylar 60 / 44 / 38 / 32 / 30px.
@@ -463,7 +526,7 @@ Ad soyadın baş harfleri, `tr-TR` büyük harfiyle. Ton, adın karmasıyla alt�
 
 ### Do:
 - **Cihazda bekleyen her kaydı amber çizgiyle göster:** geniş yüzeyde `--stripe`, küçük işarette `--stripe-hot`. Geç için düz `warn` kullan.
-- **Durum kelimelerini aynen kullan:** Burda, Cihazda, Gelmedi, Geç, Listede yok. Çip, karo, lejant, matris ve uygulamada aynı kelime, aynı renk, aynı doku.
+- **Durum kelimelerini aynen kullan:** Burda, Cihazda, Geç, Gelmedi, Mazeretli, Listede yok. Çip, karo, lejant, matris ve uygulamada aynı kelime, aynı renk, aynı doku.
 - **Kaydın yerini dürüstçe söyle:** Telefon → Cihaz → Panel yolculuğu, eşitleme süresi, "N kayıt cihazda" şeridi.
 - **Değişen ve hizalanan her rakama `.num` ver** (`font-variant-numeric: tabular-nums`).
 - **Yeşil ve amber dolgunun üstüne `ink` koy;** açık durum zemininde `ok-ink` (#166534), `warn-ink` (#9A4A07) ya da `bad` yaz. Metin kontrastı en az 4.5:1.
@@ -475,6 +538,9 @@ Ad soyadın baş harfleri, `tr-TR` büyük harfiyle. Ton, adın karmasıyla alt�
 - **Kartları kenarsız ve ortam gölgeli kur;** sınır gerekiyorsa içe halka kullan.
 - **İkon ve illüstrasyonu satır içi SVG olarak çiz:** 24px ızgara, 1.9 çizgi, yuvarlak uç.
 - **Durum hücrelerini yalnız renge bırakma:** her hücre ve çubuk `aria-label` ile durumu söylesin.
+- **Dersi kodu ve adıyla yaz** ("BM305 · Nesnelerin İnterneti"), sınıfı koduyla ("B204"). Sınıf yalnızca derslik demektir.
+- **Öğrenci listesini derse bağla:** sayılar ("62 kayıtlı öğrenci") dersin OBS kaydından gelir; listeye başka yoldan giren öğrenci etiketle görünür.
+- **Elle yapılan her değişikliğin izini göster:** kaynak satırında "Elle · gerekçe", öğrenciye bildirim.
 - **Tasarımdaki bütün ad, numara ve sayıları sentetik tut** ve sayfada "Tüm veriler sentetik" diye belirt.
 
 ### Don't:
@@ -488,3 +554,5 @@ Ad soyadın baş harfleri, `tr-TR` büyük harfiyle. Ton, adın karmasıyla alt�
 - **Kartın dış kenarına çizgi çekme.**
 - **Dinlenen ekrana süs için hareket koyma.**
 - **Tam öğrenci numarasını hiçbir listede gösterme.**
+- **"Sınıf" kelimesini öğrenci grubu ("BM 3-A") anlamında kullanma;** öğrenciler derse kayıtlıdır, sınıfa değil.
+- **Kontrol sınırını `line-2` ile çizme;** onay kutusu ve kapalı anahtar `ctl` kullanır.
