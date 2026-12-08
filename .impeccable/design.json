@@ -435,7 +435,7 @@
       {
         "name": "shadow",
         "value": "0 1px 2px rgba(15,23,41,.05),0 14px 34px -14px rgba(15,23,41,.16)",
-        "purpose": "Ortam: her beyaz kart, karo, yuvarlak ikon düğmesi, segment kabı, arama, bildirim, kod alanı kutusu, bitmiş takvim etkinliği. CSS: --shadow."
+        "purpose": "Ortam: her beyaz kart, karo, yuvarlak ikon düğmesi, segment kabı, arama, bildirim, uygulama giriş alanı, bitmiş takvim etkinliği. CSS: --shadow."
       },
       {
         "name": "shadow-lg",
@@ -819,7 +819,7 @@
       },
       {
         "name": "Ders ve Sınıf Kuralı",
-        "body": "Yoklama derse göre alınır. Her dersin kodu, adı, öğretim elemanı, sınıfı ve OBS ders kaydından gelen kendi öğrenci listesi vardır. Sınıf her yerde derslik demektir (B204, Amfi 1); öğrenci grubu anlamında kullanılmaz. Ders hep kodu ve adıyla, sınıf hep koduyla yazılır.",
+        "body": "Yoklama derse göre alınır. Her dersin kodu, adı, öğretmeni, sınıfı ve kendi öğrenci listesi vardır. Liste şimdilik panelden elle girilir, OBS aktarımı sonraki aşamadadır. Sınıf her yerde derslik demektir (B204, Amfi 1); öğrenci grubu anlamında kullanılmaz. Ders hep kodu ve adıyla, sınıf hep koduyla yazılır.",
         "section": "overview"
       },
       {
@@ -843,7 +843,7 @@
       "**İkon ve illüstrasyonu satır içi SVG olarak çiz:** 24px ızgara, 1.9 çizgi, yuvarlak uç.",
       "**Durum hücrelerini yalnız renge bırakma:** her hücre ve çubuk `aria-label` ile durumu söylesin.",
       "**Tasarımdaki bütün ad, numara ve sayıları sentetik tut** ve sayfada \"Tüm veriler sentetik\" diye belirt.",
-      "**Dersi kodu ve adıyla yaz** (\"BM305 · Nesnelerin İnterneti\"), sınıfı koduyla (\"B204\"). Öğrenci listesi dersin OBS kaydından gelir; listeye başka yoldan giren öğrenci etiketle görünür."
+      "**Dersi kodu ve adıyla yaz** (\"BM305 · Nesnelerin İnterneti\"), sınıfı koduyla (\"B204\"). Öğrenci listesi dersin listesinden gelir (şimdilik elle girilir); listeye başka yoldan giren öğrenci etiketle görünür."
     ],
     "donts": [
       "**`text-transform: uppercase` kullanma;** büyük harf gerekiyorsa `toLocaleUpperCase('tr-TR')`.",

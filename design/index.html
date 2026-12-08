@@ -432,6 +432,14 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
 
 /* cihazlar */
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.netbar{display:flex;align-items:center;gap:14px 18px;flex-wrap:wrap}
+.netbar .ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--brand-s);color:var(--brand-d);flex:none}
+.netbar .tx{flex:1 1 260px;min-width:0}
+.netbar .tx b{display:block;font-size:16px;font-weight:800}
+.netbar .tx span{font-size:13px;color:var(--muted);font-weight:600}
+.netbar .kv3{display:flex;gap:10px 22px;flex-wrap:wrap}
+.netbar .kv3 small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.netbar .kv3 b{font-size:14.5px;font-weight:800;white-space:nowrap}
 .dcard2{background:#fff;border-radius:28px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
 .dcard2 .h{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .dcard2 .pic{width:72px;height:72px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(160deg,#E8F0FF,#F5F8FF)}
@@ -520,6 +528,7 @@ table.roster{width:100%;border-collapse:collapse;font-size:14px}
 .roster .m{color:var(--muted);font-size:13px}
 .pair{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ok-ink)}
 .pair.no{color:var(--warn-ink)}
+.pair.new{color:var(--brand-d)}
 .pair .i{width:15px;height:15px;stroke-width:2.4}
 .sync-note{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:600;margin-top:14px}
 
@@ -544,11 +553,12 @@ table.roster{width:100%;border-collapse:collapse;font-size:14px}
 .warn-ic .i{width:34px;height:34px}
 .checks li.w{background:var(--warn-s)}
 .checks li.w .k{background:var(--stripe-hot);color:var(--ink)}
-.near-card{background:#fff;border-radius:26px;padding:16px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center}
-.near-card .pic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--brand-s);flex:none}
-.near-card .pic svg{width:44px;height:44px}
-.near-card b{display:block;font-size:15px}
-.near-card span{font-size:13px;color:var(--muted);font-weight:600}
+.pick-card{background:#fff;border-radius:26px;padding:16px;box-shadow:var(--shadow),inset 0 0 0 2px var(--brand);display:flex;gap:12px;align-items:center}
+.pick-card .pic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand-d);flex:none}
+.pick-card > div{flex:1;min-width:0}
+.pick-card b{display:block;font-size:15px}
+.pick-card span{font-size:13px;color:var(--muted);font-weight:600}
+.pick-card .ck{color:var(--brand)}
 .me-card{display:flex;align-items:center;gap:14px;background:#fff;border-radius:26px;padding:16px;box-shadow:var(--shadow)}
 .me-card .av{width:60px;height:60px;font-size:20px;background:var(--brand);color:#fff;box-shadow:none}
 .me-card b{display:block;font-size:18px;font-weight:800;letter-spacing:-.01em}
@@ -591,11 +601,19 @@ a.btn{text-decoration:none}
 .lead h3{font-size:28px;line-height:1.08;letter-spacing:-.035em;font-weight:800;text-wrap:balance}
 .lead p{font-size:15px;color:var(--ink-2);text-wrap:pretty}
 .lead p b{color:var(--ink);font-weight:700;overflow-wrap:anywhere}
-.otp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
-.otp span{height:58px;border-radius:16px;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center;font-size:26px;font-weight:800}
-.otp span.cur{box-shadow:var(--shadow),inset 0 0 0 2px var(--brand)}
-.otp span.cur::after{content:"";width:2px;height:26px;border-radius:1px;background:var(--brand);animation:blink 1.1s steps(1) infinite}
+.afield{display:flex;flex-direction:column;gap:6px}
+.afield .lbl{font-size:13px;font-weight:700;color:var(--ink-2);padding-left:4px}
+.afield .box{display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 16px;border-radius:18px;background:#fff;box-shadow:var(--shadow);font-size:15px;font-weight:700;min-width:0}
+.afield .box > .i{color:var(--muted)}
+.afield .box.on{box-shadow:var(--shadow),inset 0 0 0 2px var(--brand)}
+.afield .box.big{min-height:62px;font-size:26px;font-weight:800;letter-spacing:.02em}
+.afield .v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.afield .v.dots{letter-spacing:.12em}
+.afield .r{margin-left:auto}
+.afield b.r{font-size:13px;font-weight:800;color:var(--brand-d)}
+.afield .cur{width:2px;height:24px;border-radius:1px;background:var(--brand);margin-left:-8px;flex:none;animation:blink 1.1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
+.gmark{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--brand-d);font-size:15px;font-weight:800;flex:none}
 .resend{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--muted)}
 .resend b{color:var(--ink-2);font-weight:700}
 .appnote{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:18px;background:#fff;box-shadow:var(--shadow);font-size:13px;font-weight:600;color:var(--ink-2)}
@@ -640,13 +658,14 @@ a.btn{text-decoration:none}
 .wlist .wd b{display:block;font-size:18px;color:var(--ink);font-weight:800}
 .wlist .wx{flex:1;min-width:0;font-size:14px;font-weight:700}
 .wlist .wx span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
-.swap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
-.swap .dv{background:#fff;border-radius:20px;padding:14px 10px 12px;box-shadow:var(--shadow);text-align:center;font-size:14px;font-weight:800}
-.swap .dv .i{width:28px;height:28px;color:var(--muted);display:block;margin:0 auto 6px}
-.swap .dv span{display:block;font-size:12px;color:var(--muted);font-weight:600}
-.swap .dv.new{box-shadow:var(--shadow),inset 0 0 0 2px var(--brand)}
-.swap .dv.new .i{color:var(--brand)}
-.swap > .i{color:var(--muted)}
+.plist{list-style:none;margin:0;padding:2px 14px;background:#fff;border-radius:24px;box-shadow:var(--shadow)}
+.plist li{display:flex;align-items:center;gap:12px;padding:12px 0}
+.plist li + li{border-top:1px solid var(--line)}
+.plist .pi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--ink-2);flex:none}
+.plist .pi.on{background:var(--ok);color:var(--ink)}
+.plist .px{flex:1;min-width:0;font-size:14.5px;font-weight:800;line-height:1.3}
+.plist .px span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
+.plist .rm{height:34px;padding:0 13px;border-radius:999px;background:var(--bad-s);color:var(--bad);font-size:12.5px;font-weight:800;flex:none}
 
 /* ---------- panel: ders ve sınıf listeleri ---------- */
 .clist .code.w{width:68px;font-size:13px;letter-spacing:-.01em}
@@ -749,6 +768,12 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
 .dl div{display:flex;justify-content:space-between;gap:12px;font-size:14px}
 .dl dt{color:var(--muted);font-weight:600;flex:none}
 .dl dd{margin:0;font-weight:700;text-align:right;min-width:0;overflow-wrap:anywhere}
+.dphones{list-style:none;margin:0;padding:0}
+.dphones li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;font-weight:700}
+.dphones li:first-child{border-top:0;padding-top:4px}
+.dphones .pi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--ink-2);flex:none}
+.dphones li > span:nth-child(2){flex:1;min-width:0}
+.dphones small{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
 .pmeta{font-size:13px;color:var(--muted);font-weight:600}
 .pmeta b{color:var(--ink)}
 .scol{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -758,7 +783,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
 .tl time{font-size:13.5px}
 .tl small{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
 
-/* ---------- panel: OBS aktarma ---------- */
+/* ---------- panel: liste ekle ---------- */
 .wiz{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .wiz li{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;background:#fff;box-shadow:var(--shadow);font-size:14px;font-weight:800;min-width:0}
 .wiz li small{display:block;font-size:12px;color:var(--muted);font-weight:600}
@@ -783,6 +808,8 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
 .subnav a{display:block;padding:11px 14px;border-radius:14px;font-size:14.5px;font-weight:600;color:var(--ink-2);text-decoration:none;white-space:nowrap}
 .subnav a:hover{background:#fff}
 .subnav a.on{background:#fff;color:var(--ink);font-weight:800;box-shadow:var(--shadow)}
+.subnav .soon{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;font-size:14.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.subnav .soon small{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink-2)}
 .setcol{display:flex;flex-direction:column;gap:16px;min-width:0}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 0;border-top:1px solid var(--line)}
 .setrow b{display:block;font-size:15px;font-weight:800}
@@ -793,7 +820,8 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
 .rolesel .i{width:15px;height:15px}
 .ctab .nx{display:block;white-space:nowrap}
 .ctab .nx b{display:block;font-weight:800}
-.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:16px}
+.rnote{margin-top:12px}
 .roles div{border-radius:18px;background:var(--soft);padding:12px 14px;font-size:13px;color:var(--ink-2);font-weight:600}
 .roles b{display:block;font-size:14px;color:var(--ink);font-weight:800;margin-bottom:2px}
 
@@ -802,7 +830,6 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
   .fix,.subnav{position:static}
   .subnav{flex-direction:row;overflow-x:auto;scrollbar-width:none}
   .wiz{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .roles{grid-template-columns:1fr}
 }
 @container pf (max-width:760px){
   .att th:nth-child(2),.att td:nth-child(2){display:none}
@@ -926,6 +953,8 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
 <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9"/></symbol>
 <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 20V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V20M3.5 20h17M14.5 12v.1"/></symbol>
 <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 4v8M8.5 6v6.5M15.5 6v7M5 10v4.5a6.5 6.5 0 0 0 13 0V9"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7 7.5 6 7.5-6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 15v1.5"/></symbol>
 </svg>
 
 <header class="top"><div class="wrap">
@@ -949,7 +978,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
     <div><h2>Öğrenci uygulaması</h2><p>Flutter ile iOS ve Android'de tek tasarım dili. Kapıda, ayakta, tek elle kullanılır; ana işlem tek dokunuş.</p></div>
     <span class="hint"><svg class="i s"><use href="#i-tap"/></svg>Bugün ekranında Yoklama ver'e dokunun</span>
   </div>
-  <header class="group"><h3>İlk açılış</h3><p>Üniversite, okul hesabı ve telefon eşleştirme. Bir kez yapılır.</p></header>
+  <header class="group"><h3>İlk açılış</h3><p>Üniversite, giriş, öğrenci numarası ve telefon eşleştirme. Bir kez yapılır.</p></header>
   <div class="phones">
   <!-- 1 karşılama -->
   <figure class="shot">
@@ -970,32 +999,50 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
         <p>Telefonun sınıftaki burda cihazına birkaç saniye bağlanır, yoklamanı bırakır ve ayrılır.</p>
         <button class="unisel"><svg class="i"><use href="#i-school"/></svg><span><small>Üniversiten</small>Kütahya Dumlupınar Üniversitesi</span><svg class="i"><use href="#i-down"/></svg></button>
         <div class="end">
-          <button class="btn blue wide">Okul hesabınla giriş yap<svg class="i"><use href="#i-arrow"/></svg></button>
-          <p class="kvkk">Devam ederek <a href="#">KVKK aydınlatma metnini</a> okuduğunu onaylarsın.</p>
+          <button class="btn blue wide"><span class="gmark" aria-hidden="true">G</span>Google ile devam et</button>
+          <button class="btn ghost wide"><svg class="i"><use href="#i-mail"/></svg>E-postayla devam et</button>
         </div>
       </div>
     </div></div>
-    <figcaption><b>Karşılama</b>Önce üniversite, sonra bir kez giriş. Okul hesabıyla giriş bir varsayım, yöntem henüz açık.</figcaption>
+    <figcaption><b>Karşılama</b>Önce üniversite, sonra bir kez giriş: Google hesabı ya da e-posta ve şifre (Firebase Authentication).</figcaption>
   </figure>
 
-  <!-- 1b giriş kodu -->
+  <!-- 1b e-postayla giriş -->
+  <figure class="shot">
+    <div class="phone"><div class="screen">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:01</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="app nonav">
+        <div class="hdr"><button class="rbtn" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button><span class="stepdots" role="img" aria-label="3 adımın 1'incisi"><i class="on"></i><i></i><i></i></span></div>
+        <div class="lead"><h3>E-postayla giriş</h3><p>İlk kez geliyorsan <b>Hesap aç</b>'ı seç.</p></div>
+        <div class="seg" data-seg><button aria-pressed="true">Giriş yap</button><button aria-pressed="false">Hesap aç</button></div>
+        <div class="afield"><span class="lbl">E-posta</span><span class="box"><svg class="i"><use href="#i-mail"/></svg><span class="v">elif.yildiz@ogr.dpu.edu.tr</span></span></div>
+        <div class="afield"><span class="lbl">Şifre</span><span class="box on"><svg class="i"><use href="#i-lock"/></svg><span class="v dots">••••••••</span><span class="cur"></span><b class="r">Göster</b></span></div>
+        <p class="resend"><span>Şifreni mi unuttun?</span><b>Sıfırla</b></p>
+        <div class="end"><button class="btn blue wide">Giriş yap<svg class="i"><use href="#i-arrow"/></svg></button></div>
+      </div>
+    </div></div>
+    <figcaption><b>E-postayla giriş</b>Google hesabı olmayan öğrenci için. Giriş ve hesap açma aynı ekranda, şifre sıfırlama e-postayla.</figcaption>
+  </figure>
+
+  <!-- 1c öğrenci numarası -->
   <figure class="shot">
     <div class="phone"><div class="screen">
       <span class="cam"></span>
       <div class="sbar"><span class="num">10:01</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
       <div class="app nonav">
         <div class="hdr"><button class="rbtn" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button><span class="stepdots" role="img" aria-label="3 adımın 2'ncisi"><i class="on"></i><i class="on"></i><i></i></span></div>
-        <div class="lead"><h3>Okul <span class="nw">e-postanı</span> doğrula</h3><p><b>elif.yildiz@ogr.dpu.edu.tr</b> adresine 6 haneli bir kod gönderdik.</p></div>
-        <div class="otp" role="group" aria-label="Doğrulama kodu, 6 haneden 4'ü girildi"><span class="num">4</span><span class="num">8</span><span class="num">1</span><span class="num">2</span><span class="cur"></span><span></span></div>
-        <p class="resend"><span>Kod gelmedi mi?</span><b class="num">0:42 sonra yeniden gönder</b></p>
-        <div class="appnote"><svg class="i"><use href="#i-shield"/></svg><span>Hesabın tek bir telefona bağlanır. Sonraki adımda bu telefonu eşleştireceğiz.</span></div>
-        <div class="end"><button class="btn blue wide" disabled>Doğrula</button></div>
+        <div class="lead"><h3>Öğrenci numaran</h3><p>Bir kez yazarsın. Dersin listesinde bu numarayla yer alırsın.</p></div>
+        <div class="afield"><span class="lbl">Öğrenci numarası</span><span class="box on big"><span class="v num">202301045</span><span class="cur"></span></span></div>
+        <div class="afield"><span class="lbl">Bölüm</span><span class="box"><svg class="i"><use href="#i-school"/></svg><span class="v">Bilgisayar Mühendisliği</span><svg class="i r"><use href="#i-down"/></svg></span></div>
+        <div class="appnote"><svg class="i"><use href="#i-alert"/></svg><span>Numara şimdilik doğrulanmaz. Yanlış yazarsan yoklaman başkasının adına düşer; dikkatli yaz.</span></div>
+        <div class="end"><button class="btn blue wide">Devam<svg class="i"><use href="#i-arrow"/></svg></button></div>
       </div>
     </div></div>
-    <figcaption><b>Giriş kodu</b>Okul e-postasına giden tek kullanımlık kod. Yöntem hâlâ açık: okulun kendi oturum açma sistemi de olabilir.</figcaption>
+    <figcaption><b>Öğrenci numarası</b>Numara doğrulanmadan kabul edilir (K1). Kurumda kayıtlıysa hesap o öğrenciye bağlanır, değilse yeni kayıt açılır.</figcaption>
   </figure>
 
-  <!-- 1c telefonu eşleştir -->
+  <!-- 1d telefonu eşleştir -->
   <figure class="shot">
     <div class="phone"><div class="screen">
       <span class="cam"></span>
@@ -1003,17 +1050,18 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
       <div class="app nonav">
         <div class="hdr"><button class="rbtn" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button><span class="stepdots" role="img" aria-label="3 adımın 3'üncüsü"><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
         <div class="keyart" aria-hidden="true"><svg class="i"><use href="#i-phone"/></svg><span class="b"><svg class="i"><use href="#i-check"/></svg></span></div>
-        <div class="lead ctr"><h3>Bu telefonu eşleştir</h3><p>Yoklamayı yalnızca bu telefon verir. Senin yerine başkası veremez.</p></div>
+        <div class="lead ctr"><h3>Bu telefonu eşleştir</h3><p>Yoklamayı eşleşmiş telefonların verir. Başka telefonunu sonra ekleyebilirsin.</p></div>
         <ul class="checks tight">
-          <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Okul hesabı doğrulandı<small>elif.yildiz@ogr.dpu.edu.tr</small></span></li>
+          <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Hesap hazır<small class="num">elif.yildiz@ogr.dpu.edu.tr · 202301045</small></span></li>
           <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Telefon anahtarı oluşturuldu<small>Anahtar bu telefondan çıkmaz</small></span></li>
-          <li><span class="k n"><svg class="i"><use href="#i-wave"/></svg></span><span>Yerel ağ izni<small>burda cihazını bulmak için</small></span><button class="mini">İzin ver</button></li>
+          <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Cihaz bilgileri indirildi<small>6 sınıfın ağ adı ve şifresi</small></span></li>
+          <li><span class="k n"><svg class="i"><use href="#i-wave"/></svg></span><span>Yerel ağ izni<small>Cihaza bağlanmak için</small></span><button class="mini">İzin ver</button></li>
           <li><span class="k n"><svg class="i"><use href="#i-bell"/></svg></span><span>Ders bildirimleri<small>İsteğe bağlı</small></span><button class="tg" role="switch" aria-checked="true" aria-label="Ders bildirimleri"></button></li>
         </ul>
         <div class="end"><button class="btn blue wide">Eşleştir ve başla<svg class="i"><use href="#i-arrow"/></svg></button></div>
       </div>
     </div></div>
-    <figcaption><b>Telefonu eşleştir</b>Hesap bu telefona bağlanır. Telefonun soracağı yerel ağ iznini önceden açıklar.</figcaption>
+    <figcaption><b>Telefonu eşleştir</b>Telefon anahtarı oluşur, cihazların ağ bilgileri iner. Telefonun soracağı yerel ağ iznini önceden açıklar.</figcaption>
   </figure>
   </div>
   <header class="group"><h3>Yoklama anı</h3><p>Bugün ekranından tek dokunuş. Her sonucun kendi ekranı var.</p></header>
@@ -1146,8 +1194,8 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
       <span class="cam"></span>
       <div class="sbar"><span class="num">10:04</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
       <div class="app" aria-hidden="true">
-        <div class="hdr"><span class="av">YA</span><div class="who"><b>Günaydın, Yiğit</b><span>Salı, 8 Aralık</span></div><span class="rbtn"><svg class="i"><use href="#i-bell"/></svg></span></div>
-        <div class="near-card"><span class="pic"><svg><use href="#dev"/></svg></span><div><b>Yakında bir burda cihazı</b><span>B204 · Nesnelerin İnterneti</span></div></div>
+        <div class="hdr"><span class="rbtn"><svg class="i"><use href="#i-back"/></svg></span><h3>Sınıfını seç</h3><span class="sp"></span></div>
+        <div class="pick-card"><span class="pic"><svg class="i"><use href="#i-door"/></svg></span><div><b>B204</b><span>Şu an: <span class="num">BM305</span> Nesnelerin İnterneti</span></div><svg class="i ck"><use href="#i-check"/></svg></div>
       </div>
       <div class="scrim"></div>
       <div class="sheet">
@@ -1165,7 +1213,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
         </div>
       </div>
     </div></div>
-    <figcaption><b>Listede yok</b>Derse atanmamış öğrencinin kaydı da tutulur. Öğretmen panelden tek dokunuşla ekler.</figcaption>
+    <figcaption><b>Listede yok</b>Bugün dersi olmayan öğrenci sınıfı listeden seçip bağlanır. Kaydı tutulur, öğretmen panelden tek dokunuşla ekler.</figcaption>
   </figure>
 
   <!-- 6 bağlanamadı -->
@@ -1239,7 +1287,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
       </div>
       <nav class="nav" aria-label="Uygulama menüsü"><a href="#uygulama" aria-label="Bugün"><svg class="i"><use href="#i-home"/></svg></a><a class="on" href="#uygulama"><svg class="i"><use href="#i-cal"/></svg>Dersler</a><a href="#uygulama" aria-label="Devamım"><svg class="i"><use href="#i-chart"/></svg></a><a href="#uygulama" aria-label="Profil"><svg class="i"><use href="#i-user"/></svg></a></nav>
     </div></div>
-    <figcaption><b>Derslerim</b>Kayıtlı olduğu dersler kod, sınıf ve öğretim elemanıyla. Alttan aldığı ders etiketlenir.</figcaption>
+    <figcaption><b>Derslerim</b>Kayıtlı olduğu dersler kod, sınıf ve öğretmeniyle. Alttan aldığı ders etiketlenir.</figcaption>
   </figure>
 
   <!-- 7b ders detayı -->
@@ -1296,7 +1344,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
     <figcaption><b>Devamım</b>Dönem boyunca devam ve sınıra yaklaşan ders. Uyarı kartı tek renkli, tek cümle.</figcaption>
   </figure>
   </div>
-  <header class="group"><h3>Hesap</h3><p>Profil ve telefon değiştirme.</p></header>
+  <header class="group"><h3>Hesap</h3><p>Profil ve eşleşmiş telefonlar.</p></header>
   <div class="phones">
   <!-- 9 profil -->
   <figure class="shot">
@@ -1306,49 +1354,46 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
       <div class="app">
         <div class="hdr"><h3 style="text-align:left;font-size:24px;letter-spacing:-.03em">Profil</h3><button class="rbtn" aria-label="Bildirimler"><svg class="i"><use href="#i-bell"/></svg></button></div>
         <div class="me-card"><span class="av">EY</span><div><b>Elif Yıldız</b><span>Bilgisayar Mühendisliği · <span class="num">2023•••045</span></span><span>Kütahya Dumlupınar Üniversitesi</span></div></div>
-        <div class="paired"><span class="c"><svg class="i"><use href="#i-phone"/></svg></span><div><b>Bu telefon eşleşti</b><span>Hızlı yoklama açık · 6 Ekim'den beri</span></div></div>
+        <div class="paired"><span class="c"><svg class="i"><use href="#i-phone"/></svg></span><div><b>Bu telefon eşleşti</b><span>Hızlı yoklama açık · 2 Aralık'tan beri</span></div></div>
         <ul class="rows">
+          <li><svg class="i"><use href="#i-phone"/></svg>Telefonlarım<span class="num">2</span></li>
+          <li><svg class="i"><use href="#i-mail"/></svg>Giriş<span>Google</span></li>
           <li><svg class="i"><use href="#i-globe"/></svg>Dil<span>Türkçe</span></li>
           <li><svg class="i"><use href="#i-bell"/></svg>Bildirimler<span>Açık</span></li>
-          <li><svg class="i"><use href="#i-phone"/></svg>Telefonu değiştir</li>
-          <li><svg class="i"><use href="#i-shield"/></svg>KVKK aydınlatma metni</li>
           <li class="out"><svg class="i"><use href="#i-logout"/></svg>Çıkış yap</li>
         </ul>
       </div>
       <nav class="nav" aria-label="Uygulama menüsü"><a href="#uygulama" aria-label="Bugün"><svg class="i"><use href="#i-home"/></svg></a><a href="#uygulama" aria-label="Dersler"><svg class="i"><use href="#i-cal"/></svg></a><a href="#uygulama" aria-label="Devamım"><svg class="i"><use href="#i-chart"/></svg></a><a class="on" href="#uygulama"><svg class="i"><use href="#i-user"/></svg>Profil</a></nav>
     </div></div>
-    <figcaption><b>Profil</b>Bölüm, numara ve telefon eşleşmesi. Telefon değişirse eşleşme yenilenir.</figcaption>
+    <figcaption><b>Profil</b>Bölüm, numara, eşleşmiş telefonlar ve giriş yöntemi.</figcaption>
   </figure>
 
-  <!-- 9b telefonu değiştir -->
+  <!-- 9b telefonlarım -->
   <figure class="shot">
     <div class="phone"><div class="screen plain">
       <span class="cam"></span>
       <div class="sbar"><span class="num">18:40</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
       <div class="app nonav">
-        <div class="hdr"><button class="rbtn" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button><h3>Telefonu değiştir</h3><span class="sp"></span></div>
-        <div class="lead"><h3 style="font-size:24px">Hesabın başka bir telefonla eşleşmiş</h3><p>Bu telefona geçersen yoklamayı artık buradan verirsin.</p></div>
-        <div class="swap">
-          <div class="dv"><svg class="i"><use href="#i-phone"/></svg>iPhone 13<span>6 Ekim'den beri</span></div>
-          <svg class="i"><use href="#i-arrow"/></svg>
-          <div class="dv new"><svg class="i"><use href="#i-phone"/></svg>Bu telefon<span>Pixel 8</span></div>
-        </div>
-        <ul class="checks tight">
-          <li><span class="k n"><svg class="i"><use href="#i-logout"/></svg></span><span>Eski telefonun oturumu kapanır<small>Oradan yoklama verilemez</small></span></li>
-          <li><span class="k n"><svg class="i"><use href="#i-users"/></svg></span><span>Öğretmenlerin değişikliği görür<small>Kayıtlarının yanında yazar</small></span></li>
-          <li><span class="k n"><svg class="i"><use href="#i-clock"/></svg></span><span>Bu dönem 2 hakkın var<small>Kaybolan telefon da sayılır</small></span></li>
+        <div class="hdr"><button class="rbtn" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button><h3>Telefonlarım</h3><span class="sp"></span></div>
+        <div class="lead"><h3 style="font-size:24px">Yoklamayı bu telefonlardan verirsin</h3><p>Başka bir telefona giriş yapıp eşleştirmen yeterli.</p></div>
+        <ul class="plist">
+          <li><span class="pi on"><svg class="i"><use href="#i-phone"/></svg></span><span class="px">Pixel 8<span>Bu telefon · 2 Aralık'tan beri</span></span><span class="chip blue">Yeni</span></li>
+          <li><span class="pi"><svg class="i"><use href="#i-phone"/></svg></span><span class="px">iPhone 13<span>6 Ekim'den beri · son yoklama dün</span></span><button class="rm">Kaldır</button></li>
         </ul>
-        <div class="end"><button class="btn blue wide">Bu telefona geç</button><button class="btn ghost wide">Vazgeç</button></div>
+        <ul class="checks tight">
+          <li><span class="k n"><svg class="i"><use href="#i-x"/></svg></span><span>Kaldırılan telefon yoklama veremez<small>Kaybolan telefonu buradan kaldır</small></span></li>
+          <li><span class="k n"><svg class="i"><use href="#i-users"/></svg></span><span>Yeni telefon öğretmenine görünür<small>14 gün "Yeni telefon" etiketiyle</small></span></li>
+        </ul>
       </div>
     </div></div>
-    <figcaption><b>Telefonu değiştir</b>Hesap tek telefona bağlı. Geçiş açıkça söylenir, öğretmen görür, dönemde sınırlıdır.</figcaption>
+    <figcaption><b>Telefonlarım</b>Bir öğrencinin birden çok telefonu olabilir. Yeni telefon giriş yapıp eşleşir, kaybolan telefon buradan kaldırılır.</figcaption>
   </figure>
   </div>
 </section>
 
 <section class="block" id="panel">
   <div class="block-head">
-    <div><h2>Web paneli</h2><p>Öğretim elemanı kürsüdeki dizüstünden açar. Bölüm yöneticisi dersleri ve öğrenci listelerini, kurum yöneticisi sınıfları ve cihazları yönetir. Açılış ekranı bugünkü dersler ve canlı yoklama.</p></div>
+    <div><h2>Web paneli</h2><p>Öğretmen kürsüdeki dizüstünden açar, danışman öğrencilerinin devamını izler. Bölüm yöneticisi dersleri ve öğrenci listelerini, kurum yöneticisi sınıfları ve cihazları, admin kurumları yönetir. Açılış ekranı bugünkü dersler ve canlı yoklama.</p></div>
     <span class="hint"><svg class="i s"><use href="#i-sync"/></svg>Canlı kart birkaç saniyede bir güncelleniyor</span>
   </div>
 
@@ -1367,7 +1412,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
         <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
         <a href="#p-ayarlar"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
-        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretmen</span></div></div>
       </aside>
       <div class="main">
         <div class="ptop">
@@ -1433,7 +1478,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
         <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
         <a href="#p-ayarlar"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
-        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretmen</span></div></div>
       </aside>
       <div class="main">
         <div class="ptop">
@@ -1490,7 +1535,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
         <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
         <a href="#p-ayarlar"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
-        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretmen</span></div></div>
       </aside>
       <div class="main">
         <div class="ptop">
@@ -1542,7 +1587,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
         <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
         <a href="#p-ayarlar"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
-        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretmen</span></div></div>
       </aside>
       <div class="main">
         <div class="ptop">
@@ -1556,7 +1601,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
               <div class="inp"><svg class="i"><use href="#i-book"/></svg><select id="f-ders" style="appearance:none"><option value="BM305">BM305 · Nesnelerin İnterneti</option><option value="BM303">BM303 · Veri Yapıları</option><option value="BM307">BM307 · Gömülü Sistemler Lab</option></select><svg class="i"><use href="#i-down"/></svg></div>
             </div>
             <div class="fld"><span class="lb">Öğrenciler</span>
-              <div class="rsum"><span class="avs" data-avs aria-hidden="true"></span><div><b><span class="num" data-k="total">62</span> öğrenci</b><span>Dersin listesi · OBS ders kayıtları, bugün <span class="num">06:00</span></span></div><a href="#p-dersler">Listeyi gör</a></div>
+              <div class="rsum"><span class="avs" data-avs aria-hidden="true"></span><div><b><span class="num" data-k="total">62</span> öğrenci</b><span>Dersin listesi · elle girildi, son değişiklik dün</span></div><a href="#p-dersler">Listeyi gör</a></div>
               <p class="help">Liste dersten gelir. Listede olmayan biri yoklama verirse kaydı tutulur, siz onaylarsınız.</p>
             </div>
             <div class="fld"><label for="f-ad">Etkinlik adı</label>
@@ -1602,7 +1647,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
     </div></div>
   </div>
 
-  <header class="group"><h3>Dersler ve öğrenciler</h3><p>Ders kodları, öğrenci listeleri, OBS aktarımı ve devam.</p></header>
+  <header class="group"><h3>Dersler ve öğrenciler</h3><p>Ders kodları, elle girilen öğrenci listeleri, öğrenci ve devam.</p></header>
   <!-- P dersler -->
   <div class="pframe" id="p-dersler">
     <p class="pcap"><b>Dersler</b>Ders kodu, sınıfı ve öğrenci listesi</p>
@@ -1622,7 +1667,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
       <div class="main">
         <div class="ptop">
           <div class="t"><h3>Dersler</h3><span>Bilgisayar Mühendisliği · 2026 Güz · 12 ders · 638 ders kaydı</span></div>
-          <a class="btn ghost sm" href="#p-obs"><svg class="i s"><use href="#i-sync"/></svg>OBS'den aktar</a>
+          <a class="btn ghost sm" href="#p-aktar"><svg class="i s"><use href="#i-users"/></svg>Liste ekle</a>
           <button class="btn blue sm"><svg class="i s"><use href="#i-plus"/></svg>Ders ekle</button>
         </div>
         <div class="clsgrid">
@@ -1638,16 +1683,16 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
             <p class="sl">Sınıf ve cihaz</p>
             <div class="tags" data-d="room"></div>
             <table class="roster"><thead><tr><th scope="col">Öğrenci</th><th scope="col" class="hide-s">Bölüm</th><th scope="col">Telefon</th><th scope="col">Devam</th></tr></thead><tbody data-roster></tbody></table>
-            <p class="sync-note"><svg class="i s"><use href="#i-sync"/></svg><span>OBS ders kayıtlarıyla eşitlendi · bugün <span class="num">06:00</span> · ilk 6 öğrenci gösteriliyor</span></p>
+            <p class="sync-note"><svg class="i s"><use href="#i-users"/></svg><span>Liste elle girildi · son değişiklik dün <span class="num">16:20</span>, Ayşe Demir · ilk 6 öğrenci gösteriliyor</span></p>
           </div>
         </div>
       </div>
     </div></div>
   </div>
 
-  <!-- P OBS aktarma -->
-  <div class="pframe" id="p-obs">
-    <p class="pcap"><b>OBS'den aktar</b>Ders kayıtlarındaki değişiklikleri önizleme</p>
+  <!-- P liste ekle -->
+  <div class="pframe" id="p-aktar">
+    <p class="pcap"><b>Liste ekle</b>Yapıştırılan ya da CSV ile gelen ders kayıtlarını önizleme</p>
     <div class="bezel"><div class="pwin">
       <aside class="side">
         <span class="logo">burda</span>
@@ -1663,13 +1708,13 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
       </aside>
       <div class="main">
         <div class="ptop">
-          <div class="t"><h3>OBS'den aktar</h3><span>Ders kayıtları · Bilgisayar Mühendisliği · 2026 Güz</span></div>
+          <div class="t"><h3>Öğrenci listesi ekle</h3><span>Ders kayıtları · Bilgisayar Mühendisliği · 2026 Güz</span></div>
           <button class="btn ghost sm">Vazgeç</button>
           <button class="btn blue sm" data-oapply><span><span class="num" data-o="n">6</span> değişikliği uygula</span></button>
         </div>
         <ol class="wiz">
-          <li class="ok"><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Kaynak<small>OBS · her gece <span class="num">06:00</span></small></span></li>
-          <li class="ok"><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Eşleştirme<small>Öğrenci numarası ve ders kodu</small></span></li>
+          <li class="ok"><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Kaynak<small>CSV · bm_2026_guz.csv</small></span></li>
+          <li class="ok"><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Sütunlar<small>Ders kodu, numara, ad soyad</small></span></li>
           <li class="on"><span class="k num">3</span><span>Önizleme<small>6 değişiklik</small></span></li>
           <li><span class="k num">4</span><span>Uygula<small>Cihazlara eşitlemede gider</small></span></li>
         </ol>
@@ -1677,8 +1722,8 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
           <div class="card">
             <div class="sumrow">
               <div class="sum"><b class="num">4</b><span>Yeni ders kaydı</span></div>
-              <div class="sum"><b class="num">1</b><span>Dersi bırakan</span></div>
-              <div class="sum"><b class="num">1</b><span>Kaydı dondurulan</span></div>
+              <div class="sum"><b class="num">2</b><span>Listeden çıkan</span></div>
+              <div class="sum"><b class="num">1</b><span>Yeni öğrenci kaydı</span></div>
               <div class="sum"><b class="num">632</b><span>Değişmeyen kayıt</span></div>
             </div>
             <ul class="diff" data-diff></ul>
@@ -1690,10 +1735,11 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
               <li>BM305<span>+2 öğrenci</span></li>
               <li>BM303<span>+1, −1 öğrenci</span></li>
               <li>BM205<span>+1 öğrenci, alttan</span></li>
-              <li>4 ders<span>−1 öğrenci, dondurma</span></li>
+              <li>4 ders<span>−1 öğrenci</span></li>
             </ul>
             <div class="ssid"><svg class="i"><use href="#i-device"/></svg><span>Gelecek etkinliklerin listeleri cihazlara bir sonraki eşitlemede gider.</span></div>
-            <div class="ssid"><svg class="i"><use href="#i-shield"/></svg><span>Geçmiş yoklamalar değişmez. Dersi bırakanın kayıtları saklanır.</span></div>
+            <div class="ssid"><svg class="i"><use href="#i-shield"/></svg><span>Geçmiş yoklamalar değişmez. Listeden çıkanın kayıtları saklanır.</span></div>
+            <div class="ssid"><svg class="i"><use href="#i-sync"/></svg><span>OBS aktarımı sonraki aşamada. O zamana dek listeler buradan girilir.</span></div>
           </aside>
         </div>
       </div>
@@ -1702,7 +1748,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
 
   <!-- P öğrenci -->
   <div class="pframe" id="p-ogrenci">
-    <p class="pcap"><b>Öğrenci</b>Danışman görünümü: dersler, telefon ve kayıtlar</p>
+    <p class="pcap"><b>Öğrenci</b>Danışman görünümü: dersler, telefonlar ve kayıtlar</p>
     <div class="bezel"><div class="pwin">
       <aside class="side">
         <span class="logo">burda</span>
@@ -1714,7 +1760,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
         <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
         <a href="#p-ayarlar"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
-        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretmen · Danışman</span></div></div>
       </aside>
       <div class="main">
         <div class="ptop">
@@ -1727,12 +1773,17 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
             <dl class="dl">
               <div><dt>Bölüm</dt><dd>Bilgisayar Mühendisliği</dd></div>
               <div><dt>Numara</dt><dd class="num">2023•••045</dd></div>
-              <div><dt>E-posta</dt><dd>elif.yildiz@ogr.dpu.edu.tr</dd></div>
-              <div><dt>Kaynak</dt><dd>OBS · bugün <span class="num">06:00</span></dd></div>
+              <div><dt>Giriş</dt><dd>Google · elif.yildiz@ogr.dpu.edu.tr</dd></div>
+              <div><dt>Kaynak</dt><dd>Ders listesi · Ayşe Demir</dd></div>
             </dl>
-            <div class="paired"><span class="c"><svg class="i"><use href="#i-phone"/></svg></span><div><b>Telefon eşleşti</b><span>iPhone 13 · 6 Ekim'den beri</span></div></div>
-            <p class="pmeta">Bu dönem telefon değişikliği <b class="num">0 / 2</b></p>
-            <button class="btn ghost sm">Eşleşmeyi sıfırla</button>
+            <div>
+              <p class="sl">Telefonları</p>
+              <ul class="dphones">
+                <li><span class="pi"><svg class="i"><use href="#i-phone"/></svg></span><span>Pixel 8<small>2 Aralık'ta eşleşti · son yoklama bugün</small></span><span class="chip blue">Yeni telefon</span></li>
+                <li><span class="pi"><svg class="i"><use href="#i-phone"/></svg></span><span>iPhone 13<small>6 Ekim'de eşleşti · son yoklama dün</small></span></li>
+              </ul>
+            </div>
+            <p class="pmeta">Bu numaraya bağlı hesap <b class="num">1</b> · Numara uygulamada yazıldı, doğrulanmadı</p>
           </div>
           <div class="scol">
             <div class="card">
@@ -1774,7 +1825,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
         <a class="on" href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
         <a href="#p-ayarlar"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
-        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretmen</span></div></div>
       </aside>
       <div class="main">
         <div class="ptop">
@@ -1798,7 +1849,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
     </div></div>
   </div>
 
-  <header class="group"><h3>Kurum</h3><p>Sınıflar (derslikler), cihazlar, kurallar ve roller.</p></header>
+  <header class="group"><h3>Kurum</h3><p>Sınıflar (derslikler), cihazlar ve ağ bilgileri, kurallar ve roller.</p></header>
   <!-- P sınıflar (derslikler) -->
   <div class="pframe" id="p-sinif">
     <p class="pcap"><b>Sınıflar</b>Derslikler, kapasite, cihaz ve oradaki dersler</p>
@@ -1863,6 +1914,16 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
           <div class="t"><h3>Cihazlar</h3><span>6 cihaz · 5'i çevrimiçi · 1'inde bekleyen kayıt</span></div>
           <div class="seg" data-seg><button aria-pressed="true">Tümü</button><button aria-pressed="false">Yayında</button><button aria-pressed="false">Sorunlu</button></div>
           <button class="btn blue sm"><svg class="i s"><use href="#i-plus"/></svg>Cihaz ekle</button>
+        </div>
+        <div class="card netbar">
+          <span class="ic"><svg class="i"><use href="#i-wifi"/></svg></span>
+          <div class="tx"><b>Cihaz ağı</b><span>Her cihazın sınıfı, ağ adı ve WPA2 şifresi öğrenci uygulamalarına iner. Uygulama sınıftaki cihaza bu bilgilerle bağlanır.</span></div>
+          <div class="kv3">
+            <div><small>Ağ adı</small><b>burda-sınıf kodu</b></div>
+            <div><small>Şifre</small><b>•••••••• · Güz 2026</b></div>
+            <div><small>Uygulamalara indi</small><b class="num">bugün 06:00</b></div>
+          </div>
+          <button class="btn ghost sm"><svg class="i s"><use href="#i-gear"/></svg>Ağ ayarları</button>
         </div>
         <div class="dgrid">
           <article class="dcard2">
@@ -1930,7 +1991,7 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
             </div>
             <div class="ft"><span class="num">v0.4.2</span><a href="#p-cihaz">Ayrıntı</a></div>
           </article>
-          <button class="dadd"><span class="pl"><svg class="i"><use href="#i-plus"/></svg></span><b>Cihaz ekle</b><span>USB ile bağla, sınıfı seç, ağ adı kendiliğinden verilir.</span></button>
+          <button class="dadd"><span class="pl"><svg class="i"><use href="#i-plus"/></svg></span><b>Cihaz ekle</b><span>USB ile bağla, sınıfı seç. Ağ adı ve şifre verilir, uygulamalara iner.</span></button>
         </div>
       </div>
     </div></div>
@@ -1958,28 +2019,72 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
           <button class="btn blue sm" data-ssave disabled>Değişiklik yok</button>
         </div>
         <div class="setgrid">
-          <nav class="subnav" aria-label="Ayar bölümleri"><a class="on" href="#p-ayarlar">Yoklama kuralları</a><a href="#p-ayarlar">Kullanıcılar ve roller</a><a href="#p-obs">OBS bağlantısı</a><a href="#p-cihaz">Cihaz ağı</a><a href="#p-ayarlar">Veri ve KVKK</a></nav>
+          <nav class="subnav" aria-label="Ayar bölümleri"><a class="on" href="#p-ayarlar">Yoklama kuralları</a><a href="#p-ayarlar">Kullanıcılar ve roller</a><a href="#p-cihaz">Cihaz ağı</a><a href="#p-aktar">Öğrenci listeleri</a><span class="soon">OBS bağlantısı<small>Yakında</small></span></nav>
           <div class="setcol">
             <section class="card" aria-labelledby="h-rules">
               <div class="card-h"><h4 id="h-rules">Yoklama kuralları</h4><span class="chip">Bölümler kendi derslerinde değiştirebilir</span></div>
               <div class="setrow"><div><b>Pencere açılışı</b><span>Ders başlamadan önce</span></div><div class="stepper" data-sv="open" data-v="10" data-min="0" data-max="30" data-step="5" data-fmt="# dk"><button data-d="-1" aria-label="Azalt"><svg class="i s"><use href="#i-minus"/></svg></button><output class="num">10 dk</output><button data-d="1" aria-label="Artır"><svg class="i s"><use href="#i-plus"/></svg></button></div></div>
               <div class="setrow"><div><b>Geç sayılma</b><span>Dersin başından sonra</span></div><div class="stepper" data-sv="late" data-v="15" data-min="5" data-max="30" data-step="5" data-fmt="# dk"><button data-d="-1" aria-label="Azalt"><svg class="i s"><use href="#i-minus"/></svg></button><output class="num">15 dk</output><button data-d="1" aria-label="Artır"><svg class="i s"><use href="#i-plus"/></svg></button></div></div>
               <div class="setrow"><div><b>Devamsızlık sınırı</b><span data-svh>14 haftalık derste 4 hak</span></div><div class="stepper" data-sv="limit" data-v="30" data-min="10" data-max="50" data-step="5" data-fmt="%#"><button data-d="-1" aria-label="Azalt"><svg class="i s"><use href="#i-minus"/></svg></button><output class="num">%30</output><button data-d="1" aria-label="Artır"><svg class="i s"><use href="#i-plus"/></svg></button></div></div>
-              
               <div class="setrow"><div><b>Sınır uyarısı</b><span>Son hak kalınca öğrenciye bildirim gider.</span></div><button class="tg" role="switch" aria-checked="true" aria-label="Sınır uyarısı"></button></div>
-              <div class="setrow"><div><b>Geçmişi düzeltme</b><span>Öğretim elemanı en fazla 14 gün geriye düzeltebilir.</span></div><button class="tg" role="switch" aria-checked="true" aria-label="Geçmişi düzeltme"></button></div>
-              <div class="setrow"><div><b>Telefon değişikliği</b><span>Öğrenci başına, bir dönemde</span></div><div class="stepper" data-sv="phone" data-v="2" data-min="0" data-max="5" data-step="1" data-fmt="# kez"><button data-d="-1" aria-label="Azalt"><svg class="i s"><use href="#i-minus"/></svg></button><output class="num">2 kez</output><button data-d="1" aria-label="Artır"><svg class="i s"><use href="#i-plus"/></svg></button></div></div>
+              <div class="setrow"><div><b>Geçmişi düzeltme</b><span>Öğretmen en fazla 14 gün geriye düzeltebilir.</span></div><button class="tg" role="switch" aria-checked="true" aria-label="Geçmişi düzeltme"></button></div>
             </section>
             <section class="card" aria-labelledby="h-users">
               <div class="card-h"><h4 id="h-users">Kullanıcılar ve roller</h4><button class="btn ghost sm"><svg class="i s"><use href="#i-plus"/></svg>Kişi davet et</button></div>
               <div class="tscroll"><table class="ctab" style="min-width:560px"><thead><tr><th scope="col">Kişi</th><th scope="col">Rol</th><th scope="col">Kapsam</th></tr></thead><tbody data-users></tbody></table></div>
               <div class="roles">
-                <div><b>Kurum yöneticisi</b>Sınıflar, cihazlar, bölümler ve bu kurallar.</div>
-                <div><b>Bölüm yöneticisi</b>Bölümün dersleri, ders listeleri ve OBS aktarımı.</div>
-                <div><b>Öğretim elemanı</b>Kendi dersleri, etkinlikleri ve yoklama düzeltmeleri.</div>
+                <div><b>Kurum yöneticisi</b>Bölümler, sınıflar, cihazlar ve ağ bilgileri, bu kurallar.</div>
+                <div><b>Bölüm yöneticisi</b>Bölümün dersleri, öğrenci listeleri ve etkinlikleri.</div>
+                <div><b>Öğretmen</b>Kendi dersleri, etkinlikleri, yoklama düzeltmeleri. Derse öğrenci ekler.</div>
+                <div><b>Danışman</b>Danışmanı olduğu öğrencilerin devamı, telefonları ve hesapları. Düzeltme yapmaz.</div>
               </div>
+              <p class="pmeta rnote">Bir kişinin birden çok rolü olabilir. Kurumları açan ve kurum yöneticisini atayan <b>Admin</b> rolü burda ekibindedir.</p>
             </section>
           </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <header class="group"><h3>Sistem</h3><p>Admin görünümü: kurumlar ve kurum yöneticileri.</p></header>
+  <!-- P kurumlar (admin) -->
+  <div class="pframe" id="p-kurumlar">
+    <p class="pcap"><b>Kurumlar</b>Admin görünümü, bütün sistem</p>
+    <div class="bezel"><div class="pwin">
+      <aside class="side">
+        <span class="logo">burda</span>
+        <span class="tenant"><svg class="i s"><use href="#i-globe"/></svg>Bütün kurumlar</span>
+        <a class="on" href="#p-kurumlar"><svg class="i"><use href="#i-school"/></svg><span class="l">Kurumlar</span></a>
+        <a href="#p-kurumlar"><svg class="i"><use href="#i-users"/></svg><span class="l">Kullanıcılar</span></a>
+        <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span></a>
+        <a href="#p-ayarlar"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
+        <div class="me"><span class="av" style="background:var(--ink)">DA</span><div><b>Deniz Arslan</b><span>Admin</span></div></div>
+      </aside>
+      <div class="main">
+        <div class="ptop">
+          <div class="t"><h3>Kurumlar</h3><span>3 kurum · 8 cihaz · 1.287 öğrenci</span></div>
+          <label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Kurum ara" aria-label="Kurum ara"></label>
+          <button class="btn blue sm"><svg class="i s"><use href="#i-plus"/></svg>Kurum aç</button>
+        </div>
+        <div class="formgrid">
+          <div class="card">
+            <div class="tscroll"><table class="ctab" style="min-width:560px"><thead><tr><th scope="col">Kurum</th><th scope="col">Kurum yöneticisi</th><th scope="col">Cihaz</th><th scope="col">Öğrenci</th><th scope="col">Durum</th></tr></thead><tbody>
+              <tr><td><b>Kütahya Dumlupınar Üniversitesi</b><small>dpu · 4 bölüm · 6 sınıf</small></td><td>Hakan Şen<small>Son giriş bugün</small></td><td class="num">6</td><td class="num">1.240</td><td><span class="chip ok"><span class="d"></span>Etkin</span></td></tr>
+              <tr><td><b>burda Demo</b><small>demo · 1 bölüm · 2 sınıf</small></td><td>Deniz Arslan<small>Admin</small></td><td class="num">2</td><td class="num">47</td><td><span class="chip blue"><span class="d"></span>Demo</span></td></tr>
+              <tr><td><b>Örnek Meslek Yüksekokulu</b><small>omyo · bölüm girilmedi</small></td><td>Selin Kara<small>Davet gönderildi</small></td><td class="num">0</td><td class="num">0</td><td><span class="chip late"><span class="d"></span>Kurulumda</span></td></tr>
+            </tbody></table></div>
+          </div>
+          <aside class="prev">
+            <small>Kurum aç</small>
+            <p class="big"><b class="num">4</b><span>adım</span></p>
+            <ul class="dates">
+              <li>Ad ve kısa kod<span>ör. dpu</span></li>
+              <li>Kurum yöneticisi<span>e-posta daveti</span></li>
+              <li>Bölüm, sınıf, cihaz<span>kurum yöneticisi girer</span></li>
+              <li>Dersler ve listeler<span>bölüm yöneticisi girer</span></li>
+            </ul>
+            <div class="ssid"><svg class="i"><use href="#i-shield"/></svg><span>Her kurumun verisi ayrı tutulur. Kurum kullanıcıları yalnızca kendi kurumunu görür.</span></div>
+          </aside>
         </div>
       </div>
     </div></div>
@@ -2296,7 +2401,9 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
     const list = c === 'BM305' ? R305 : Array.from({ length: 6 }, (_, k) => names[(i * 5 + k) % 20]);
     $('[data-roster]', Dz).innerHTML = list.map(s => {
       const ok = s === 'Elif Yıldız' || hash(s + c) % 7 !== 0, pct = s === 'Elif Yıldız' && c === 'BM305' ? 100 : 70 + hash(s + c) % 31;
-      return `<tr><td><span class="nm">${av(s)}<span class="nx">${s}${alt(s)}<small class="num">${masked(s)}</small></span></span></td><td class="m hide-s">${DEPT(s)}</td><td><span class="pair${ok ? '' : ' no'}"><svg class="i"><use href="#${ok ? 'i-check' : 'i-clock'}"/></svg>${ok ? 'Eşleşti' : 'Bekliyor'}</span></td><td class="num">%${pct}</td></tr>`;
+      const ph = s === 'Elif Yıldız' ? '<span class="pair new"><svg class="i"><use href="#i-phone"/></svg>Yeni telefon</span>'
+        : `<span class="pair${ok ? '' : ' no'}"><svg class="i"><use href="#${ok ? 'i-check' : 'i-clock'}"/></svg>${ok ? 'Eşleşti' : 'Bekliyor'}</span>`;
+      return `<tr><td><span class="nm">${av(s)}<span class="nx">${s}${alt(s)}<small class="num">${masked(s)}</small></span></span></td><td class="m hide-s">${DEPT(s)}</td><td>${ph}</td><td class="num">%${pct}</td></tr>`;
     }).join('');
   }
   dlist.addEventListener('click', e => { const b = e.target.closest('button'); if (b) course(Number(b.dataset.i)); });
@@ -2392,15 +2499,15 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
   $('[data-lf]', Lf).addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (!b) return; lf = b.dataset.f; lfilter(); });
   pick($('tr[data-n="Can Demir"]', att));
 
-  /* ---------- panel: OBS aktarma ---------- */
-  const Ob = $('#p-obs');
+  /* ---------- panel: liste ekle ---------- */
+  const Ob = $('#p-aktar');
   const DIFF = [
     ['Zeynep Kurt', '2026•••118', 'Yeni kayıt', 'i-plus', 'BM305', 'Ekle-bırak haftasında kaydoldu. Gelecek 3 etkinliğin listesine girer.'],
-    ['Marta Novak', 'Erasmus', 'Yeni kayıt', 'i-plus', 'BM305', 'Erasmus öğrencisi. Telefon eşleşmesi bekleniyor.'],
+    ['Marta Novak', 'Erasmus', 'Yeni öğrenci', 'i-user', 'BM305', 'Kurumda kaydı yoktu, öğrenci kaydı açılır. Uygulamada numarasını yazınca hesabı bağlanır.'],
     ['Ece Şimşek', '2023•••219', 'Yeni kayıt', 'i-plus', 'BM303', 'Gelecek 4 etkinliğin listesine girer.'],
     ['Ahmet Polat', '2022•••087', 'Yeni kayıt', 'i-plus', 'BM205', 'Alttan alıyor, listede etiketlenir.'],
-    ['Mert Çelik', '2023•••311', 'Dersi bıraktı', 'i-minus', 'BM303', 'Gelecek etkinliklerden çıkar, geçmiş kayıtları kalır.'],
-    ['Burak Yılmaz', '2021•••402', 'Kayıt donduruldu', 'i-clock', '4 ders', 'Bütün derslerinden çıkar, geçmiş kayıtları kalır.']
+    ['Mert Çelik', '2023•••311', 'Listeden çıktı', 'i-minus', 'BM303', 'Dosyada yok. Gelecek etkinliklerden çıkar, geçmiş kayıtları kalır.'],
+    ['Burak Yılmaz', '2021•••402', 'Listeden çıktı', 'i-minus', '4 ders', 'Hiçbir derste yok. Dört dersin gelecek etkinliklerinden çıkar, geçmiş kayıtları kalır.']
   ];
   const diff = $('[data-diff]', Ob);
   diff.innerHTML = DIFF.map(([n, no, k, ic, c, eff]) => `<li><button class="cb" role="checkbox" aria-checked="true" aria-label="${n}, ${low(k)}: uygula"><svg class="i"><use href="#i-check"/></svg></button>${av(n)}<span class="who"><b>${n}</b><span class="num">${no}</span></span><span class="chg"><span class="chip"><svg class="i"><use href="#${ic}"/></svg>${k}</span><span class="num">${c}</span></span><span class="eff">${eff}</span></li>`).join('');
@@ -2430,8 +2537,8 @@ dl.dl{margin:0;display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--l
   });
   $$('.tg', Ay).forEach(t => t.addEventListener('click', dirty));
   ssave.addEventListener('click', () => { ssave.disabled = true; ssave.textContent = 'Kaydedildi'; });
-  const USERS = [['Hakan Şen', 'Kurum yöneticisi', 'Tüm kurum', 'bugün 09:12'], ['Ayşe Demir', 'Bölüm yöneticisi', 'Bilgisayar Mühendisliği', 'bugün 08:40'], ['Dr. Murat Kaya', 'Öğretim elemanı', 'Bilgisayar Mühendisliği', 'bugün 10:04'], ['Dr. Selin Aktaş', 'Öğretim elemanı', 'Bilgisayar Mühendisliği', 'dün'], ['Dr. Kemal Ünal', 'Öğretim elemanı', 'Bilgisayar, Elektrik-Elektronik', '3 gün önce'], ['Dr. Okan Er', 'Öğretim elemanı', 'Bilgisayar Mühendisliği', 'Davet gönderildi']];
-  $('[data-users]', Ay).innerHTML = USERS.map(([n, r, s, l]) => `<tr><td><span class="nm">${av(n.replace('Dr. ', ''))}<span class="nx"><b>${n}</b><small>${l === 'Davet gönderildi' ? l : 'Son giriş ' + l}</small></span></span></td><td><span class="rolesel">${r}<svg class="i"><use href="#i-down"/></svg></span></td><td>${s}</td></tr>`).join('');
+  const USERS = [['Hakan Şen', ['Kurum yöneticisi'], 'Tüm kurum', 'bugün 09:12'], ['Ayşe Demir', ['Bölüm yöneticisi', 'Öğretmen'], 'Bilgisayar Mühendisliği', 'bugün 08:40'], ['Dr. Murat Kaya', ['Öğretmen', 'Danışman'], 'Bilgisayar Mühendisliği · 18 danışan', 'bugün 10:04'], ['Dr. Selin Aktaş', ['Öğretmen'], 'Bilgisayar Mühendisliği', 'dün'], ['Dr. Kemal Ünal', ['Öğretmen', 'Danışman'], 'Bilgisayar, Elektrik-Elektronik · 22 danışan', '3 gün önce'], ['Dr. Okan Er', ['Öğretmen'], 'Bilgisayar Mühendisliği', 'Davet gönderildi']];
+  $('[data-users]', Ay).innerHTML = USERS.map(([n, r, s, l]) => `<tr><td><span class="nm">${av(n.replace('Dr. ', ''))}<span class="nx"><b>${n}</b><small>${l === 'Davet gönderildi' ? l : 'Son giriş ' + l}</small></span></span></td><td><span class="rolesel">${r.join(', ')}<svg class="i"><use href="#i-down"/></svg></span></td><td>${s}</td></tr>`).join('');
 })();
 </script>
 </body>
