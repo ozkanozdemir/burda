@@ -214,6 +214,7 @@ h2{font-size:clamp(28px,3.2vw,42px);line-height:1.08;letter-spacing:-.035em;font
 .checks li .k .i{width:14px;height:14px;stroke-width:3}
 .checks li.x{background:var(--bad-s)}
 .checks li.x .k{background:var(--bad);color:#fff}
+.checks li .k.n{background:#fff;color:var(--ink-2);box-shadow:inset 0 0 0 1.5px var(--line-2)}
 .checks li a{margin-left:auto;font-size:13px;font-weight:700}
 </style>
 <style>
@@ -247,7 +248,7 @@ h2{font-size:clamp(28px,3.2vw,42px);line-height:1.08;letter-spacing:-.035em;font
 .lang{display:flex;padding:3px;border-radius:999px;background:#fff;box-shadow:var(--shadow)}
 .lang button{width:40px;height:32px;border-radius:999px;font-size:13px;font-weight:800;color:var(--muted)}
 .lang button[aria-pressed="true"]{background:var(--brand);color:#fff}
-.stage{position:relative;height:250px;display:grid;place-items:center;margin:10px 0 6px}
+.stage{position:relative;height:214px;display:grid;place-items:center;margin:10px 0 6px}
 .stage .halo{position:absolute;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle,#FFFFFF 0%,rgba(255,255,255,0) 70%)}
 .stage .orb{position:absolute;border-radius:50%;border:1.5px solid rgba(36,102,245,.22)}
 .stage svg.dev{width:178px;height:178px;position:relative;z-index:1;filter:drop-shadow(0 26px 22px rgba(26,79,219,.22))}
@@ -299,7 +300,7 @@ h2{font-size:clamp(28px,3.2vw,42px);line-height:1.08;letter-spacing:-.035em;font
 .chip.late{background:var(--warn-s);color:var(--warn-ink)}
 .chip.blue{background:var(--brand-s);color:var(--brand-d)}
 .chip.live .d{animation:pulse 1.6s var(--ease) infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}100%{box-shadow:0 0 0 8px rgba(34,197,94,0)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}100%{box-shadow:0 0 0 8px color-mix(in srgb,currentColor 0%,transparent)}}
 
 /* bugün */
 .lessons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -310,13 +311,13 @@ h2{font-size:clamp(28px,3.2vw,42px);line-height:1.08;letter-spacing:-.035em;font
 .les.on{background:var(--brand);color:#fff;box-shadow:0 14px 26px -16px rgba(15,23,41,.55)}
 .les.on .tm,.les.on span{color:#fff}
 .les.on .chip{background:rgba(15,23,41,.25);color:#fff}
-.les.on .chip .d{background:#4ADE80}
+.les.on .chip .d{background:#4ADE80;color:#4ADE80}
 .livegrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px}
 .livecard{background:var(--ink);color:#fff;border-radius:30px;padding:26px 28px 24px;display:flex;flex-direction:column;gap:18px;position:relative;overflow:hidden}
 .livecard::after{content:"";position:absolute;right:-110px;top:-110px;width:320px;height:320px;border-radius:50%;border:40px solid rgba(255,255,255,.035);box-shadow:0 0 0 46px rgba(255,255,255,.02)}
 .livecard > *{position:relative;z-index:1}
 .livecard .r1{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-.livecard h4{font-size:24px;letter-spacing:-.025em;font-weight:800;margin-top:12px}
+.livecard h4{font-size:24px;letter-spacing:-.025em;font-weight:800}
 .livecard .meta{font-size:14px;color:#B4BFD0;font-weight:600;margin-top:2px}
 .livecard .chip.live{background:rgba(34,197,94,.16);color:#86EFAC}
 .win{text-align:right;flex:none}
@@ -325,7 +326,7 @@ h2{font-size:clamp(28px,3.2vw,42px);line-height:1.08;letter-spacing:-.035em;font
 .count{display:flex;align-items:baseline;gap:10px}
 .count .n{font-size:104px;font-weight:800;letter-spacing:-.055em;line-height:.85}
 .count .of{font-size:40px;font-weight:800;color:#7E8BA3;letter-spacing:-.03em}
-.count .lbl{font-family:var(--script);font-size:40px;color:#fff;margin-left:6px}
+.count .lbl{font-size:20px;font-weight:700;color:#C8D1DE;margin-left:4px}
 .stack{position:relative;height:16px;border-radius:999px;overflow:hidden;background:#26324B;--a:71%;--b:75.8%}
 .stack i{position:absolute;inset:0;transition:clip-path .9s var(--ease)}
 .stack .s-ok{background:var(--ok);clip-path:inset(0 calc(100% - var(--a)) 0 0)}
@@ -471,6 +472,124 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
 .kit .rowc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .kit .navdemo{position:static;width:100%;max-width:300px}
 
+/* kayan seçim göstergesi */
+.seg,.days{position:relative}
+.seg > button,.days > button{position:relative;z-index:1}
+.thumb{position:absolute;left:0;top:0;z-index:0;border-radius:999px;background:var(--ink);transition:transform .55s var(--spring);pointer-events:none}
+.days .thumb{border-radius:20px}
+.has-thumb > button[aria-pressed="true"]{background:transparent}
+/* canlı sayaç */
+.count .n{display:inline-block}
+.count .n.roll{animation:roll .7s var(--spring)}
+@keyframes roll{0%{transform:translateY(.24em);opacity:.1;filter:blur(4px)}100%{transform:none;opacity:1;filter:none}}
+.livecard .meta .pd{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);color:var(--ok);margin-right:9px;vertical-align:1px}
+/* hareket yalnızca etkileşimli telefonda ve canlı panelde */
+.phone:not([data-flow]) *{animation-play-state:paused!important}
+#p-cihaz .chip.live .d,#bilesenler .chip.live .d{animation:none}
+.phone:not([data-flow]) .radar i:nth-child(1){animation-delay:-1.3s}
+.phone:not([data-flow]) .radar i:nth-child(2){animation-delay:-.6s}
+.phone:not([data-flow]) .radar i:nth-child(3){animation-delay:-1.9s}
+.sl{font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:8px}
+.tag{display:inline-block;font-style:normal;font-size:11.5px;font-weight:700;color:var(--brand-d);background:var(--brand-s);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+
+/* kurum ve sınıflar */
+.tenant{display:flex;align-items:center;gap:8px;margin:-6px 0 14px;padding:9px 10px;border-radius:12px;background:var(--soft);font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.tenant .i{color:var(--brand)}
+.clsgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.5fr);gap:16px;align-items:start}
+.clist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.clist button{width:100%;display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;background:#fff;box-shadow:var(--shadow);text-align:left;transition:box-shadow .2s}
+.clist button:hover{box-shadow:var(--shadow),inset 0 0 0 1.5px var(--line-2)}
+.clist button[aria-pressed="true"]{box-shadow:var(--shadow),inset 0 0 0 2px var(--brand)}
+.clist .code{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand-d);font-weight:800;font-size:14.5px;flex:none}
+.clist button[aria-pressed="true"] .code{background:var(--brand);color:#fff}
+.clist b{display:block;font-size:15px;font-weight:800}
+.clist .who{min-width:0}
+.clist .who span{font-size:12.5px;color:var(--muted);font-weight:600}
+.clist .cnt{margin-left:auto;text-align:right;font-weight:800;font-size:15px}
+.clist .cnt small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.cdet .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.cdet h4{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.cdet .hd p{font-size:13.5px;color:var(--muted);font-weight:600;margin-top:2px}
+.facts{display:flex;gap:32px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:16px}
+.facts b{display:block;font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+.facts > div > span{font-size:12.5px;color:var(--muted);font-weight:600}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+table.roster{width:100%;border-collapse:collapse;font-size:14px}
+.roster th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:700;padding:0 8px 8px}
+.roster td{padding:8px;border-top:1px solid var(--line);font-weight:600;white-space:nowrap}
+.roster .nm{display:flex;align-items:center;gap:10px}
+.roster .av{width:32px;height:32px;font-size:12px;box-shadow:none}
+.roster .m{color:var(--muted);font-size:13px}
+.pair{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ok-ink)}
+.pair.no{color:var(--warn-ink)}
+.pair .i{width:15px;height:15px;stroke-width:2.4}
+.sync-note{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:600;margin-top:14px}
+
+/* katılımcılar */
+.part{border-radius:20px;background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--line);padding:14px}
+.pchips{display:flex;gap:6px;flex-wrap:wrap}
+.pchips + .sl{margin-top:14px}
+.pchip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:5px 5px 5px 13px;border-radius:999px;background:#fff;box-shadow:var(--shadow);font-size:13.5px;font-weight:700;animation:drop .5s var(--spring) both}
+.pchip em{font-style:normal;font-weight:600;color:var(--muted)}
+.pchip.cls{background:var(--brand);color:#fff}
+.pchip button{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--ink-2)}
+.pchip.cls button{background:var(--brand-d);color:#fff}
+.pchip button .i{width:13px;height:13px;stroke-width:2.6}
+.padd{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--line-2);font-size:13.5px;font-weight:700;color:var(--ink-2)}
+.padd:hover{box-shadow:inset 0 0 0 1.5px var(--brand);color:var(--brand-d)}
+.padd[hidden]{display:none}
+.psearch{margin-top:12px}
+.psearch .inp{background:#fff}
+.sugg{list-style:none;margin:6px 0 0;padding:6px;border-radius:16px;background:#fff;box-shadow:var(--shadow)}
+.sugg[hidden]{display:none}
+.sugg button{width:100%;display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;text-align:left;font-size:14px;font-weight:700}
+.sugg button:hover,.sugg button:focus-visible{background:var(--soft)}
+.sugg .av{width:30px;height:30px;font-size:11.5px;box-shadow:none}
+.sugg .m{margin-left:auto;font-size:12.5px;color:var(--muted);font-weight:600}
+.pv-part{font-size:14px;font-weight:600;color:#D5DCE7;margin-top:-6px}
+.pv-warn{display:flex;gap:10px;align-items:flex-start;background:var(--warn-s);color:var(--ink);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700}
+.pv-warn[hidden]{display:none}
+
+/* listede yok */
+.feed li.unl{background:var(--warn-s)}
+.feed .addbtn{height:30px;padding:0 12px;border-radius:999px;background:var(--ink);color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap}
+.feed .addbtn:disabled{background:var(--ok-s);color:var(--ok-ink);cursor:default}
+
+/* uygulama: üniversite seçimi, listede yok, profil */
+.unisel{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;margin-top:14px;border-radius:18px;background:#fff;box-shadow:var(--shadow);text-align:left}
+.unisel .i{color:var(--brand)}
+.unisel span{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.3}
+.unisel small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.unisel .i:last-child{color:var(--muted)}
+[data-sheet="unlisted"] .st-warn{display:flex}
+[data-sheet="unlisted"] .sheet{--top:178px}
+.warn-ic{width:76px;height:76px;border-radius:50%;margin:8px auto 14px;display:grid;place-items:center;background:var(--stripe);color:var(--ink)}
+.warn-ic .i{width:34px;height:34px}
+.checks li.w{background:var(--warn-s)}
+.checks li.w .k{background:var(--stripe-hot);color:var(--ink)}
+.near-card{background:#fff;border-radius:26px;padding:16px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center}
+.near-card .pic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--brand-s);flex:none}
+.near-card .pic svg{width:44px;height:44px}
+.near-card b{display:block;font-size:15px}
+.near-card span{font-size:13px;color:var(--muted);font-weight:600}
+.me-card{display:flex;align-items:center;gap:14px;background:#fff;border-radius:26px;padding:16px;box-shadow:var(--shadow)}
+.me-card .av{width:60px;height:60px;font-size:20px;background:var(--brand);color:#fff;box-shadow:none}
+.me-card b{display:block;font-size:18px;font-weight:800;letter-spacing:-.01em}
+.me-card > div > span{font-size:13px;color:var(--muted);font-weight:600;display:block}
+.paired{display:flex;align-items:center;gap:12px;border-radius:24px;padding:14px 16px;background:var(--ok-s)}
+.paired .c{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:var(--ink);flex:none}
+.paired b{display:block;font-size:15px}
+.paired span{font-size:13px;color:var(--ink-2);font-weight:600}
+.rows{list-style:none;margin:0;padding:4px 14px;background:#fff;border-radius:24px;box-shadow:var(--shadow)}
+.rows li{display:flex;align-items:center;gap:12px;padding:12px 0;font-size:14.5px;font-weight:700}
+.rows li + li{border-top:1px solid var(--line)}
+.rows li .i{color:var(--ink-2)}
+.rows li span{margin-left:auto;font-size:13px;color:var(--muted);font-weight:600}
+.rows li.out{color:var(--bad)} .rows li.out .i{color:var(--bad)}
+.next .tag{margin-left:0;margin-top:3px}
+@container pf (max-width:1080px){ .clsgrid{grid-template-columns:1fr} }
+@container pf (max-width:760px){ .side .tenant{display:none} .roster .hide-s{display:none} }
+
 /* ---------- yanıt verme ---------- */
 @container pf (max-width:1080px){
   .livegrid{grid-template-columns:1fr}
@@ -501,7 +620,7 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
   .livecard h4{font-size:20px}
   .feed .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .count .n{font-size:80px}
-  .count .lbl{font-size:32px}
+  .count .lbl{font-size:17px}
   .row3,.devs{grid-template-columns:1fr}
   .absent{grid-template-columns:1fr}
   .card{padding:18px;border-radius:24px}
@@ -573,6 +692,10 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
 <symbol id="i-signal" viewBox="0 0 24 24"><path d="M5 18v-2M10 18v-5M15 18v-8M20 18V7"/></symbol>
 <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 18.5v.1M8.6 15a4.8 4.8 0 0 1 6.8 0M5.6 11.6a9 9 0 0 1 12.8 0M2.8 8.4a13.4 13.4 0 0 1 18.4 0"/></symbol>
 <symbol id="i-bat" viewBox="0 0 24 24"><rect x="3" y="8" width="16" height="9" rx="2.5"/><path d="M21.5 11v3"/><rect x="5.5" y="10.5" width="9" height="4" rx="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><path d="M3 19c.9-3 3.2-4.6 6-4.6s5.1 1.6 6 4.6M15.5 5.4a3.2 3.2 0 0 1 0 6.2M17.6 14.6c1.7.6 2.8 2 3.4 4.4"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.2 2.3 3.2 5 3.2 8s-1 5.7-3.2 8c-2.2-2.3-3.2-5-3.2-8s1-5.7 3.2-8z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9"/></symbol>
 <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 4v8M8.5 6v6.5M15.5 6v7M5 10v4.5a6.5 6.5 0 0 0 13 0V9"/></symbol>
 </svg>
 
@@ -585,9 +708,9 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
 <main>
 <div class="wrap">
 <section class="intro">
-  <h1>Sınıfa gir, yoklaman <span class="logo">burda</span>.</h1>
+  <h1>Derse gir, yoklaman <span class="logo">burda</span>.</h1>
   <div>
-    <p>Öğrenci uygulaması ve web paneli için ekranlar. Telefon sınıftaki burda cihazına birkaç saniye bağlanır, yoklamayı bırakır ve ayrılır. Panel geleni anında gösterir.</p>
+    <p>Üniversiteler için yoklama. Telefon derslikteki burda cihazına birkaç saniye bağlanır, yoklamayı bırakır ve ayrılır. Panel geleni anında gösterir. Bir derse bir veya daha fazla sınıf ve sınıf dışından tek tek öğrenci atanır.</p>
     <p>İkinci telefondaki Yoklama ver düğmesi ve paneldeki canlı kart çalışıyor. İsimler, numaralar ve sayılar sentetiktir.</p>
   </div>
 </section>
@@ -614,16 +737,16 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
           <span class="float" style="left:-4px;top:34px"><span class="c"><svg class="i"><use href="#i-check"/></svg></span>Burda · <span class="num">10:02</span></span>
           <span class="float" style="right:-4px;bottom:30px"><span class="c b"><svg class="i"><use href="#i-cloudoff"/></svg></span>İnternet gerekmez</span>
         </div>
-        <h3>Sınıfa gir, yoklamanı tek dokunuşla ver.</h3>
-        <p>Telefonun sınıftaki burda cihazına birkaç saniye bağlanır, yoklamanı bırakır ve ayrılır.</p>
-        <span class="inst"><svg class="i s"><use href="#i-school"/></svg>Kütahya Dumlupınar Üniversitesi</span>
+        <h3>Derse gir, yoklamanı tek dokunuşla ver.</h3>
+        <p>Telefonun derslikteki burda cihazına birkaç saniye bağlanır, yoklamanı bırakır ve ayrılır.</p>
+        <button class="unisel"><svg class="i"><use href="#i-school"/></svg><span><small>Üniversiten</small>Kütahya Dumlupınar Üniversitesi</span><svg class="i"><use href="#i-down"/></svg></button>
         <div class="end">
           <button class="btn blue wide">Okul hesabınla giriş yap<svg class="i"><use href="#i-arrow"/></svg></button>
           <p class="kvkk">Devam ederek <a href="#">KVKK aydınlatma metnini</a> okuduğunu onaylarsın.</p>
         </div>
       </div>
     </div></div>
-    <figcaption><b>Karşılama</b>Okul hesabıyla bir kez giriş. Telefon cihazla eşleşir, sonraki yoklamalar hızlanır.</figcaption>
+    <figcaption><b>Karşılama</b>Önce üniversite, sonra bir kez giriş. Okul hesabıyla giriş bir varsayım, yöntem henüz açık.</figcaption>
   </figure>
 
   <!-- 2 bugün: etkileşimli -->
@@ -650,8 +773,8 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
             <div class="taken"><span class="ok"><svg class="i"><use href="#i-check"/></svg></span><span>Yoklaman alındı · <span class="num">10:02</span></span><button data-reset>Baştan</button></div>
           </div>
           <div class="tiles">
-            <div class="tile"><small>Devam</small><p class="big num">%86</p><div class="weeks" aria-label="Son 10 hafta"><i></i><i></i><i class="l"></i><i></i><i class="a"></i><i></i><i></i><i></i><i></i><i></i></div></div>
-            <div class="tile"><small>Devamsızlık hakkı</small><p class="big num">2<sub>/4</sub></p><div class="dots4" aria-label="4 haktan 2'si kullanıldı"><i class="u"></i><i class="u"></i><i></i><i></i></div></div>
+            <div class="tile"><small>Devam</small><p class="big num">%88</p><div class="weeks" aria-label="Son 10 hafta"><i></i><i></i><i class="l"></i><i></i><i class="a"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+            <div class="tile"><small>Veri Yapıları hakkı</small><p class="big num">3<sub>/4</sub></p><div class="dots4" aria-label="4 devamsızlık hakkından 3'ü kullanıldı"><i class="u"></i><i class="u"></i><i class="u"></i><i></i></div></div>
           </div>
         </div>
         <nav class="nav" aria-label="Uygulama menüsü"><a class="on" href="#uygulama"><svg class="i"><use href="#i-home"/></svg>Bugün</a><a href="#uygulama" aria-label="Dersler"><svg class="i"><use href="#i-cal"/></svg></a><a href="#uygulama" aria-label="Devamım"><svg class="i"><use href="#i-chart"/></svg></a><a href="#uygulama" aria-label="Profil"><svg class="i"><use href="#i-user"/></svg></a></nav>
@@ -715,7 +838,7 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
         </div>
       </div>
     </div></div>
-    <figcaption><b>Bağlanıyor</b>Üç adım, birkaç saniye. Eşleşmiş telefonda ilk adım bir saniyenin altında.</figcaption>
+    <figcaption><b>Bağlanıyor</b>Üç adım. Eşleşmiş telefonda hepsi iki saniye kadar sürer.</figcaption>
   </figure>
 
   <!-- 4 burda! -->
@@ -748,30 +871,34 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
     <figcaption><b>Burda!</b>Başarı anı. Altta kaydın yolculuğu: telefonda, cihazda ya da panelde.</figcaption>
   </figure>
 
-  <!-- 5 devamım -->
+  <!-- 5 listede yok -->
   <figure class="shot">
-    <div class="phone"><div class="screen plain">
+    <div class="phone" data-sheet="unlisted"><div class="screen">
       <span class="cam"></span>
-      <div class="sbar"><span class="num">10:05</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
-      <div class="app">
-        <div class="hdr"><button class="rbtn" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button><h3>Devamım</h3><button class="rbtn" aria-label="Süz"><svg class="i"><use href="#i-filter"/></svg></button></div>
-        <div class="seg" data-seg><button aria-pressed="true">Bu dönem</button><button aria-pressed="false">Geçen dönem</button></div>
-        <div class="dcard">
-          <div class="r"><div><small>Devam oranın</small><p class="huge num">%86</p></div><p class="of num">26 / 30<small>ders</small></p></div>
-          <div class="bars" aria-label="Haftalık devam, 14 hafta">
-            <i style="height:100%"></i><i style="height:100%"></i><i class="l" style="height:67%"></i><i style="height:100%"></i><i class="a" style="height:34%"></i><i style="height:100%"></i><i style="height:100%"></i><i class="l" style="height:67%"></i><i style="height:100%"></i><i style="height:100%"></i><i style="height:100%"></i><i class="f" style="height:18%"></i><i class="f" style="height:18%"></i><i class="f" style="height:18%"></i>
-          </div>
-          <div class="bars-x"><span>29 Eyl</span><span>Bu hafta</span><span>29 Ara</span></div>
-        </div>
-        <div class="risk"><span class="ic"><svg class="i"><use href="#i-alert"/></svg></span><div><b>Veri Yapıları: sınırdasın</b><span>4 devamsızlık hakkının 3'ünü kullandın.</span></div></div>
-        <ul class="courses">
-          <li><div class="h">Nesnelerin İnterneti<span class="num">11 / 11</span></div><div class="meter"><i style="width:100%"></i></div></li>
-        </ul>
+      <div class="sbar"><span class="num">10:04</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="app" aria-hidden="true">
+        <div class="hdr"><span class="av">YA</span><div class="who"><b>Günaydın, Yiğit</b><span>Salı, 8 Aralık</span></div><span class="rbtn"><svg class="i"><use href="#i-bell"/></svg></span></div>
+        <div class="near-card"><span class="pic"><svg><use href="#dev"/></svg></span><div><b>Yakında bir burda cihazı</b><span>B204 · Nesnelerin İnterneti</span></div></div>
       </div>
-      <nav class="nav" aria-label="Uygulama menüsü"><a href="#uygulama" aria-label="Bugün"><svg class="i"><use href="#i-home"/></svg></a><a href="#uygulama" aria-label="Dersler"><svg class="i"><use href="#i-cal"/></svg></a><a class="on" href="#uygulama"><svg class="i"><use href="#i-chart"/></svg>Devamım</a><a href="#uygulama" aria-label="Profil"><svg class="i"><use href="#i-user"/></svg></a></nav>
+      <div class="scrim"></div>
+      <div class="sheet">
+        <span class="grab"></span>
+        <div class="st st-warn">
+          <div class="warn-ic"><svg class="i"><use href="#i-hand"/></svg></div>
+          <h4>Kaydın alındı, listede yoksun</h4>
+          <p class="sub">Bu dersin katılımcıları arasında değilsin. Öğretmenin seni eklerse devamına işlenir.</p>
+          <ul class="checks">
+            <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span><span>Kayıt cihazda · <span class="num">10:04</span></span></li>
+            <li><span class="k n"><svg class="i"><use href="#i-book"/></svg></span><span>Ders: Nesnelerin İnterneti · B204</span></li>
+            <li class="w"><span class="k"><svg class="i"><use href="#i-clock"/></svg></span><span>Öğretmen onayı bekleniyor</span></li>
+          </ul>
+          <div class="end"><button class="btn dark wide">Tamam</button></div>
+        </div>
+      </div>
     </div></div>
-    <figcaption><b>Devamım</b>Dönem boyunca devam ve sınıra yaklaşan ders. Uyarı kartı tek renkli, tek cümle.</figcaption>
+    <figcaption><b>Listede yok</b>Derse atanmamış öğrencinin kaydı da tutulur. Öğretmen panelden tek dokunuşla ekler.</figcaption>
   </figure>
+
 
   <!-- 6 bağlanamadı -->
   <figure class="shot">
@@ -788,7 +915,7 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
         <div class="st st-err">
           <div class="err-ic"><svg class="i"><use href="#i-wifioff"/></svg></div>
           <h4>burda-B204 bulunamadı</h4>
-          <p class="sub">Cihaz yalnızca ders saatinde ve sınıf içinde yayın yapar. Aşağıdakini düzeltip tekrar dene.</p>
+          <p class="sub">Cihaz yalnızca ders saatinde ve derslik içinde yayın yapar. Aşağıdakini düzeltip tekrar dene.</p>
           <ul class="checks">
             <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span>WiFi açık</li>
             <li class="x"><span class="k"><svg class="i"><use href="#i-x"/></svg></span>Yerel ağ izni kapalı<a href="#uygulama">Ayarları aç</a></li>
@@ -801,12 +928,89 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
     <figcaption><b>Bağlanamadı</b>Sorunu adıyla söyler, çözümü yanına koyar. Olmazsa öğretmen elle ekler.</figcaption>
   </figure>
 
+
+  <!-- 7 derslerim -->
+  <figure class="shot">
+    <div class="phone"><div class="screen plain">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:06</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="app">
+        <div class="hdr"><h3 style="text-align:left;font-size:24px;letter-spacing:-.03em">Derslerim</h3><button class="rbtn" aria-label="Ders ara"><svg class="i"><use href="#i-search"/></svg></button></div>
+        <div class="seg" data-seg><button aria-pressed="true">Bu dönem</button><button aria-pressed="false">Geçmiş</button></div>
+        <div class="sec-t"><span>BM 3-A ile</span><span style="font-size:13px;color:var(--muted);font-weight:600">3 ders</span></div>
+        <ul class="next">
+          <li><span class="t num" style="line-height:1.25;text-align:center">Sal<br>10:00</span><div><b>Nesnelerin İnterneti</b><span>B204 · Dr. Murat Kaya</span></div><svg class="i"><use href="#i-chev"/></svg></li>
+          <li><span class="t num" style="line-height:1.25;text-align:center">Sal<br>13:00</span><div><b>Gömülü Sistemler Lab</b><span>Lab-3 · Dr. Selin Aktaş</span></div><svg class="i"><use href="#i-chev"/></svg></li>
+          <li><span class="t num" style="line-height:1.25;text-align:center">Çar<br>09:00</span><div><b>Veri Yapıları</b><span>A201 · Dr. Kemal Ünal</span></div><svg class="i"><use href="#i-chev"/></svg></li>
+        </ul>
+        <div class="sec-t"><span>Ayrı atandığın</span><span style="font-size:13px;color:var(--muted);font-weight:600">1 ders</span></div>
+        <ul class="next">
+          <li><span class="t num" style="line-height:1.25;text-align:center">Sal<br>08:00</span><div><b>Mikrodenetleyiciler</b><span>A104 · BM 2 dersi</span><span class="tag">Alttan</span></div><svg class="i"><use href="#i-chev"/></svg></li>
+        </ul>
+      </div>
+      <nav class="nav" aria-label="Uygulama menüsü"><a href="#uygulama" aria-label="Bugün"><svg class="i"><use href="#i-home"/></svg></a><a class="on" href="#uygulama"><svg class="i"><use href="#i-cal"/></svg>Dersler</a><a href="#uygulama" aria-label="Devamım"><svg class="i"><use href="#i-chart"/></svg></a><a href="#uygulama" aria-label="Profil"><svg class="i"><use href="#i-user"/></svg></a></nav>
+    </div></div>
+    <figcaption><b>Derslerim</b>Sınıfıyla aldığı dersler ve tek başına atandığı ders ayrı görünür.</figcaption>
+  </figure>
+
+
+  <!-- 8 devamım -->
+  <figure class="shot">
+    <div class="phone"><div class="screen plain">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:05</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="app">
+        <div class="hdr"><button class="rbtn" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button><h3>Devamım</h3><button class="rbtn" aria-label="Süz"><svg class="i"><use href="#i-filter"/></svg></button></div>
+        <div class="seg" data-seg><button aria-pressed="true">Bu dönem</button><button aria-pressed="false">Geçen dönem</button></div>
+        <div class="dcard">
+          <div class="r"><div><small>Devam oranın</small><p class="huge num">%88</p></div><p class="of num">37 / 42<small>ders</small></p></div>
+          <div class="bars" aria-label="Haftalık devam, 14 hafta">
+            <i style="height:100%"></i><i style="height:100%"></i><i class="l" style="height:67%"></i><i style="height:100%"></i><i class="a" style="height:34%"></i><i style="height:100%"></i><i style="height:100%"></i><i class="l" style="height:67%"></i><i style="height:100%"></i><i style="height:100%"></i><i style="height:100%"></i><i class="f" style="height:18%"></i><i class="f" style="height:18%"></i><i class="f" style="height:18%"></i>
+          </div>
+          <div class="bars-x"><span>29 Eyl</span><span>Bu hafta</span><span>29 Ara</span></div>
+        </div>
+        <div class="risk"><span class="ic"><svg class="i"><use href="#i-alert"/></svg></span><div><b>Veri Yapıları: sınırdasın</b><span>4 devamsızlık hakkının 3'ünü kullandın.</span></div></div>
+        <div class="sec-t"><span>Derslerin</span><a href="#uygulama">Tümü</a></div>
+        <ul class="courses">
+          <li><div class="h">Veri Yapıları<span class="num">8 / 11</span></div><div class="meter"><i class="w" style="width:73%"></i></div></li>
+          <li><div class="h">Nesnelerin İnterneti<span class="num">11 / 11</span></div><div class="meter"><i style="width:100%"></i></div></li>
+          <li><div class="h">Gömülü Sistemler Lab<span class="num">9 / 10</span></div><div class="meter"><i style="width:90%"></i></div></li>
+          <li><div class="h">Mikrodenetleyiciler<span class="num">9 / 10</span></div><div class="meter"><i style="width:90%"></i></div></li>
+        </ul>
+      </div>
+      <nav class="nav" aria-label="Uygulama menüsü"><a href="#uygulama" aria-label="Bugün"><svg class="i"><use href="#i-home"/></svg></a><a href="#uygulama" aria-label="Dersler"><svg class="i"><use href="#i-cal"/></svg></a><a class="on" href="#uygulama"><svg class="i"><use href="#i-chart"/></svg>Devamım</a><a href="#uygulama" aria-label="Profil"><svg class="i"><use href="#i-user"/></svg></a></nav>
+    </div></div>
+    <figcaption><b>Devamım</b>Dönem boyunca devam ve sınıra yaklaşan ders. Uyarı kartı tek renkli, tek cümle.</figcaption>
+  </figure>
+
+  <!-- 9 profil -->
+  <figure class="shot">
+    <div class="phone"><div class="screen plain">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:07</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="app">
+        <div class="hdr"><h3 style="text-align:left;font-size:24px;letter-spacing:-.03em">Profil</h3><button class="rbtn" aria-label="Bildirimler"><svg class="i"><use href="#i-bell"/></svg></button></div>
+        <div class="me-card"><span class="av">EY</span><div><b>Elif Yıldız</b><span>BM 3-A · <span class="num">2023•••045</span></span><span>Kütahya Dumlupınar Üniversitesi</span></div></div>
+        <div class="paired"><span class="c"><svg class="i"><use href="#i-phone"/></svg></span><div><b>Bu telefon eşleşti</b><span>Hızlı yoklama açık · 6 Ekim'den beri</span></div></div>
+        <ul class="rows">
+          <li><svg class="i"><use href="#i-globe"/></svg>Dil<span>Türkçe</span></li>
+          <li><svg class="i"><use href="#i-bell"/></svg>Bildirimler<span>Açık</span></li>
+          <li><svg class="i"><use href="#i-phone"/></svg>Telefonu değiştir</li>
+          <li><svg class="i"><use href="#i-shield"/></svg>KVKK aydınlatma metni</li>
+          <li class="out"><svg class="i"><use href="#i-logout"/></svg>Çıkış yap</li>
+        </ul>
+      </div>
+      <nav class="nav" aria-label="Uygulama menüsü"><a href="#uygulama" aria-label="Bugün"><svg class="i"><use href="#i-home"/></svg></a><a href="#uygulama" aria-label="Dersler"><svg class="i"><use href="#i-cal"/></svg></a><a href="#uygulama" aria-label="Devamım"><svg class="i"><use href="#i-chart"/></svg></a><a class="on" href="#uygulama"><svg class="i"><use href="#i-user"/></svg>Profil</a></nav>
+    </div></div>
+    <figcaption><b>Profil</b>Sınıf, numara ve telefon eşleşmesi. Telefon değişirse eşleşme yenilenir.</figcaption>
+  </figure>
+
   </div>
 </section>
 
 <section class="block" id="panel">
   <div class="block-head">
-    <div><h2>Web paneli</h2><p>Öğretim elemanı kürsüdeki dizüstünden açar, yönetici etkinlik ve cihazları yönetir. Açılış ekranı bugünkü dersler ve canlı yoklama.</p></div>
+    <div><h2>Web paneli</h2><p>Öğretim elemanı kürsüdeki dizüstünden açar. Kurum ve bölüm yöneticisi sınıfları, etkinlikleri ve cihazları yönetir. Açılış ekranı bugünkü dersler ve canlı yoklama.</p></div>
     <span class="hint"><svg class="i s"><use href="#i-sync"/></svg>Canlı kart birkaç saniyede bir güncelleniyor</span>
   </div>
 
@@ -816,11 +1020,13 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
     <div class="bezel"><div class="pwin">
       <aside class="side">
         <span class="logo">burda</span>
+        <span class="tenant"><svg class="i s"><use href="#i-school"/></svg>Kütahya Dumlupınar Ünv.</span>
         <a class="on" href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
         <a href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a href="#p-sinif"><svg class="i"><use href="#i-users"/></svg><span class="l">Sınıflar</span></a>
         <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
-        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
         <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
         <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
       </aside>
@@ -831,21 +1037,21 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
           <button class="rbtn" aria-label="Bildirimler"><svg class="i"><use href="#i-bell"/></svg><span class="dot"></span></button>
         </div>
         <div class="lessons">
-          <div class="les"><div class="tm"><span class="num">08:00</span><span class="chip ok">Bitti</span></div><b>Mikrodenetleyiciler</b><span class="num">A104 · 51 / 58</span></div>
-          <div class="les on"><div class="tm"><span class="num">10:00</span><span class="chip live"><span class="d"></span>Canlı</span></div><b>Nesnelerin İnterneti</b><span class="num">B204 · <span data-k="sum">47</span> / 62</span></div>
+          <div class="les"><div class="tm"><span class="num">08:00</span><span class="chip ok">Bitti</span></div><b>Mikrodenetleyiciler</b><span class="num">A104 · 58 / 63</span></div>
+          <div class="les on"><div class="tm"><span class="num">10:00</span><span class="chip live"><span class="d"></span>Canlı</span></div><b>Nesnelerin İnterneti</b><span class="num">B204 · <span data-k="sum">47</span> / <span data-k="total">62</span></span></div>
           <div class="les"><div class="tm"><span class="num">13:00</span><span class="chip blue">Sırada</span></div><b>Gömülü Sistemler Lab</b><span>Lab-3 · 12:50'de açılır</span></div>
           <div class="les"><div class="tm"><span class="num">15:00</span><span class="chip">Cihazsız</span></div><b>Bitirme Projesi</b><span>Ofis · elle yoklama</span></div>
         </div>
         <div class="livegrid">
           <div class="livecard">
             <div class="r1">
-              <div><span class="chip live"><span class="d"></span>Canlı yoklama</span><h4>Nesnelerin İnterneti</h4><p class="meta"><span class="num">2026-12-08</span> · B204 · <span class="num">10:00–11:50</span> · burda-B204</p></div>
+              <div><h4>Nesnelerin İnterneti</h4><p class="meta"><span class="pd" aria-hidden="true"></span><span class="sr">Canlı. </span><span class="num">2026-12-08</span> · B204 · <span class="num">10:00–11:50</span></p><p class="meta">BM 3-A ve 4 öğrenci · burda-B204</p></div>
               <div class="win"><small>Pencere kapanıyor</small><b class="num">18 dk</b><small class="num">10:20'de</small></div>
             </div>
-            <div class="count" aria-live="polite"><span class="n num" data-k="sum">47</span><span class="of num">/ 62</span><span class="lbl">burda</span></div>
+            <div class="count" aria-live="polite"><span class="n num" data-k="sum">47</span><span class="of num">/ <span data-k="total">62</span></span><span class="lbl">geldi</span></div>
             <div>
               <div class="stack" data-stack role="img" aria-label="62 öğrenciden 44'ü burda, 3'ü cihazda, 15'i gelmedi"><i class="s-ok"></i><i class="s-wait"></i></div>
-              <div class="legend" style="margin-top:12px"><span><i></i>Burda <b class="num" data-k="ok">44</b></span><span><i class="w"></i>Cihazda <b class="num" data-k="wait">3</b></span><span><i class="g"></i>Gelmedi <b class="num" data-k="bad">15</b></span></div>
+              <div class="legend" style="margin-top:12px"><span><i></i>Burda</span><span><i class="w"></i>Cihazda</span><span><i class="g"></i>Gelmedi</span></div>
             </div>
             <div class="foot">
               <span class="dev"><svg class="i s"><use href="#i-wave"/></svg><span>burda-B204 çevrimiçi · eşitleme <span class="num" data-k="sync">4 sn</span> önce</span></span>
@@ -876,15 +1082,17 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
 
   <!-- P2 etkinlik oluştur -->
   <div class="pframe" id="p-etkinlik">
-    <p class="pcap"><b>Etkinlik oluştur</b>Haftalık tekrar ve cihaz ataması</p>
+    <p class="pcap"><b>Etkinlik oluştur</b>Sınıf ve öğrenci ataması, haftalık tekrar, cihaz</p>
     <div class="bezel"><div class="pwin">
       <aside class="side">
         <span class="logo">burda</span>
+        <span class="tenant"><svg class="i s"><use href="#i-school"/></svg>Kütahya Dumlupınar Ünv.</span>
         <a href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
         <a class="on" href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a href="#p-sinif"><svg class="i"><use href="#i-users"/></svg><span class="l">Sınıflar</span></a>
         <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
-        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
         <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
         <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
       </aside>
@@ -898,6 +1106,31 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
           <div class="card fs">
             <div class="fld"><label for="f-ders">Ders</label>
               <div class="inp"><svg class="i"><use href="#i-book"/></svg><select id="f-ders" style="border:0;outline:0;background:none;width:100%;appearance:none;font-weight:600"><option>Nesnelerin İnterneti · B204</option><option>Gömülü Sistemler Lab · Lab-3</option><option>Mikrodenetleyiciler · A104</option></select><svg class="i"><use href="#i-down"/></svg></div>
+            </div>
+            <div class="fld"><span class="lb" id="lb-part">Katılımcılar</span>
+              <div class="part" data-part role="group" aria-labelledby="lb-part">
+                <p class="sl">Sınıflar</p>
+                <div class="pchips" data-cls>
+                  <span class="pchip cls" data-n="58" data-code="BM 3-A">BM 3-A · <span class="num">58</span><button aria-label="BM 3-A sınıfını çıkar"><svg class="i"><use href="#i-x"/></svg></button></span>
+                  <button class="padd" data-addcls><svg class="i s"><use href="#i-plus"/></svg>Sınıf ekle</button>
+                </div>
+                <p class="sl">Sınıf dışından öğrenciler</p>
+                <div class="pchips" data-stu>
+                  <span class="pchip" data-n="1">Onur Güneş<em>BM 4 · alttan</em><button aria-label="Onur Güneş'i çıkar"><svg class="i"><use href="#i-x"/></svg></button></span>
+                  <span class="pchip" data-n="1">Kerem Toprak<em>BM 4 · alttan</em><button aria-label="Kerem Toprak'ı çıkar"><svg class="i"><use href="#i-x"/></svg></button></span>
+                  <span class="pchip" data-n="1">Deniz Aydın<em>EE 3 · seçmeli</em><button aria-label="Deniz Aydın'ı çıkar"><svg class="i"><use href="#i-x"/></svg></button></span>
+                  <span class="pchip" data-n="1">Ana Silva<em>Erasmus</em><button aria-label="Ana Silva'yı çıkar"><svg class="i"><use href="#i-x"/></svg></button></span>
+                </div>
+                <div class="psearch">
+                  <div class="inp"><svg class="i"><use href="#i-search"/></svg><input data-q placeholder="Ad veya numarayla ekle" aria-label="Sınıf dışından öğrenci ara"></div>
+                  <ul class="sugg" data-sugg hidden>
+                    <li><button data-add="Yiğit Avcı|EE 2 · seçmeli"><span class="av" style="background:#FEF3DC;color:#9A4A07">YA</span>Yiğit Avcı<span class="m"><span class="num">2024•••311</span> · EE 2</span></button></li>
+                    <li><button data-add="Lina Haddad|Erasmus"><span class="av" style="background:#EEE9FF;color:#5B3CC4">LH</span>Lina Haddad<span class="m">Erasmus</span></button></li>
+                    <li><button data-add="Batuhan Kılıç|BM 4 · alttan"><span class="av" style="background:#E0F4F7;color:#0E6A80">BK</span>Batuhan Kılıç<span class="m"><span class="num">2022•••087</span> · BM 4</span></button></li>
+                  </ul>
+                </div>
+              </div>
+              <p class="help">Toplam <b class="num" data-k="total">62</b> öğrenci. Hem sınıfta hem listede olan öğrenci bir kez sayılır.</p>
             </div>
             <div class="fld"><label for="f-ad">Etkinlik adı</label>
               <div class="inp"><input id="f-ad" value="Nesnelerin İnterneti · 2026-12-08"></div>
@@ -922,7 +1155,7 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
             <div class="fld"><span class="lb">Cihaz</span>
               <div class="devs" data-multi>
                 <button class="dpick" aria-pressed="true"><span class="tick"><svg class="i"><use href="#i-check"/></svg></span><b>burda-B204</b><span>B204 · çevrimiçi</span></button>
-                <button class="dpick" aria-pressed="false"><span class="tick"><svg class="i"><use href="#i-check"/></svg></span><b>burda-B204-2</b><span>İkinci cihaz · 200+ kişi</span></button>
+                <button class="dpick" aria-pressed="false"><span class="tick"><svg class="i"><use href="#i-check"/></svg></span><b>burda-B204-2</b><span>İkinci cihaz · 80+ kişi</span></button>
                 <button class="dpick" aria-pressed="false"><span class="tick"><svg class="i"><use href="#i-check"/></svg></span><b>burda-Amfi-1</b><span>Amfi 1 · boşta</span></button>
               </div>
               <p class="help">Kalabalık derste iki cihaz seçin. Öğrenci en yakın cihaza bağlanır, kayıt tek listede birleşir.</p>
@@ -931,14 +1164,64 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
           <aside class="prev" aria-live="polite">
             <small>Önizleme</small>
             <p class="big"><b class="num" data-k="n">14</b><span>etkinlik</span></p>
+            <p class="pv-part"><b class="num" data-k="total">62</b> öğrenci · <span data-k="pdesc">BM 3-A ve 4 öğrenci</span></p>
             <ul class="dates" data-dates></ul>
             <small data-k="rest"></small>
             <div class="ssid"><svg class="i"><use href="#i-wave"/></svg><span>Etkinlikler <b data-k="devs">burda-B204</b> cihazına gider. Cihaz bir sonraki eşitlemede alır.</span></div>
+            <p class="pv-warn" data-warn hidden><svg class="i s"><use href="#i-alert"/></svg><span data-k="warn"></span></p>
           </aside>
         </div>
       </div>
     </div></div>
   </div>
+
+  <!-- P sınıflar -->
+  <div class="pframe" id="p-sinif">
+    <p class="pcap"><b>Sınıflar</b>Öğrenci grupları ve listeleri</p>
+    <div class="bezel"><div class="pwin">
+      <aside class="side">
+        <span class="logo">burda</span>
+        <span class="tenant"><svg class="i s"><use href="#i-school"/></svg>Kütahya Dumlupınar Ünv.</span>
+        <a href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
+        <a href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a class="on" href="#p-sinif"><svg class="i"><use href="#i-users"/></svg><span class="l">Sınıflar</span></a>
+        <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
+        <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
+        <div class="me"><span class="av" style="background:var(--ink)">AD</span><div><b>Ayşe Demir</b><span>Bölüm yöneticisi</span></div></div>
+      </aside>
+      <div class="main">
+        <div class="ptop">
+          <div class="t"><h3>Sınıflar</h3><span>Bilgisayar Mühendisliği · 2026 Güz · 5 sınıf · 286 öğrenci</span></div>
+          <button class="btn ghost sm"><svg class="i s"><use href="#i-sync"/></svg>OBS'den aktar</button>
+          <button class="btn blue sm"><svg class="i s"><use href="#i-plus"/></svg>Sınıf oluştur</button>
+        </div>
+        <div class="clsgrid">
+          <ul class="clist" data-clist>
+            <li><button aria-pressed="false" data-c="BM 1. sınıf · A şubesi|64|59|Dr. Selin Aktaş|BM-1A|%91"><span class="code">1A</span><span class="who"><b>BM 1. sınıf · A</b><span>Danışman Dr. Selin Aktaş</span></span><span class="cnt num">64<small>öğrenci</small></span></button></li>
+            <li><button aria-pressed="false" data-c="BM 2. sınıf · A şubesi|61|57|Dr. Kemal Ünal|BM-2A|%88"><span class="code">2A</span><span class="who"><b>BM 2. sınıf · A</b><span>Danışman Dr. Kemal Ünal</span></span><span class="cnt num">61<small>öğrenci</small></span></button></li>
+            <li><button aria-pressed="true" data-c="BM 3. sınıf · A şubesi|58|52|Dr. Murat Kaya|BM-3A|%86"><span class="code">3A</span><span class="who"><b>BM 3. sınıf · A</b><span>Danışman Dr. Murat Kaya</span></span><span class="cnt num">58<small>öğrenci</small></span></button></li>
+            <li><button aria-pressed="false" data-c="BM 3. sınıf · B şubesi|54|49|Dr. Selin Aktaş|BM-3B|%83"><span class="code">3B</span><span class="who"><b>BM 3. sınıf · B</b><span>Danışman Dr. Selin Aktaş</span></span><span class="cnt num">54<small>öğrenci</small></span></button></li>
+            <li><button aria-pressed="false" data-c="BM 4. sınıf|49|41|Dr. Kemal Ünal|BM-4|%79"><span class="code">4</span><span class="who"><b>BM 4. sınıf</b><span>Danışman Dr. Kemal Ünal</span></span><span class="cnt num">49<small>öğrenci</small></span></button></li>
+          </ul>
+          <div class="card cdet" aria-live="polite">
+            <div class="hd"><div><h4 data-c="name">BM 3. sınıf · A şubesi</h4><p>Danışman <span data-c="adv">Dr. Murat Kaya</span> · OBS kodu <span data-c="code">BM-3A</span></p></div><button class="btn ghost sm"><svg class="i s"><use href="#i-plus"/></svg>Öğrenci ekle</button></div>
+            <div class="facts">
+              <div><b class="num" data-c="n">58</b><span>Öğrenci</span></div>
+              <div><b class="num"><span data-c="paired">52</span> / <span data-c="n2">58</span></b><span>Telefonu eşleşmiş</span></div>
+              <div><b class="num" data-c="avg">%86</b><span>Ortalama devam</span></div>
+            </div>
+            <p class="sl">Bu dönem atandığı dersler</p>
+            <div class="tags"><span class="chip blue">Nesnelerin İnterneti</span><span class="chip blue">Gömülü Sistemler Lab</span><span class="chip blue">Veri Yapıları</span><span class="chip">Mikrodenetleyiciler (2 öğrenci)</span></div>
+            <table class="roster"><thead><tr><th scope="col">Öğrenci</th><th scope="col" class="hide-s">Numara</th><th scope="col">Telefon</th><th scope="col">Devam</th></tr></thead><tbody data-roster></tbody></table>
+            <p class="sync-note"><svg class="i s"><use href="#i-sync"/></svg>OBS ile eşitlendi · bugün 06:00 · listenin ilk 6 öğrencisi gösteriliyor</p>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
 
   <!-- P3 devam çizelgesi -->
   <div class="pframe" id="p-devam">
@@ -946,18 +1229,20 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
     <div class="bezel"><div class="pwin">
       <aside class="side">
         <span class="logo">burda</span>
+        <span class="tenant"><svg class="i s"><use href="#i-school"/></svg>Kütahya Dumlupınar Ünv.</span>
         <a href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
         <a href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a href="#p-sinif"><svg class="i"><use href="#i-users"/></svg><span class="l">Sınıflar</span></a>
         <a class="on" href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
-        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
         <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
         <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
       </aside>
       <div class="main">
         <div class="ptop">
-          <div class="t"><h3>Devam çizelgesi</h3><span>Nesnelerin İnterneti · 2026 Güz · 62 öğrenci</span></div>
-          <div class="seg" data-seg><button aria-pressed="true">Tümü</button><button aria-pressed="false">Sınırdakiler</button></div>
+          <div class="t"><h3>Devam çizelgesi</h3><span>Nesnelerin İnterneti · BM 3-A ve 4 öğrenci · 62 kişi</span></div>
+          <div class="seg" data-seg data-mxf><button aria-pressed="true" data-f="all">Tümü</button><button aria-pressed="false" data-f="cls">BM 3-A</button><button aria-pressed="false" data-f="ext">Sınıf dışı</button><button aria-pressed="false" data-f="risk">Sınırda</button></div>
           <button class="btn ghost sm"><svg class="i s"><use href="#i-download"/></svg>CSV indir</button>
         </div>
         <div class="card">
@@ -978,17 +1263,19 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
 
   <!-- P4 cihazlar -->
   <div class="pframe" id="p-cihaz">
-    <p class="pcap"><b>Cihazlar</b>Yönetici görünümü</p>
+    <p class="pcap"><b>Cihazlar</b>Kurum yöneticisi görünümü</p>
     <div class="bezel"><div class="pwin">
       <aside class="side">
         <span class="logo">burda</span>
+        <span class="tenant"><svg class="i s"><use href="#i-school"/></svg>Kütahya Dumlupınar Ünv.</span>
         <a href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
         <a href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a href="#p-sinif"><svg class="i"><use href="#i-users"/></svg><span class="l">Sınıflar</span></a>
         <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
         <a class="on" href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
-        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
         <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
-        <div class="me"><span class="av" style="background:var(--ink)">AD</span><div><b>Ayşe Demir</b><span>Yönetici</span></div></div>
+        <div class="me"><span class="av" style="background:var(--ok-ink)">HŞ</span><div><b>Hakan Şen</b><span>Kurum yöneticisi</span></div></div>
       </aside>
       <div class="main">
         <div class="ptop">
@@ -1051,7 +1338,7 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
             </div>
             <div class="ft"><span class="num">v0.4.2 → v0.4.3</span><a href="#p-cihaz">Dersten sonra güncelle</a></div>
           </article>
-          <button class="dadd"><span class="pl"><svg class="i"><use href="#i-plus"/></svg></span><b>Cihaz ekle</b><span>USB ile bağla, sınıfı seç, ağ adı kendiliğinden verilir.</span></button>
+          <button class="dadd"><span class="pl"><svg class="i"><use href="#i-plus"/></svg></span><b>Cihaz ekle</b><span>USB ile bağla, dersliği seç, ağ adı kendiliğinden verilir.</span></button>
         </div>
       </div>
     </div></div>
@@ -1103,39 +1390,59 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const up = s => s.toLocaleUpperCase('tr-TR');
+  const low = s => s.toLocaleLowerCase('tr-TR');
   const initials = n => up(n.split(' ').map(w => w[0]).join('').slice(0, 2));
   const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const tones = [['#E8F0FF','#1A4FDB'],['#E4F7EC','#15803D'],['#FEF3DC','#9A4A07'],['#FCEBEB','#B91C1C'],['#EEE9FF','#5B3CC4'],['#E0F4F7','#0E6A80']];
+  const tones = [['#E8F0FF','#1A4FDB'],['#E4F7EC','#166534'],['#FEF3DC','#9A4A07'],['#FCEBEB','#B91C1C'],['#EEE9FF','#5B3CC4'],['#E0F4F7','#0E6A80']];
   const av = n => { const [b, f] = tones[hash(n) % tones.length]; return `<span class="av" style="background:${b};color:${f}">${initials(n)}</span>`; };
   const masked = n => '2023•••' + String(100 + hash(n) % 900);
+  const EX = { 'Onur Güneş': 'BM 4', 'Kerem Toprak': 'BM 4', 'Deniz Aydın': 'EE 3', 'Ana Silva': 'Erasmus' };
+  const tag = n => EX[n] ? `<i class="tag">${EX[n]}</i>` : '';
+  const replay = (el, cls) => { if (reduce || !el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
-  /* tekli seçim grupları */
+  /* tekli seçim grupları ve kayan gösterge */
   $$('[data-seg]').forEach(g => g.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.parentElement !== g) return;
     $$(':scope > button', g).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   }));
+  $$('.seg[data-seg], .days[data-seg]').forEach(g => {
+    const t = document.createElement('span'); t.className = 'thumb'; t.setAttribute('aria-hidden', 'true');
+    g.prepend(t); g.classList.add('has-thumb');
+    const place = instant => {
+      const b = $(':scope > button[aria-pressed="true"]', g); if (!b) return;
+      if (instant) t.style.transition = 'none';
+      t.style.width = b.offsetWidth + 'px'; t.style.height = b.offsetHeight + 'px';
+      t.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+      if (instant) { void t.offsetWidth; t.style.transition = ''; }
+    };
+    place(true);
+    g.addEventListener('click', () => place(false));
+    new ResizeObserver(() => place(true)).observe(g);
+  });
 
   /* ---------- panel: canlı yoklama ---------- */
   const P = $('#p-bugun');
-  const TOTAL = 62;
-  const S = { ok: 44, wait: 3, lastSync: 4 };
+  const S = { total: 62, ok: 44, wait: 3, lastSync: 4, sum: 47 };
   const ME = 'Elif Yıldız';
-  let pool = ['Elif Yıldız','Can Demir','Zeynep Arslan','Mert Kurt','Ayşe Tan','Burak Öztürk','Selin Çelik','Emre Şahin','Deniz Aydın','İrem Koç','Kaan Bulut','Ece Sarı','Onur Güneş','Melis Tekin','Arda Polat','Nehir Uslu','Yusuf Erdem','Damla İnce'];
+  let pool = ['Elif Yıldız','Can Demir','Zeynep Arslan','Mert Kurt','Ayşe Tan','Burak Öztürk','Selin Çelik','Emre Şahin','Onur Güneş','İrem Koç','Kaan Bulut','Ece Sarı','Deniz Aydın','Melis Tekin','Arda Polat','Nehir Uslu','Yusuf Erdem','Damla İnce'];
   const absentUl = $('[data-absent]', P), feedUl = $('[data-feed]', P);
-  absentUl.innerHTML = pool.map(n => `<li data-name="${n}">${av(n)}${n}</li>`).join('');
-  const seed = [['Ahmet Yılmaz','10:01:52','eşleşmiş telefon · 1,9 sn'],['Gizem Acar','10:01:47','eşleşmiş telefon · 2,3 sn'],['Berk Aksoy','10:01:31','ilk kayıt · 7,8 sn'],['Sude Karaca','10:01:20','eşleşmiş telefon · 1,7 sn'],['Tolga Er','10:01:05','eşleşmiş telefon · 2,0 sn'],['Pınar Ateş','10:00:58','eşleşmiş telefon · 2,4 sn'],['Kerem Toprak','10:00:51','eşleşmiş telefon · 1,8 sn']];
-  const feedLi = (n, t, how) => `${av(n)}<div class="who"><b>${n}</b><span><span class="num">${masked(n)}</span> · ${how}</span></div><time class="num">${t}</time>`;
-  feedUl.innerHTML = seed.map(r => `<li>${feedLi(...r)}</li>`).join('');
+  const absentLi = n => `<li data-name="${n}">${av(n)}<span>${n}${tag(n)}</span></li>`;
+  absentUl.innerHTML = pool.map(absentLi).join('');
+  const feedLi = (n, t, how) => `${av(n)}<div class="who"><b>${n}${tag(n)}</b><span><span class="num">${masked(n)}</span> · ${how}</span></div><time class="num">${t}</time>`;
+  const seed = [['Ahmet Yılmaz','10:01:52','eşleşmiş telefon · 1,9 sn'],['Kerem Toprak','10:01:47','eşleşmiş telefon · 2,3 sn'],['Berk Aksoy','10:01:31','ilk kayıt · 7,8 sn'],['Sude Karaca','10:01:20','eşleşmiş telefon · 1,7 sn'],['Tolga Er','10:01:05','eşleşmiş telefon · 2,0 sn'],['Pınar Ateş','10:00:58','eşleşmiş telefon · 2,4 sn']];
+  feedUl.innerHTML = `<li class="unl">${av('Yiğit Avcı')}<div class="who"><b>Yiğit Avcı</b><span data-unl>Listede yok · EE 2 · <span class="num">2024•••311</span></span></div><button class="addbtn" data-addme>Derse ekle</button></li>` +
+    seed.map(r => `<li>${feedLi(...r)}</li>`).join('');
 
-  const set = (k, v) => $$(`[data-k="${k}"]`, P).forEach(e => { e.textContent = v; });
-  const bump = k => { const e = $(`.st3 [data-k="${k}"]`, P); if (!e) return; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); };
-  const stack = $('[data-stack]', P), pend = $('[data-pend]', P);
+  const set = (k, v, root = P) => $$(`[data-k="${k}"]`, root).forEach(e => { e.textContent = v; });
+  const stack = $('[data-stack]', P), pend = $('[data-pend]', P), big = $('.count .n', P);
   function render() {
-    const bad = TOTAL - S.ok - S.wait;
-    set('ok', S.ok); set('wait', S.wait); set('bad', bad); set('sum', S.ok + S.wait); set('unseen', TOTAL - S.ok);
-    stack.style.setProperty('--a', (S.ok / TOTAL * 100) + '%');
-    stack.style.setProperty('--b', ((S.ok + S.wait) / TOTAL * 100) + '%');
-    stack.setAttribute('aria-label', `Toplam ${TOTAL}: burda ${S.ok}, cihazda ${S.wait}, gelmedi ${bad}`);
+    const bad = S.total - S.ok - S.wait, sum = S.ok + S.wait;
+    set('ok', S.ok); set('wait', S.wait); set('bad', bad); set('sum', sum); set('unseen', S.total - S.ok); set('total', S.total);
+    if (sum > S.sum) replay(big, 'roll');
+    S.sum = sum;
+    stack.style.setProperty('--a', (S.ok / S.total * 100) + '%');
+    stack.style.setProperty('--b', (sum / S.total * 100) + '%');
+    stack.setAttribute('aria-label', `Toplam ${S.total}: burda ${S.ok}, cihazda ${S.wait}, gelmedi ${bad}`);
     pend.hidden = S.wait === 0;
   }
   let clock = new Date(2026, 11, 8, 10, 2, 4);
@@ -1149,17 +1456,22 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
     f.className = 'new'; f.innerHTML = feedLi(name, hhmmss(clock), how);
     feedUl.prepend(f);
     while (feedUl.children.length > 8) feedUl.lastElementChild.remove();
-    S.ok++; bump('ok');
+    S.ok++;
     return f;
   }
+  $('[data-addme]', P).addEventListener('click', e => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = 'Eklendi';
+    b.closest('li').classList.remove('unl');
+    $('[data-unl]', P).innerHTML = 'Derse eklendi · EE 2 · <span class="num">2024•••311</span>';
+    S.total++; S.ok++; render();
+  });
   let phase = 0, ticker = null;
   function tick() {
     clock = new Date(clock.getTime() + (6 + Math.random() * 9) * 1000);
-    const others = pool.filter(n => n !== ME);
-    if (others.length <= 5) { stop(); return; }
-    if (phase++ % 3 !== 2 && S.wait < 4) { S.wait++; bump('wait'); }
+    if (pool.filter(n => n !== ME).length <= 5) { stop(); return; }
+    if (phase++ % 3 !== 2 && S.wait < 4) S.wait++;
     else if (S.wait > 0) {
-      const n = S.wait; S.wait = 0; S.lastSync = 0; bump('wait');
+      const n = S.wait; S.wait = 0; S.lastSync = 0;
       for (let i = 0; i < n; i++) {
         const left = pool.filter(x => x !== ME);
         const name = left[Math.floor(Math.random() * left.length)];
@@ -1174,6 +1486,35 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
   setInterval(() => { S.lastSync++; set('sync', S.lastSync < 2 ? 'şimdi' : S.lastSync + ' sn'); }, 1000);
   new IntersectionObserver(([e]) => e.isIntersecting ? start() : stop(), { threshold: .25 }).observe($('.livegrid', P));
   render();
+
+  /* ---------- panel: devam çizelgesi ---------- */
+  const rows = [
+    ['Ahmet Yılmaz','oooooooooo','o'],['Ayşe Tan','oolooooooo','n'],['Berk Aksoy','ooaoooaooo','o'],
+    ['Can Demir','oaooaooaoo','n'],['Deniz Aydın','oooooloooo','o'],['Ece Sarı','ooooaooooo','n'],
+    ['Elif Yıldız','oolooaoooo','n'],['Gizem Acar','oooooooooo','o'],['İrem Koç','aoooaoolao','n'],
+    ['Onur Güneş','oaoaooaooo','n'],['Mert Kurt','aaoooooaoo','n'],['Kerem Toprak','oooooooolo','o']
+  ];
+  const label = { o: 'Burda', l: 'Geç', a: 'Gelmedi', n: 'Bugün, henüz yok', f: 'Gelecek hafta' };
+  const cls = { o: '', l: 'l', a: 'a', n: 'n', f: 'f' };
+  const dShort = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
+  const semDate = i => new Date(2026, 8, 29 + i * 7);
+  const mx = $('[data-mx]');
+  mx.tHead.innerHTML = '<tr><th scope="col">Öğrenci</th>' + Array.from({ length: 14 }, (_, i) =>
+    `<th scope="col" class="num${i === 10 ? ' now' : ''}" title="${dShort.format(semDate(i))}">${i + 1}</th>`).join('') + '<th scope="col">Devam</th></tr>';
+  mx.tBodies[0].innerHTML = rows.map(([n, past, today]) => {
+    const cells = (past + today + 'fff').split('');
+    const absent = [...past].filter(c => c === 'a').length;
+    const pct = Math.round((10 - absent) / 10 * 100);
+    return `<tr data-ext="${EX[n] ? 1 : 0}" data-risk="${absent >= 3 ? 1 : 0}"><td><b>${n}</b>${tag(n)}<span class="num">${masked(n)}</span></td>` + cells.map((c, i) =>
+      `<td><span class="c ${cls[c]}"${n === ME && i === 10 ? ' data-me' : ''} role="img" aria-label="${i + 1}. hafta, ${dShort.format(semDate(i))}: ${label[c]}" title="${dShort.format(semDate(i))} · ${label[c]}"></span></td>`).join('') +
+      `<td class="pc num">%${pct}${absent >= 3 ? '<span class="chip bad">Sınırda</span>' : ''}</td></tr>`;
+  }).join('');
+  $('[data-mxf]').addEventListener('click', e => {
+    const f = e.target.closest('button')?.dataset.f; if (!f) return;
+    $$('tr', mx.tBodies[0]).forEach(tr => { tr.hidden = f === 'cls' ? tr.dataset.ext === '1' : f === 'ext' ? tr.dataset.ext !== '1' : f === 'risk' ? tr.dataset.risk !== '1' : false; });
+  });
+  const meCell = $('[data-me]', mx);
+  const markMe = here => { meCell.className = 'c' + (here ? '' : ' n'); meCell.setAttribute('aria-label', `11. hafta, bugün: ${here ? 'Burda' : 'henüz yok'}`); };
 
   /* ---------- uygulama: yoklama ver ---------- */
   const flow = $('[data-flow]');
@@ -1204,7 +1545,7 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
     later(() => { $('em', steps[1]).textContent = '0,6 sn'; title.textContent = 'Ağdan ayrılıyor'; stepTo(3); }, 2300);
     later(() => { $('em', steps[2]).textContent = '0,3 sn'; stepTo(4); }, 2800);
     later(() => { flow.classList.add('play'); flow.dataset.sheet = 'done'; hero.setAttribute('data-taken', ''); busy = false; $('.st-done [data-close]', flow).focus({ preventScroll: true }); }, 3200);
-    later(() => { journey(true); clock = new Date(2026, 11, 8, 10, 2, 9); myFeed = arrive(ME, 'eşleşmiş telefon · 2,1 sn'); render(); }, 6000);
+    later(() => { journey(true); clock = new Date(2026, 11, 8, 10, 2, 9); myFeed = arrive(ME, 'eşleşmiş telefon · 2,1 sn'); markMe(true); render(); }, 6000);
   }
   function close() {
     if (flow.dataset.sheet !== 'done') { timers.forEach(clearTimeout); timers = []; busy = false; }
@@ -1214,7 +1555,7 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
   function reset() {
     timers.forEach(clearTimeout); timers = []; busy = false;
     hero.removeAttribute('data-taken'); flow.classList.remove('play'); journey(false);
-    if (myFeed) { myFeed.remove(); myFeed = null; S.ok--; pool.unshift(ME); absentUl.insertAdjacentHTML('afterbegin', `<li data-name="${ME}">${av(ME)}${ME}</li>`); render(); }
+    if (myFeed) { myFeed.remove(); myFeed = null; S.ok--; S.sum = 0; pool.unshift(ME); absentUl.insertAdjacentHTML('afterbegin', absentLi(ME)); markMe(false); render(); }
     cta.focus({ preventScroll: true });
   }
   cta.addEventListener('click', open);
@@ -1224,24 +1565,61 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
 
   /* ---------- panel: etkinlik oluştur ---------- */
   const E = $('#p-etkinlik');
+  const part = $('[data-part]', E), sugg = $('[data-sugg]', part), q = $('[data-q]', part), addCls = $('[data-addcls]', part);
+  const CLASSES = [['BM 3-A', 58], ['BM 3-B', 54]];
   let weeks = 14, saved = 14, once = false;
-  const dShort = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
   const dDay = new Intl.DateTimeFormat('tr-TR', { weekday: 'long' });
   const dLong = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
   const wkDate = i => new Date(2026, 11, 8 + i * 7);
+  const andJoin = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' ve ' + a[a.length - 1];
   function preview() {
-    $$('[data-k="n"]', E).forEach(e => { e.textContent = weeks; });
+    set('n', weeks, E);
     $('[data-k="weeks"]', E).textContent = once ? 'Tek ders' : weeks + ' hafta';
     $$('.stepper button', E).forEach(b => { b.disabled = once; });
     const shown = Math.min(weeks, 6);
     $('[data-dates]', E).innerHTML = Array.from({ length: shown }, (_, i) => wkDate(i)).map(d => `<li class="num">${dShort.format(d)}<span>${dDay.format(d)} · 10:00</span></li>`).join('');
     $('[data-k="rest"]', E).textContent = weeks > shown ? `ve ${weeks - shown} hafta daha · son ders ${dLong.format(wkDate(weeks - 1))}` : '';
     const picked = $$('.dpick[aria-pressed="true"] b', E).map(b => b.textContent);
-    $('.prev .ssid span', E).innerHTML = `Etkinlikler <b>${picked.join(' ve ')}</b> ${picked.length > 1 ? 'cihazlarına' : 'cihazına'} gider. Cihaz bir sonraki eşitlemede alır.`;
+    $('.prev .ssid span', E).innerHTML = `Etkinlikler <b>${andJoin(picked)}</b> ${picked.length > 1 ? 'cihazlarına' : 'cihazına'} gider. Cihaz bir sonraki eşitlemede alır.`;
+    const chips = $$('.pchip', part);
+    const total = chips.reduce((a, c) => a + Number(c.dataset.n), 0);
+    const codes = $$('[data-cls] .pchip', part).map(c => c.dataset.code);
+    const stu = $$('[data-stu] .pchip', part).length;
+    set('total', total, E);
+    set('pdesc', andJoin([...codes, ...(stu ? [stu + ' öğrenci'] : [])]) || 'Katılımcı yok', E);
+    const need = Math.ceil(total / 80), warn = $('[data-warn]', E);
+    const msg = total === 0 ? 'Etkinliğe en az bir sınıf ya da öğrenci ekleyin.' : need > picked.length ? `${total} öğrenci için ${need} cihaz önerilir. Öğrenciler en yakın cihaza dağılır.` : '';
+    warn.hidden = !msg; set('warn', msg, E);
+    $('[data-create]', E).disabled = total === 0;
+    addCls.hidden = CLASSES.every(([c]) => codes.includes(c));
   }
+  part.addEventListener('click', e => {
+    const x = e.target.closest('.pchip button');
+    if (x) { const chip = x.closest('.pchip'); chip.remove(); preview(); q.focus(); return; }
+    if (e.target.closest('[data-addcls]')) {
+      const codes = $$('[data-cls] .pchip', part).map(c => c.dataset.code);
+      const [c, n] = CLASSES.find(([c]) => !codes.includes(c));
+      addCls.insertAdjacentHTML('beforebegin', `<span class="pchip cls" data-n="${n}" data-code="${c}">${c} · <span class="num">${n}</span><button aria-label="${c} sınıfını çıkar"><svg class="i"><use href="#i-x"/></svg></button></span>`);
+      preview(); return;
+    }
+    const a = e.target.closest('[data-add]');
+    if (a) {
+      const [name, sub] = a.dataset.add.split('|');
+      $('[data-stu]', part).insertAdjacentHTML('beforeend', `<span class="pchip" data-n="1">${name}<em>${sub}</em><button aria-label="${name} adlı öğrenciyi çıkar"><svg class="i"><use href="#i-x"/></svg></button></span>`);
+      a.closest('li').remove(); q.value = ''; sugg.hidden = true; preview(); q.focus();
+    }
+  });
+  const filterSugg = () => {
+    const t = low(q.value.trim());
+    const items = $$('li', sugg);
+    items.forEach(li => { li.hidden = t && !low(li.textContent).includes(t); });
+    sugg.hidden = !items.some(li => !li.hidden);
+  };
+  q.addEventListener('focus', filterSugg); q.addEventListener('input', filterSugg);
+  document.addEventListener('click', e => { if (!e.target.closest('.psearch')) sugg.hidden = true; });
   $$('.stepper button[data-step]', E).forEach(b => b.addEventListener('click', () => { weeks = Math.min(16, Math.max(2, weeks + Number(b.dataset.step))); saved = weeks; preview(); }));
   $('.rec .seg', E).addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button'); if (!b || b.classList.contains('thumb')) return;
     once = b.textContent.trim() === 'Tek sefer'; weeks = once ? 1 : saved; preview();
   });
   $('[data-multi]', E).addEventListener('click', e => {
@@ -1253,27 +1631,25 @@ table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780p
   $('#f-ders').addEventListener('change', e => { $('#f-ad').value = e.target.value.split(' · ')[0] + ' · 2026-12-08'; });
   preview();
 
-  /* ---------- panel: devam çizelgesi ---------- */
-  const rows = [
-    ['Ahmet Yılmaz','oooooooooo','o'],['Ayşe Tan','oolooooooo','n'],['Berk Aksoy','ooaoooaooo','o'],
-    ['Can Demir','oaooaooaoo','n'],['Deniz Aydın','oooooloooo','o'],['Ece Sarı','ooooaooooo','n'],
-    ['Elif Yıldız','oolooaoooo','n'],['Gizem Acar','oooooooooo','o'],['İrem Koç','aoooaoolao','n'],
-    ['Kaan Bulut','oooloooooo','o'],['Mert Kurt','aaoooooaoo','n'],['Sude Karaca','oooooooolo','o']
-  ];
-  const label = { o: 'Burda', l: 'Geç', a: 'Gelmedi', n: 'Bugün, henüz yok', f: 'Gelecek hafta' };
-  const cls = { o: '', l: 'l', a: 'a', n: 'n', f: 'f' };
-  const semDate = i => new Date(2026, 8, 29 + i * 7);
-  const mx = $('[data-mx]');
-  mx.tHead.innerHTML = '<tr><th scope="col">Öğrenci</th>' + Array.from({ length: 14 }, (_, i) =>
-    `<th scope="col" class="num${i === 10 ? ' now' : ''}" title="${dShort.format(semDate(i))}">${i + 1}</th>`).join('') + '<th scope="col">Devam</th></tr>';
-  mx.tBodies[0].innerHTML = rows.map(([n, past, today]) => {
-    const cells = (past + today + 'fff').split('');
-    const absent = [...past].filter(c => c === 'a').length;
-    const pct = Math.round((10 - absent) / 10 * 100);
-    return `<tr><td><b>${n}</b><span class="num">${masked(n)}</span></td>` + cells.map((c, i) =>
-      `<td><span class="c ${cls[c]}" role="img" aria-label="${i + 1}. hafta, ${dShort.format(semDate(i))}: ${label[c]}" title="${dShort.format(semDate(i))} · ${label[c]}"></span></td>`).join('') +
-      `<td class="pc num">%${pct}${absent >= 3 ? '<span class="chip bad">Sınırda</span>' : ''}</td></tr>`;
-  }).join('');
+  /* ---------- panel: sınıflar ---------- */
+  const C = $('#p-sinif');
+  const names = ['Ahmet Yılmaz','Ayşe Tan','Berk Aksoy','Can Demir','Ece Sarı','Elif Yıldız','Gizem Acar','İrem Koç','Mert Kurt','Sude Karaca','Tolga Er','Pınar Ateş','Zeynep Arslan','Burak Öztürk','Selin Çelik','Emre Şahin','Melis Tekin','Arda Polat','Nehir Uslu','Yusuf Erdem'];
+  function roster(i) {
+    const list = Array.from({ length: 6 }, (_, k) => names[(i * 4 + k) % names.length]);
+    $('[data-roster]', C).innerHTML = list.map(n => {
+      const ok = hash(n + i) % 7 !== 0, pct = 70 + hash(n) % 31;
+      return `<tr><td><span class="nm">${av(n)}${n}</span></td><td class="m num hide-s">${masked(n)}</td><td><span class="pair${ok ? '' : ' no'}"><svg class="i"><use href="#${ok ? 'i-check' : 'i-clock'}"/></svg>${ok ? 'Eşleşti' : 'Bekliyor'}</span></td><td class="num">%${pct}</td></tr>`;
+    }).join('');
+  }
+  $('[data-clist]', C).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $$('[data-clist] button', C).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const [name, n, paired, adv, code, avg] = b.dataset.c.split('|');
+    const put = (k, v) => { $(`[data-c="${k}"]`, C).textContent = v; };
+    put('name', name); put('n', n); put('n2', n); put('paired', paired); put('adv', adv); put('code', code); put('avg', avg);
+    roster($$('[data-clist] button', C).indexOf(b));
+  });
+  roster(2);
 })();
 </script>
 </body>
