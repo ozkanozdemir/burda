@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>burda · arayüz tasarımı</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF2F7; --card:#FFFFFF; --ink:#0F1729; --ink-2:#3A4557; --muted:#566173;
+  --line:#E3E8F0; --line-2:#D3DBE6; --soft:#F4F7FB;
+  --brand:#2466F5; --brand-d:#1A4FDB; --brand-s:#E8F0FF;
+  --ok:#22C55E; --ok-ink:#166534; --ok-s:#E4F7EC;
+  --warn:#F59E0B; --warn-ink:#9A4A07; --warn-s:#FEF3DC;
+  --bad:#B91C1C; --bad-s:#FCEBEB;
+  --stripe:repeating-linear-gradient(135deg,#FDECC4 0 9px,#F9D98C 9px 18px);
+  --stripe-hot:repeating-linear-gradient(135deg,#F59E0B 0 6px,#FBBF24 6px 12px);
+  --shadow:0 1px 2px rgba(15,23,41,.05),0 14px 34px -14px rgba(15,23,41,.16);
+  --shadow-lg:0 2px 6px rgba(15,23,41,.06),0 40px 80px -36px rgba(15,23,41,.38);
+  --spring:cubic-bezier(.34,1.45,.64,1);
+  --ease:cubic-bezier(.16,1,.3,1);
+  --font:"Manrope",ui-sans-serif,system-ui,sans-serif;
+  --script:"Caveat",cursive;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scrollbar-color:#B8C3D3 var(--bg)}
+body{margin:0;font-family:var(--font);font-size:16px;line-height:1.5;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+::selection{background:var(--brand);color:#fff}
+:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#B8C3D3;border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+a{color:var(--brand-d);text-underline-offset:3px;text-decoration-thickness:1.5px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:disabled{cursor:not-allowed}
+input,select{font:inherit;color:inherit;caret-color:var(--brand)}
+h1,h2,h3,h4,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.i.s{width:16px;height:16px}
+.logo{font-family:var(--script);font-weight:700;line-height:1;letter-spacing:0;color:var(--ink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- sunum sayfası ---------- */
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+.top{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:20px;height:68px}
+.top .logo{font-size:40px;margin-top:-4px}
+.top nav{display:flex;gap:2px;margin-left:auto}
+.top nav a{padding:8px 14px;border-radius:999px;color:var(--ink-2);font-weight:600;font-size:15px;text-decoration:none;transition:background .2s}
+.top nav a:hover{background:#fff;color:var(--ink)}
+.synth{display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 10px;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:var(--ink-2);box-shadow:var(--shadow)}
+.synth::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.intro{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:end;padding:64px 0 24px}
+h1{font-size:clamp(40px,5.4vw,72px);line-height:1;letter-spacing:-.04em;font-weight:800;text-wrap:balance}
+h1 .logo{font-size:1.18em;color:var(--brand);letter-spacing:0}
+.intro p{font-size:18px;color:var(--ink-2);max-width:52ch}
+.intro p + p{margin-top:12px;font-size:15px;color:var(--muted)}
+.block{padding:56px 0 72px;scroll-margin-top:68px}
+.block-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:44px;flex-wrap:wrap}
+h2{font-size:clamp(28px,3.2vw,42px);line-height:1.08;letter-spacing:-.035em;font-weight:800;text-wrap:balance}
+.block-head p{color:var(--ink-2);max-width:54ch;margin-top:10px}
+.hint{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--brand-d);background:var(--brand-s);padding:8px 14px;border-radius:999px}
+
+/* ---------- telefon çerçevesi ---------- */
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(344px,1fr));gap:64px 24px;justify-items:center}
+.shot{margin:0;display:flex;flex-direction:column;align-items:center;gap:20px}
+.shot figcaption{text-align:center;font-size:15px;color:var(--ink-2);max-width:34ch;text-wrap:balance}
+.shot figcaption b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+.phone{position:relative;width:min(344px,100%);height:740px;padding:10px;border-radius:56px;background:#0F1729;box-shadow:var(--shadow-lg);flex:none}
+.screen{position:relative;height:100%;border-radius:46px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,#D9E6FF 0%,#ECF2FF 34%,#FFFFFF 78%)}
+.screen.plain{background:linear-gradient(180deg,#EEF3FB 0%,#F7F9FC 40%,#FFFFFF 100%)}
+.cam{position:absolute;top:13px;left:50%;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;background:#0F1729;z-index:12}
+.sbar{display:flex;justify-content:space-between;align-items:center;height:42px;padding:10px 28px 0;font-size:14px;font-weight:700;flex:none}
+.sbar span:last-child{display:flex;gap:5px;align-items:center}
+.sbar .i{width:16px;height:16px;stroke-width:2.2}
+.app{flex:1;display:flex;flex-direction:column;gap:16px;padding:10px 18px 104px;min-height:0}
+
+/* uygulama bileşenleri */
+.hdr{display:flex;align-items:center;gap:12px}
+.hdr .who{flex:1;min-width:0}
+.hdr .who b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em}
+.hdr .who span{font-size:13px;color:var(--muted);font-weight:500}
+.hdr h3{flex:1;text-align:center;font-size:18px;font-weight:800;letter-spacing:-.01em}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:var(--brand-d);background:#fff;box-shadow:var(--shadow);flex:none}
+.rbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:var(--shadow);flex:none;position:relative;color:var(--ink);transition:transform .2s var(--ease)}
+.rbtn:hover{transform:translateY(-1px)}
+.rbtn .dot{position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--bad);border:2px solid #fff}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.days button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;border-radius:20px;font-size:12px;font-weight:600;color:var(--muted)}
+.days button b{font-size:18px;color:var(--ink);font-weight:800}
+.days button[aria-pressed="true"]{background:var(--ink);color:#C9D2E0}
+.days button[aria-pressed="true"] b{color:#fff}
+.days button .pip{width:5px;height:5px;border-radius:50%;background:var(--ok);margin-top:2px}
+.days button .pip.no{background:transparent}
+
+.hero{position:relative;border-radius:30px;padding:18px 18px 16px;color:#fff;overflow:hidden;background:linear-gradient(160deg,#2466F5 0%,#1E58E8 55%,#1A4FDB 100%);box-shadow:0 18px 32px -18px rgba(15,23,41,.55)}
+.hero::after{content:"";position:absolute;right:-46px;top:-46px;width:170px;height:170px;border-radius:50%;border:26px solid rgba(255,255,255,.07)}
+.hero .row{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:1}
+.pill-w{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(15,23,41,.22);font-size:12.5px;font-weight:700}
+.pill-w .live{width:7px;height:7px;border-radius:50%;background:#4ADE80;box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+.hero h3{font-size:25px;line-height:1.1;letter-spacing:-.025em;font-weight:800;margin:14px 0 4px;position:relative;z-index:1}
+.hero .meta{font-size:14px;font-weight:600;position:relative;z-index:1}
+.hero .near{display:flex;align-items:center;gap:8px;margin:14px 0 14px;font-size:13.5px;font-weight:600;position:relative;z-index:1}
+.hero .near .i{width:18px;height:18px}
+.cta{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;width:100%;height:58px;padding:0 6px 0 22px;border-radius:999px;background:#fff;color:var(--brand-d);font-size:17px;font-weight:800;letter-spacing:-.01em;transition:transform .25s var(--spring),box-shadow .25s}
+.cta:hover{transform:translateY(-1px);box-shadow:0 10px 20px -10px rgba(15,23,41,.5)}
+.cta:active{transform:scale(.98)}
+.cta .go{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:#fff}
+.taken{display:none;position:relative;z-index:1;align-items:center;gap:12px;height:58px;padding:0 8px 0 8px;border-radius:999px;background:rgba(15,23,41,.22);font-weight:700;font-size:15px}
+.taken .ok{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:var(--ink)}
+.taken button{margin-left:auto;font-size:12.5px;font-weight:700;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff}
+.hero[data-taken] .cta{display:none}
+.hero[data-taken] .taken{display:flex}
+
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:#fff;border-radius:24px;padding:14px 14px 13px;box-shadow:var(--shadow)}
+.tile small{display:block;font-size:12.5px;font-weight:700;color:var(--muted)}
+.tile .big{font-size:34px;font-weight:800;letter-spacing:-.04em;line-height:1.05;margin:4px 0 6px}
+.tile .big sub{font-size:15px;color:var(--muted);vertical-align:baseline;letter-spacing:-.01em;margin-left:2px}
+.weeks{display:flex;gap:3px}
+.weeks i{flex:1;height:8px;border-radius:3px;background:var(--ok)}
+.weeks i.l{background:var(--warn)} .weeks i.a{background:var(--bad)} .weeks i.f{background:#E3E8F0}
+.dots4{display:flex;gap:5px}
+.dots4 i{width:16px;height:8px;border-radius:4px;background:#E3E8F0}
+.dots4 i.u{background:var(--bad)}
+.sec-t{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:800;letter-spacing:-.01em}
+.sec-t a{font-size:13px;font-weight:700;text-decoration:none}
+.next{display:flex;flex-direction:column;gap:8px}
+.next li{list-style:none;display:flex;align-items:center;gap:12px;background:#fff;border-radius:20px;padding:10px 12px 10px 10px;box-shadow:var(--shadow)}
+.next{margin:0;padding:0}
+.next .t{width:52px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand-d);font-weight:800;font-size:14px}
+.next b{display:block;font-size:14.5px;font-weight:700}
+.next span{font-size:12.5px;color:var(--muted);font-weight:500}
+.next .i{margin-left:auto;color:var(--muted)}
+
+.nav{position:absolute;left:18px;right:18px;bottom:18px;height:66px;border-radius:999px;background:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 9px;z-index:6;box-shadow:0 16px 30px -14px rgba(15,23,41,.6)}
+.nav a{width:48px;height:48px;border-radius:999px;display:grid;place-items:center;color:#AEB9CB;text-decoration:none}
+.nav a.on{width:auto;display:flex;gap:8px;padding:0 18px 0 15px;background:var(--brand);color:#fff;font-weight:700;font-size:14.5px}
+
+/* alt sayfa */
+.scrim{position:absolute;inset:0;z-index:8;background:rgba(15,23,41,.45);opacity:0;pointer-events:none;transition:opacity .4s var(--ease)}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;top:var(--top,250px);z-index:9;background:#fff;border-radius:38px;padding:10px 22px 22px;display:flex;flex-direction:column;transform:translateY(calc(100% + 24px));transition:transform .6s var(--spring),top .7s var(--spring);box-shadow:0 -10px 40px -20px rgba(15,23,41,.4)}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line-2);margin:0 auto 10px;flex:none}
+[data-sheet]:not([data-sheet=""]) .scrim{opacity:1;pointer-events:auto}
+[data-sheet]:not([data-sheet=""]) .sheet{transform:none}
+[data-sheet="done"] .sheet{--top:52px}
+[data-sheet="error"] .sheet{--top:170px}
+.st{display:none;flex:1;flex-direction:column;min-height:0}
+[data-sheet="connecting"] .st-work,[data-sheet="saving"] .st-work,[data-sheet="done"] .st-done,[data-sheet="error"] .st-err{display:flex}
+.st h4{font-size:22px;font-weight:800;letter-spacing:-.025em;text-align:center}
+.st .sub{font-size:14px;color:var(--muted);text-align:center;margin-top:6px;text-wrap:balance}
+.radar{position:relative;width:124px;height:124px;margin:6px auto 12px;display:grid;place-items:center}
+.radar svg.dev{width:80px;height:80px;position:relative;z-index:1}
+.radar i{position:absolute;inset:0;border-radius:50%;border:2px solid var(--brand);opacity:0;animation:ring 2.2s var(--ease) infinite}
+.radar i:nth-child(2){animation-delay:.73s}.radar i:nth-child(3){animation-delay:1.46s}
+@keyframes ring{0%{transform:scale(.45);opacity:.55}100%{transform:scale(1.08);opacity:0}}
+.steps{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.steps li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:18px;background:var(--soft);font-size:14.5px;font-weight:600;color:var(--muted);transition:background .3s,color .3s}
+.steps li .k{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line-2);flex:none;transition:all .3s}
+.steps li .k .i{width:14px;height:14px;stroke-width:3;opacity:0}
+.steps li.on{background:var(--brand-s);color:var(--ink)}
+.steps li.on .k{border-color:var(--brand);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.ok{color:var(--ink)}
+.steps li.ok .k{background:var(--ok);border-color:var(--ok);color:var(--ink)}
+.steps li.ok .k .i{opacity:1}
+.steps li em{margin-left:auto;font-style:normal;font-size:12.5px;color:var(--muted);font-weight:600}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.st-done{align-items:center;text-align:center;padding-top:28px}
+.check{width:96px;height:96px;border-radius:50%;background:var(--ok);display:grid;place-items:center;box-shadow:0 0 0 12px var(--ok-s),0 16px 26px -12px rgba(15,23,41,.35)}
+.check svg{width:48px;height:48px;fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.check path{stroke-dasharray:60;stroke-dashoffset:0}
+[data-sheet="done"].play .check{animation:pop .7s var(--spring) both}
+[data-sheet="done"].play .check path{animation:draw .5s .25s var(--ease) both}
+@keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}
+@keyframes draw{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
+.yay{font-family:var(--script);font-weight:700;font-size:72px;line-height:.9;margin:26px 0 6px;color:var(--ink)}
+.st-done .what{font-size:15px;font-weight:700}
+.st-done .what > span{display:block;color:var(--muted);font-weight:600;font-size:13.5px;margin-top:2px}
+.jr{width:100%;margin-top:26px;background:var(--soft);border-radius:26px;padding:16px 14px 14px}
+.jr-t{font-size:13px;font-weight:700;color:var(--muted);text-align:left;margin-bottom:12px}
+.jr-row{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:6px}
+.jr-n{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:700;width:58px}
+.jr-n .c{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--muted);box-shadow:var(--shadow)}
+.jr-n.ok .c{background:var(--ok);color:var(--ink)}
+.jr-n.wait .c{background:var(--stripe-hot);color:var(--ink)}
+.jr-l{height:6px;border-radius:3px;background:var(--line-2);margin-bottom:20px}
+.jr-l.ok{background:var(--ok)}
+.jr-l.wait{background:var(--stripe-hot);background-size:17px 17px;animation:slide 1s linear infinite}
+@keyframes slide{to{background-position:17px 0}}
+.jr-note{display:flex;gap:8px;align-items:flex-start;text-align:left;font-size:13px;color:var(--ink-2);margin-top:12px;font-weight:500}
+.jr-note .i{color:var(--warn-ink);margin-top:1px}
+[data-sync] .jr-note .i{color:var(--ok-ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px;border-radius:999px;font-weight:800;font-size:15.5px;letter-spacing:-.01em;transition:transform .2s var(--ease),background .2s,box-shadow .2s;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.dark:hover{background:#1E293F}
+.btn.blue{background:var(--brand);color:#fff}
+.btn.blue:hover{background:var(--brand-d)}
+.btn.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-2)}
+.btn.ghost:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.btn.wide{width:100%}
+.btn.sm{height:40px;padding:0 16px;font-size:14px}
+.btn:disabled{background:#E3E8F0;color:#566173;box-shadow:none}
+.st .end{margin-top:auto;display:flex;flex-direction:column;gap:10px;width:100%}
+.err-ic{width:76px;height:76px;border-radius:50%;margin:8px auto 14px;display:grid;place-items:center;background:var(--bad-s);color:var(--bad)}
+.err-ic .i{width:34px;height:34px}
+.checks{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.checks li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:18px;background:var(--soft);font-size:14px;font-weight:600}
+.checks li .k{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--ok);color:var(--ink)}
+.checks li .k .i{width:14px;height:14px;stroke-width:3}
+.checks li.x{background:var(--bad-s)}
+.checks li.x .k{background:var(--bad);color:#fff}
+.checks li a{margin-left:auto;font-size:13px;font-weight:700}
+</style>
+<style>
+/* ---------- uygulama: devamım, karşılama ---------- */
+.seg{display:flex;padding:4px;border-radius:999px;background:#fff;box-shadow:var(--shadow);gap:2px}
+.seg button{flex:1;white-space:nowrap;height:38px;border-radius:999px;font-size:14px;font-weight:700;color:var(--muted);padding:0 14px;transition:background .25s var(--ease),color .25s}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.dcard{background:var(--ink);color:#fff;border-radius:30px;padding:18px 18px 16px}
+.dcard .r{display:flex;align-items:flex-end;justify-content:space-between}
+.dcard .huge{font-size:64px;font-weight:800;letter-spacing:-.05em;line-height:.95}
+.dcard small{display:block;font-size:13px;font-weight:600;color:#B4BFD0}
+.dcard .of{text-align:right;font-size:14px;font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:5px;height:64px;margin-top:16px}
+.bars i{flex:1;border-radius:6px 6px 3px 3px;background:var(--ok)}
+.bars i.l{background:var(--warn)} .bars i.a{background:#F87171} .bars i.f{background:#25314A}
+.bars-x{display:flex;justify-content:space-between;font-size:11.5px;color:#B4BFD0;margin-top:6px;font-weight:600}
+.risk{border-radius:26px;padding:15px 16px;color:#fff;background:repeating-linear-gradient(135deg,#B91C1C 0 12px,#A11717 12px 24px);display:flex;gap:12px;align-items:center}
+.risk .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--bad);flex:none}
+.risk b{display:block;font-size:15px}
+.risk span{font-size:13px;font-weight:600}
+.courses{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.courses li{background:#fff;border-radius:20px;padding:12px 14px;box-shadow:var(--shadow)}
+.courses .h{display:flex;justify-content:space-between;font-size:14.5px;font-weight:700;margin-bottom:8px}
+.courses .h span{color:var(--muted);font-weight:700}
+.meter{height:8px;border-radius:4px;background:#E8EDF4;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:4px;background:var(--ok)}
+.meter i.w{background:var(--warn)}
+.welcome{flex:1;display:flex;flex-direction:column;padding:8px 22px 26px}
+.welcome .tb{display:flex;align-items:center;justify-content:space-between}
+.welcome .tb .logo{font-size:44px}
+.lang{display:flex;padding:3px;border-radius:999px;background:#fff;box-shadow:var(--shadow)}
+.lang button{width:40px;height:32px;border-radius:999px;font-size:13px;font-weight:800;color:var(--muted)}
+.lang button[aria-pressed="true"]{background:var(--brand);color:#fff}
+.stage{position:relative;height:250px;display:grid;place-items:center;margin:10px 0 6px}
+.stage .halo{position:absolute;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle,#FFFFFF 0%,rgba(255,255,255,0) 70%)}
+.stage .orb{position:absolute;border-radius:50%;border:1.5px solid rgba(36,102,245,.22)}
+.stage svg.dev{width:178px;height:178px;position:relative;z-index:1;filter:drop-shadow(0 26px 22px rgba(26,79,219,.22))}
+.float{position:absolute;z-index:2;display:flex;align-items:center;gap:8px;padding:8px 13px 8px 8px;border-radius:999px;background:#fff;box-shadow:var(--shadow);font-size:13px;font-weight:700;white-space:nowrap}
+.float .c{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:var(--ink)}
+.float .c.b{background:var(--brand-s);color:var(--brand-d)}
+.float .c .i{width:14px;height:14px;stroke-width:2.6}
+.welcome h3{font-size:30px;line-height:1.05;letter-spacing:-.035em;font-weight:800;text-wrap:balance}
+.welcome p{font-size:15px;color:var(--ink-2);margin-top:10px}
+.welcome .end{margin-top:auto;display:flex;flex-direction:column;gap:12px}
+.welcome .kvkk{font-size:12.5px;color:var(--muted);text-align:center}
+.inst{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink-2);margin-top:16px}
+.inst .i{color:var(--brand)}
+
+/* ---------- panel ---------- */
+.pframe{container:pf/inline-size;margin-bottom:56px}
+.pframe:last-of-type{margin-bottom:0}
+.pcap{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0 0 16px 4px;font-size:15px;color:var(--ink-2)}
+.pcap b{white-space:nowrap;font-size:18px;color:var(--ink);font-weight:800;letter-spacing:-.01em}
+.bezel{padding:10px;border-radius:42px;background:#0F1729;box-shadow:var(--shadow-lg)}
+.pwin{display:grid;grid-template-columns:236px minmax(0,1fr);gap:0;background:linear-gradient(180deg,#EEF3FA 0%,#F5F7FB 60%);border-radius:32px;overflow:hidden;min-height:760px}
+.side{margin:12px 0 12px 12px;background:#fff;border-radius:24px;padding:22px 14px 14px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow)}
+.side .logo{font-size:40px;padding:0 10px 18px}
+.side a{display:flex;align-items:center;gap:12px;height:46px;padding:0 12px;border-radius:14px;font-size:15px;font-weight:600;color:var(--ink-2);text-decoration:none;transition:background .2s}
+.side a:hover{background:var(--soft)}
+.side a.on{background:var(--brand-s);color:var(--brand-d);font-weight:800}
+.side a .n{margin-left:auto;font-size:12px;font-weight:800;background:var(--bad);color:#fff;border-radius:999px;padding:2px 8px}
+.side .me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 10px;border-radius:18px;background:var(--soft)}
+.side .me .av{width:38px;height:38px;font-size:13px;box-shadow:none;background:var(--brand);color:#fff}
+.side .me b{display:block;font-size:14px}
+.side .me span{font-size:12.5px;color:var(--muted);font-weight:600}
+.main{padding:24px 28px 28px;min-width:0;display:flex;flex-direction:column;gap:18px}
+.ptop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ptop .t{flex:1;min-width:220px}
+.ptop h3{font-size:28px;letter-spacing:-.035em;font-weight:800;line-height:1.1}
+.ptop .t span{font-size:14px;color:var(--muted);font-weight:600}
+.search{display:flex;align-items:center;gap:10px;height:46px;width:260px;padding:0 16px;border-radius:999px;background:#fff;box-shadow:var(--shadow);color:var(--muted)}
+.search input{border:0;outline:0;background:none;width:100%;font-size:14.5px}
+.search input::placeholder{color:#6B7586}
+.search:focus-within{box-shadow:0 0 0 2px var(--brand)}
+.card{background:#fff;border-radius:28px;padding:22px;box-shadow:var(--shadow);min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.card-h h4{font-size:17px;font-weight:800;letter-spacing:-.015em}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap;background:var(--soft);color:var(--ink-2)}
+.chip .d{width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-s);color:var(--ok-ink)}
+.chip.wait{background:var(--stripe);color:var(--ink)}
+.chip.bad{background:var(--bad-s);color:var(--bad)}
+.chip.late{background:var(--warn-s);color:var(--warn-ink)}
+.chip.blue{background:var(--brand-s);color:var(--brand-d)}
+.chip.live .d{animation:pulse 1.6s var(--ease) infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}100%{box-shadow:0 0 0 8px rgba(34,197,94,0)}}
+
+/* bugün */
+.lessons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.les{background:#fff;border-radius:22px;padding:14px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px;text-align:left}
+.les .tm{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.les b{font-size:15px;font-weight:800;letter-spacing:-.01em}
+.les span{font-size:13px;color:var(--muted);font-weight:600}
+.les.on{background:var(--brand);color:#fff;box-shadow:0 14px 26px -16px rgba(15,23,41,.55)}
+.les.on .tm,.les.on span{color:#fff}
+.les.on .chip{background:rgba(15,23,41,.25);color:#fff}
+.les.on .chip .d{background:#4ADE80}
+.livegrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px}
+.livecard{background:var(--ink);color:#fff;border-radius:30px;padding:26px 28px 24px;display:flex;flex-direction:column;gap:18px;position:relative;overflow:hidden}
+.livecard::after{content:"";position:absolute;right:-110px;top:-110px;width:320px;height:320px;border-radius:50%;border:40px solid rgba(255,255,255,.035);box-shadow:0 0 0 46px rgba(255,255,255,.02)}
+.livecard > *{position:relative;z-index:1}
+.livecard .r1{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.livecard h4{font-size:24px;letter-spacing:-.025em;font-weight:800;margin-top:12px}
+.livecard .meta{font-size:14px;color:#B4BFD0;font-weight:600;margin-top:2px}
+.livecard .chip.live{background:rgba(34,197,94,.16);color:#86EFAC}
+.win{text-align:right;flex:none}
+.win small{display:block;font-size:12.5px;color:#B4BFD0;font-weight:600}
+.win b{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.count{display:flex;align-items:baseline;gap:10px}
+.count .n{font-size:104px;font-weight:800;letter-spacing:-.055em;line-height:.85}
+.count .of{font-size:40px;font-weight:800;color:#7E8BA3;letter-spacing:-.03em}
+.count .lbl{font-family:var(--script);font-size:40px;color:#fff;margin-left:6px}
+.stack{position:relative;height:16px;border-radius:999px;overflow:hidden;background:#26324B;--a:71%;--b:75.8%}
+.stack i{position:absolute;inset:0;transition:clip-path .9s var(--ease)}
+.stack .s-ok{background:var(--ok);clip-path:inset(0 calc(100% - var(--a)) 0 0)}
+.stack .s-wait{background:var(--stripe-hot);background-size:17px 17px;animation:slide 1s linear infinite;clip-path:inset(0 calc(100% - var(--b)) 0 calc(var(--a) + 3px))}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;color:#C8D1DE;font-weight:600}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--ok)}
+.legend i.w{background:var(--stripe-hot)} .legend i.g{background:#3A4865}
+.legend b{color:#fff}
+.livecard .foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:16px;border-top:1px solid #26324B}
+.livecard .foot .dev{flex:1 1 100%;display:flex;align-items:center;gap:8px;font-size:13.5px;color:#C8D1DE;font-weight:600;margin-right:auto}
+.livecard .foot .dev .i{color:#86EFAC}
+.livecard .btn.sm.t{background:rgba(255,255,255,.1);color:#fff}
+.livecard .btn.sm.t:hover{background:rgba(255,255,255,.16)}
+.livecard .btn.sm.w{background:#fff;color:var(--ink)}
+.stiles{display:grid;grid-template-rows:repeat(3,1fr);gap:12px}
+.st3{border-radius:24px;padding:16px 18px;background:#fff;box-shadow:var(--shadow);display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px}
+.st3 small{font-size:14px;font-weight:800}
+.st3 .v{grid-row:span 2;font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1}
+.st3 span{font-size:12.5px;color:var(--muted);font-weight:600}
+.st3.ok .v{color:var(--ok-ink)}
+.st3.wait{background:var(--stripe)}
+.st3.wait .v{color:var(--warn-ink)}
+.st3.wait span{color:var(--ink-2)}
+.st3.bad .v{color:var(--bad)}
+.st3 .v.bump{animation:bump .6s var(--spring)}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
+.feedgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:372px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.feed li{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:16px}
+.feed li.new{animation:drop .8s var(--spring) both,flash 2.4s var(--ease) both}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes flash{0%,30%{background:var(--brand-s)}100%{background:transparent}}
+.feed .av,.absent .av{width:38px;height:38px;font-size:13px;box-shadow:none}
+.feed .who{flex:1;min-width:0}
+.feed .who b{display:block;font-size:14.5px;font-weight:700}
+.feed .who span{font-size:12.5px;color:var(--muted);font-weight:600}
+.feed time{font-size:13px;font-weight:700;color:var(--ink-2)}
+.absent{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.absent li{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:14px;font-size:14px;font-weight:600;transition:opacity .4s,transform .4s var(--ease)}
+.absent li.out{opacity:0;transform:scale(.9)}
+.absent li .av{width:32px;height:32px;font-size:12px}
+.pend{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--ink);background:var(--stripe);border-radius:14px;padding:9px 12px;margin-bottom:12px}
+.pend[hidden]{display:none}
+.more{margin-top:12px;font-size:13.5px;font-weight:700}
+
+/* etkinlik oluştur */
+.formgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+.fs{display:flex;flex-direction:column;gap:22px}
+.fld label,.fld .lb{display:block;font-size:13.5px;font-weight:800;margin-bottom:8px}
+.fld .help{font-size:13px;color:var(--muted);margin-top:6px;font-weight:500}
+.inp{display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 16px;border-radius:16px;background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;font-size:15px}
+.inp input,.inp select{border:0;outline:0;background:none;width:100%;font-weight:600;padding:7px 0}
+.inp:focus-within{box-shadow:inset 0 0 0 2px var(--brand);background:#fff}
+.inp .i{color:var(--muted)}
+.inp .r{margin-left:auto}
+.row3{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}
+.seg.flat{box-shadow:none;background:var(--soft);display:inline-flex}
+.wk{display:flex;gap:6px;flex-wrap:wrap}
+.wk button{width:48px;height:40px;border-radius:14px;font-size:13.5px;font-weight:700;background:var(--soft);color:var(--ink-2)}
+.wk button[aria-pressed="true"]{background:var(--brand);color:#fff}
+.stepper{display:inline-flex;align-items:center;gap:4px;height:44px;padding:4px;border-radius:999px;background:var(--soft)}
+.stepper button{width:36px;height:36px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:var(--shadow)}
+.stepper output{min-width:86px;text-align:center;font-weight:800;font-size:15px}
+.rec{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.devs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dpick{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:18px;background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--line);text-align:left;transition:box-shadow .2s,background .2s}
+.dpick b{font-size:14px;font-weight:800}
+.dpick span{font-size:12.5px;color:var(--muted);font-weight:600}
+.dpick .tick{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line-2);color:transparent}
+.dpick .tick .i{width:13px;height:13px;stroke-width:3}
+.dpick[aria-pressed="true"]{background:#fff;box-shadow:inset 0 0 0 2px var(--brand)}
+.dpick[aria-pressed="true"] .tick{background:var(--brand);box-shadow:none;color:#fff}
+.prev{background:var(--ink);color:#fff;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:16px;position:sticky;top:84px}
+.prev small{font-size:13px;color:#B4BFD0;font-weight:600}
+.prev .big{font-size:56px;font-weight:800;letter-spacing:-.05em;line-height:1}
+.prev .big span{font-size:20px;letter-spacing:-.01em;margin-left:8px}
+.dates{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.dates li{padding:9px 0;border-top:1px solid #26324B;font-size:13.5px;font-weight:700}
+.dates li span{display:block;font-size:12px;color:#B4BFD0;font-weight:600}
+.prev .ssid{display:flex;align-items:flex-start;gap:10px;padding-top:14px;border-top:1px solid #26324B;font-size:13.5px;font-weight:600;color:#D5DCE7}
+.prev .ssid .i{color:#86EFAC}
+
+/* devam çizelgesi */
+.sumrow{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+.sum b{display:block;font-size:30px;font-weight:800;letter-spacing:-.04em;line-height:1.1}
+.sum span{font-size:13px;color:var(--muted);font-weight:600}
+.sumrow .legend2{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.mx-wrap{overflow-x:auto;margin:0 -8px;padding:0 8px 6px}
+table.mx{border-collapse:separate;border-spacing:0 4px;width:100%;min-width:780px;font-size:14px}
+.mx th{font-size:12.5px;font-weight:700;color:var(--muted);text-align:center;padding:0 2px 6px}
+.mx th:first-child{text-align:left;padding-left:8px}
+.mx th.now{color:var(--brand-d)}
+.mx td{padding:3px 2px;text-align:center}
+.mx td:first-child{text-align:left;padding:6px 8px;white-space:nowrap;position:sticky;left:0;background:#fff;z-index:1}
+.mx td:first-child b{font-weight:700}
+.mx td:first-child span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.mx tr:hover td{background:var(--soft)}
+.mx tr:hover td:first-child{background:var(--soft)}
+.c{display:inline-block;width:26px;height:26px;border-radius:9px;background:var(--ok);vertical-align:middle}
+.c.l{background:var(--warn)} .c.a{background:var(--bad)} .c.f{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line-2)}
+.c.n{background:var(--brand-s);box-shadow:inset 0 0 0 2px var(--brand)}
+.mx .pc{font-weight:800;font-size:14px;white-space:nowrap}
+.mx .pc .chip{margin-left:6px;height:24px;font-size:12px}
+
+/* cihazlar */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.dcard2{background:#fff;border-radius:28px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.dcard2 .h{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.dcard2 .pic{width:72px;height:72px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(160deg,#E8F0FF,#F5F8FF)}
+.dcard2 .pic svg{width:60px;height:60px}
+.dcard2 h4{font-size:17px;font-weight:800;letter-spacing:-.015em;margin:0}
+.dcard2 .room{font-size:13px;color:var(--muted);font-weight:600}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;padding-top:12px;border-top:1px solid var(--line)}
+.kv div{min-width:0}
+.kv small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.kv b{font-size:15px;font-weight:800}
+.seg10{display:flex;gap:2px;margin-top:5px}
+.seg10 i{flex:1;height:5px;border-radius:2px;background:var(--line-2)}
+.seg10 i.u{background:var(--brand)}
+.dcard2 .wait{display:flex;align-items:center;gap:10px;background:var(--stripe);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700}
+.dcard2 .ft{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--muted);font-weight:600;margin-top:auto}
+.dcard2 .ft a{font-weight:700;text-decoration:none}
+.dadd{border-radius:28px;border:2px dashed var(--line-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;color:var(--ink-2);font-size:14px;font-weight:600;min-height:260px;background:transparent;transition:border-color .2s,background .2s}
+.dadd:hover{border-color:var(--brand);background:#fff}
+.dadd .pl{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:#fff}
+.dadd b{color:var(--ink);font-size:16px}
+
+/* bileşenler */
+.kit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.kit .card h3{font-size:16px;font-weight:800;margin-bottom:16px}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sw div{font-size:12px;font-weight:700;color:var(--ink-2)}
+.sw i{display:block;height:56px;border-radius:16px;margin-bottom:6px;box-shadow:inset 0 0 0 1px rgba(15,23,41,.06)}
+.sw span{display:block;color:var(--muted);font-weight:600}
+.typ{display:flex;flex-direction:column;gap:10px}
+.typ .logo{font-size:64px}
+.typ .t1{font-size:34px;font-weight:800;letter-spacing:-.035em;line-height:1.05}
+.typ .t2{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.typ .t3{font-size:15px;color:var(--ink-2)}
+.typ .t4{font-size:13px;color:var(--muted);font-weight:600}
+.kit .stack-v{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.kit .rowc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kit .navdemo{position:static;width:100%;max-width:300px}
+
+/* ---------- yanıt verme ---------- */
+@container pf (max-width:1080px){
+  .livegrid{grid-template-columns:1fr}
+  .stiles{grid-template-rows:none;grid-template-columns:repeat(3,1fr)}
+  .lessons{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .formgrid{grid-template-columns:1fr}
+  .prev{position:static}
+}
+@container pf (max-width:760px){
+  .bezel{padding:6px;border-radius:32px}
+  .pwin{grid-template-columns:1fr;border-radius:26px;min-height:0}
+  .side{margin:10px 10px 0;flex-direction:row;align-items:center;padding:8px 10px;overflow-x:auto;gap:2px}
+  .side .logo{font-size:32px;padding:0 10px 0 4px}
+  .side a{height:40px;padding:0 11px;flex:none;font-size:14px}
+  .side a span.l{display:none}
+  .side a.on span.l{display:inline}
+  .side .me{display:none}
+  .side{scrollbar-width:none}
+  .side::-webkit-scrollbar{display:none}
+  .main{padding:18px 14px 18px}
+  .ptop h3{font-size:24px}
+  .search{width:100%;order:3}
+  .feedgrid{grid-template-columns:1fr}
+  .stiles{grid-template-columns:1fr}
+  .lessons{display:flex;overflow-x:auto;padding-bottom:6px}
+  .les{flex:0 0 220px}
+  .livecard{padding:22px 20px}
+  .livecard h4{font-size:20px}
+  .feed .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .count .n{font-size:80px}
+  .count .lbl{font-size:32px}
+  .row3,.devs{grid-template-columns:1fr}
+  .absent{grid-template-columns:1fr}
+  .card{padding:18px;border-radius:24px}
+}
+@media (max-width:980px){
+  .intro{grid-template-columns:1fr;gap:20px;padding-top:40px}
+  .kit{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px}
+  .top nav{display:none}
+  .top .synth{margin-left:auto}
+  .block{padding:40px 0 56px}
+  .phones{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .radar i{display:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E4ECF8"/></linearGradient>
+<linearGradient id="gSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C7D3E6"/><stop offset="1" stop-color="#A3B3CC"/></linearGradient>
+<radialGradient id="gLed" cx=".42" cy=".38" r=".62"><stop offset="0" stop-color="#8EB1FF"/><stop offset=".5" stop-color="#2466F5"/><stop offset="1" stop-color="#1A4FDB"/></radialGradient>
+</defs>
+<symbol id="dev" viewBox="0 0 120 120">
+<ellipse cx="60" cy="104" rx="44" ry="7" fill="#1A4FDB" opacity=".13"/>
+<rect x="16" y="40" width="88" height="60" rx="24" fill="url(#gSide)"/>
+<rect x="16" y="27" width="88" height="64" rx="24" fill="url(#gTop)"/>
+<rect x="16.75" y="27.75" width="86.5" height="62.5" rx="23.25" fill="none" stroke="#fff" stroke-width="1.5"/>
+<circle cx="60" cy="55" r="18" fill="#E8F0FF"/>
+<circle cx="60" cy="55" r="10.5" fill="url(#gLed)"/>
+<circle cx="56.5" cy="51.5" r="3" fill="#fff" opacity=".75"/>
+<rect x="44" y="79" width="32" height="3.5" rx="1.75" fill="#C2CDDF"/>
+</symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><circle cx="12" cy="14" r="1.6"/><path d="M8.6 10.6a4.8 4.8 0 0 1 6.8 0M5.8 7.8a8.8 8.8 0 0 1 12.4 0"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+<symbol id="i-device" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="10" rx="3.5"/><circle cx="12" cy="14" r="1.6"/><path d="M9 5.5a4.5 4.5 0 0 1 6 0"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16M4 15h16M10 4v16"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5a4 4 0 0 1-.6-7.95 5.5 5.5 0 0 1 10.6 1.45 3.3 3.3 0 0 1-.5 6.5z"/></symbol>
+<symbol id="i-cloudoff" viewBox="0 0 24 24"><path d="M9 6.2a5.5 5.5 0 0 1 8.5 5.8 3.3 3.3 0 0 1 1.6 5.4M15.5 18.5h-8a4 4 0 0 1-1.3-7.8M4 4l16 16"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3.5" width="10" height="17" rx="2.5"/><path d="M11 17.5h2"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.5 21 19.5H3z"/><path d="M12 10.5v4M12 17.2v.1"/></symbol>
+<symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M12 18.5v.1M8.6 15a4.8 4.8 0 0 1 5.6-.8M5.6 11.6a9 9 0 0 1 3.4-1.9M15.2 9.8a9 9 0 0 1 3.2 1.8M2.8 8.4A13.4 13.4 0 0 1 6.4 6.3M12.6 5.5a13 13 0 0 1 8.6 2.9M4 4l16 16"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.3l2.8 1.7"/></symbol>
+<symbol id="i-school" viewBox="0 0 24 24"><path d="M3 9.5 12 5l9 4.5-9 4.5zM7 11.5v4.3c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.3M21 9.5v5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5zM5 18.5A1.5 1.5 0 0 0 6.5 20H19"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/></symbol>
+<symbol id="i-tap" viewBox="0 0 24 24"><path d="M9 11V6.5a1.5 1.5 0 0 1 3 0V11l4.6.9a2 2 0 0 1 1.6 2.2l-.6 4.4a2 2 0 0 1-2 1.7H11a2 2 0 0 1-1.6-.8L6.3 15.3a1.5 1.5 0 0 1 2.2-2L9 14"/></symbol>
+<symbol id="i-sync" viewBox="0 0 24 24"><path d="M19 8a7.5 7.5 0 0 0-13.3 1.2M5 16a7.5 7.5 0 0 0 13.3-1.2M19 4v4h-4M5 20v-4h4"/></symbol>
+<symbol id="i-signal" viewBox="0 0 24 24"><path d="M5 18v-2M10 18v-5M15 18v-8M20 18V7"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 18.5v.1M8.6 15a4.8 4.8 0 0 1 6.8 0M5.6 11.6a9 9 0 0 1 12.8 0M2.8 8.4a13.4 13.4 0 0 1 18.4 0"/></symbol>
+<symbol id="i-bat" viewBox="0 0 24 24"><rect x="3" y="8" width="16" height="9" rx="2.5"/><path d="M21.5 11v3"/><rect x="5.5" y="10.5" width="9" height="4" rx="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 4v8M8.5 6v6.5M15.5 6v7M5 10v4.5a6.5 6.5 0 0 0 13 0V9"/></symbol>
+</svg>
+
+<header class="top"><div class="wrap">
+  <a class="logo" href="#" style="text-decoration:none">burda</a>
+  <nav aria-label="Bölümler"><a href="#uygulama">Öğrenci uygulaması</a><a href="#panel">Web paneli</a><a href="#bilesenler">Bileşenler</a></nav>
+  <span class="synth">Tüm veriler sentetik</span>
+</div></header>
+
+<main>
+<div class="wrap">
+<section class="intro">
+  <h1>Sınıfa gir, yoklaman <span class="logo">burda</span>.</h1>
+  <div>
+    <p>Öğrenci uygulaması ve web paneli için ekranlar. Telefon sınıftaki burda cihazına birkaç saniye bağlanır, yoklamayı bırakır ve ayrılır. Panel geleni anında gösterir.</p>
+    <p>İkinci telefondaki Yoklama ver düğmesi ve paneldeki canlı kart çalışıyor. İsimler, numaralar ve sayılar sentetiktir.</p>
+  </div>
+</section>
+
+<section class="block" id="uygulama">
+  <div class="block-head">
+    <div><h2>Öğrenci uygulaması</h2><p>Flutter ile iOS ve Android'de tek tasarım dili. Kapıda, ayakta, tek elle kullanılır; ana işlem tek dokunuş.</p></div>
+    <span class="hint"><svg class="i s"><use href="#i-tap"/></svg>Bugün ekranında Yoklama ver'e dokunun</span>
+  </div>
+  <div class="phones">
+
+  <!-- 1 karşılama -->
+  <figure class="shot">
+    <div class="phone"><div class="screen">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:01</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="welcome">
+        <div class="tb"><span class="logo">burda</span><div class="lang" data-seg><button aria-pressed="true">TR</button><button aria-pressed="false">EN</button></div></div>
+        <div class="stage" aria-hidden="true">
+          <span class="halo"></span>
+          <span class="orb" style="width:196px;height:196px"></span>
+          <span class="orb" style="width:270px;height:270px;opacity:.6"></span>
+          <svg class="dev"><use href="#dev"/></svg>
+          <span class="float" style="left:-4px;top:34px"><span class="c"><svg class="i"><use href="#i-check"/></svg></span>Burda · <span class="num">10:02</span></span>
+          <span class="float" style="right:-4px;bottom:30px"><span class="c b"><svg class="i"><use href="#i-cloudoff"/></svg></span>İnternet gerekmez</span>
+        </div>
+        <h3>Sınıfa gir, yoklamanı tek dokunuşla ver.</h3>
+        <p>Telefonun sınıftaki burda cihazına birkaç saniye bağlanır, yoklamanı bırakır ve ayrılır.</p>
+        <span class="inst"><svg class="i s"><use href="#i-school"/></svg>Kütahya Dumlupınar Üniversitesi</span>
+        <div class="end">
+          <button class="btn blue wide">Okul hesabınla giriş yap<svg class="i"><use href="#i-arrow"/></svg></button>
+          <p class="kvkk">Devam ederek <a href="#">KVKK aydınlatma metnini</a> okuduğunu onaylarsın.</p>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>Karşılama</b>Okul hesabıyla bir kez giriş. Telefon cihazla eşleşir, sonraki yoklamalar hızlanır.</figcaption>
+  </figure>
+
+  <!-- 2 bugün: etkileşimli -->
+  <figure class="shot">
+    <div class="phone" data-flow data-sheet="">
+      <div class="screen">
+        <span class="cam"></span>
+        <div class="sbar"><span class="num">10:02</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+        <div class="app">
+          <div class="hdr"><span class="av">EY</span><div class="who"><b>Günaydın, Elif</b><span>Salı, 8 Aralık</span></div><button class="rbtn" aria-label="Bildirimler"><svg class="i"><use href="#i-bell"/></svg><span class="dot"></span></button></div>
+          <div class="days" data-seg>
+            <button aria-pressed="false">Pzt<b class="num">7</b><span class="pip"></span></button>
+            <button aria-pressed="true">Sal<b class="num">8</b><span class="pip"></span></button>
+            <button aria-pressed="false">Çar<b class="num">9</b><span class="pip no"></span></button>
+            <button aria-pressed="false">Per<b class="num">10</b><span class="pip no"></span></button>
+            <button aria-pressed="false">Cum<b class="num">11</b><span class="pip no"></span></button>
+          </div>
+          <div class="hero" data-hero>
+            <div class="row"><span class="pill-w"><span class="live"></span>Şimdi</span><span class="pill-w num">10:00–11:50</span></div>
+            <h3>Nesnelerin İnterneti</h3>
+            <p class="meta">B204 · Dr. Murat Kaya</p>
+            <p class="near"><svg class="i"><use href="#i-wave"/></svg>burda-B204 yakında, sinyal iyi</p>
+            <button class="cta" data-open>Yoklama ver<span class="go"><svg class="i"><use href="#i-arrow"/></svg></span></button>
+            <div class="taken"><span class="ok"><svg class="i"><use href="#i-check"/></svg></span><span>Yoklaman alındı · <span class="num">10:02</span></span><button data-reset>Baştan</button></div>
+          </div>
+          <div class="tiles">
+            <div class="tile"><small>Devam</small><p class="big num">%86</p><div class="weeks" aria-label="Son 10 hafta"><i></i><i></i><i class="l"></i><i></i><i class="a"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+            <div class="tile"><small>Devamsızlık hakkı</small><p class="big num">2<sub>/4</sub></p><div class="dots4" aria-label="4 haktan 2'si kullanıldı"><i class="u"></i><i class="u"></i><i></i><i></i></div></div>
+          </div>
+        </div>
+        <nav class="nav" aria-label="Uygulama menüsü"><a class="on" href="#uygulama"><svg class="i"><use href="#i-home"/></svg>Bugün</a><a href="#uygulama" aria-label="Dersler"><svg class="i"><use href="#i-cal"/></svg></a><a href="#uygulama" aria-label="Devamım"><svg class="i"><use href="#i-chart"/></svg></a><a href="#uygulama" aria-label="Profil"><svg class="i"><use href="#i-user"/></svg></a></nav>
+        <div class="scrim" data-close></div>
+        <div class="sheet" role="dialog" aria-label="Yoklama">
+          <span class="grab"></span>
+          <div class="st st-work" aria-live="polite">
+            <div class="radar"><i></i><i></i><i></i><svg class="dev"><use href="#dev"/></svg></div>
+            <h4 data-title>Cihaza bağlanıyor</h4>
+            <p class="sub">Telefonun birkaç saniyeliğine burda-B204 ağına geçiyor.</p>
+            <ol class="steps">
+              <li data-step="1"><span class="k"><svg class="i"><use href="#i-check"/></svg></span>burda-B204 ağına bağlan<em class="num"></em></li>
+              <li data-step="2"><span class="k"><svg class="i"><use href="#i-check"/></svg></span>Yoklamayı cihaza bırak<em class="num"></em></li>
+              <li data-step="3"><span class="k"><svg class="i"><use href="#i-check"/></svg></span>Ağdan ayrıl<em class="num"></em></li>
+            </ol>
+          </div>
+          <div class="st st-done">
+            <div class="check"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 25l7 7 15-16"/></svg></div>
+            <p class="yay">Burda!</p>
+            <p class="what">Nesnelerin İnterneti<span>B204 · 8 Aralık, <span class="num">10:02</span> · <span class="num">2,1</span> sn</span></p>
+            <div class="jr">
+              <p class="jr-t">Kaydın nerede</p>
+              <div class="jr-row">
+                <div class="jr-n ok"><span class="c"><svg class="i"><use href="#i-phone"/></svg></span>Telefon</div>
+                <span class="jr-l ok"></span>
+                <div class="jr-n wait" data-jn="dev"><span class="c"><svg class="i"><use href="#i-device"/></svg></span>Cihaz</div>
+                <span class="jr-l wait" data-jl></span>
+                <div class="jr-n" data-jn="cloud"><span class="c"><svg class="i"><use href="#i-cloud"/></svg></span>Panel</div>
+              </div>
+              <p class="jr-note"><svg class="i s"><use href="#i-clock"/></svg><span data-jt>Kaydın cihazda. Cihaz internete çıkınca panele geçer.</span></p>
+            </div>
+            <div class="end"><p class="sub">Bu derste tekrar bağlanman gerekmiyor.</p><button class="btn dark wide" data-close>Tamam</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Bugün</b>Açık ders en üstte. Yoklama ver'e dokunun: bağlanır, bırakır, ayrılır.</figcaption>
+  </figure>
+
+  <!-- 3 bağlanıyor -->
+  <figure class="shot">
+    <div class="phone" data-sheet="connecting"><div class="screen">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:02</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wave"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="app" aria-hidden="true">
+        <div class="hdr"><span class="av">EY</span><div class="who"><b>Günaydın, Elif</b><span>Salı, 8 Aralık</span></div><span class="rbtn"><svg class="i"><use href="#i-bell"/></svg></span></div>
+        <div class="hero"><div class="row"><span class="pill-w"><span class="live"></span>Şimdi</span><span class="pill-w num">10:00–11:50</span></div><h3>Nesnelerin İnterneti</h3><p class="meta">B204 · Dr. Murat Kaya</p></div>
+      </div>
+      <div class="scrim"></div>
+      <div class="sheet">
+        <span class="grab"></span>
+        <div class="st st-work">
+          <div class="radar"><i></i><i></i><i></i><svg class="dev"><use href="#dev"/></svg></div>
+          <h4>Yoklaman bırakılıyor</h4>
+          <p class="sub">Telefonun birkaç saniyeliğine burda-B204 ağına geçiyor.</p>
+          <ol class="steps">
+            <li class="ok"><span class="k"><svg class="i"><use href="#i-check"/></svg></span>burda-B204 ağına bağlan<em class="num">1,2 sn</em></li>
+            <li class="on"><span class="k"><svg class="i"><use href="#i-check"/></svg></span>Yoklamayı cihaza bırak<em></em></li>
+            <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span>Ağdan ayrıl<em></em></li>
+          </ol>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>Bağlanıyor</b>Üç adım, birkaç saniye. Eşleşmiş telefonda ilk adım bir saniyenin altında.</figcaption>
+  </figure>
+
+  <!-- 4 burda! -->
+  <figure class="shot">
+    <div class="phone" data-sheet="done"><div class="screen">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:02</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="scrim"></div>
+      <div class="sheet">
+        <span class="grab"></span>
+        <div class="st st-done">
+          <div class="check"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 25l7 7 15-16"/></svg></div>
+          <p class="yay">Burda!</p>
+          <p class="what">Nesnelerin İnterneti<span>B204 · 8 Aralık, <span class="num">10:02</span> · <span class="num">2,1</span> sn</span></p>
+          <div class="jr">
+            <p class="jr-t">Kaydın nerede</p>
+            <div class="jr-row">
+              <div class="jr-n ok"><span class="c"><svg class="i"><use href="#i-phone"/></svg></span>Telefon</div>
+              <span class="jr-l ok"></span>
+              <div class="jr-n wait"><span class="c"><svg class="i"><use href="#i-device"/></svg></span>Cihaz</div>
+              <span class="jr-l wait"></span>
+              <div class="jr-n"><span class="c"><svg class="i"><use href="#i-cloud"/></svg></span>Panel</div>
+            </div>
+            <p class="jr-note"><svg class="i s"><use href="#i-clock"/></svg><span>Kaydın cihazda. Cihaz internete çıkınca panele geçer.</span></p>
+          </div>
+          <div class="end"><p class="sub">Bu derste tekrar bağlanman gerekmiyor.</p><button class="btn dark wide">Tamam</button></div>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>Burda!</b>Başarı anı. Altta kaydın yolculuğu: telefonda, cihazda ya da panelde.</figcaption>
+  </figure>
+
+  <!-- 5 devamım -->
+  <figure class="shot">
+    <div class="phone"><div class="screen plain">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:05</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="app">
+        <div class="hdr"><button class="rbtn" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button><h3>Devamım</h3><button class="rbtn" aria-label="Süz"><svg class="i"><use href="#i-filter"/></svg></button></div>
+        <div class="seg" data-seg><button aria-pressed="true">Bu dönem</button><button aria-pressed="false">Geçen dönem</button></div>
+        <div class="dcard">
+          <div class="r"><div><small>Devam oranın</small><p class="huge num">%86</p></div><p class="of num">26 / 30<small>ders</small></p></div>
+          <div class="bars" aria-label="Haftalık devam, 14 hafta">
+            <i style="height:100%"></i><i style="height:100%"></i><i class="l" style="height:67%"></i><i style="height:100%"></i><i class="a" style="height:34%"></i><i style="height:100%"></i><i style="height:100%"></i><i class="l" style="height:67%"></i><i style="height:100%"></i><i style="height:100%"></i><i style="height:100%"></i><i class="f" style="height:18%"></i><i class="f" style="height:18%"></i><i class="f" style="height:18%"></i>
+          </div>
+          <div class="bars-x"><span>29 Eyl</span><span>Bu hafta</span><span>29 Ara</span></div>
+        </div>
+        <div class="risk"><span class="ic"><svg class="i"><use href="#i-alert"/></svg></span><div><b>Veri Yapıları: sınırdasın</b><span>4 devamsızlık hakkının 3'ünü kullandın.</span></div></div>
+        <ul class="courses">
+          <li><div class="h">Nesnelerin İnterneti<span class="num">11 / 11</span></div><div class="meter"><i style="width:100%"></i></div></li>
+        </ul>
+      </div>
+      <nav class="nav" aria-label="Uygulama menüsü"><a href="#uygulama" aria-label="Bugün"><svg class="i"><use href="#i-home"/></svg></a><a href="#uygulama" aria-label="Dersler"><svg class="i"><use href="#i-cal"/></svg></a><a class="on" href="#uygulama"><svg class="i"><use href="#i-chart"/></svg>Devamım</a><a href="#uygulama" aria-label="Profil"><svg class="i"><use href="#i-user"/></svg></a></nav>
+    </div></div>
+    <figcaption><b>Devamım</b>Dönem boyunca devam ve sınıra yaklaşan ders. Uyarı kartı tek renkli, tek cümle.</figcaption>
+  </figure>
+
+  <!-- 6 bağlanamadı -->
+  <figure class="shot">
+    <div class="phone" data-sheet="error"><div class="screen">
+      <span class="cam"></span>
+      <div class="sbar"><span class="num">10:03</span><span><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bat"/></svg></span></div>
+      <div class="app" aria-hidden="true">
+        <div class="hdr"><span class="av">EY</span><div class="who"><b>Günaydın, Elif</b><span>Salı, 8 Aralık</span></div><span class="rbtn"><svg class="i"><use href="#i-bell"/></svg></span></div>
+        <div class="hero"><div class="row"><span class="pill-w"><span class="live"></span>Şimdi</span><span class="pill-w num">10:00–11:50</span></div><h3>Nesnelerin İnterneti</h3><p class="meta">B204 · Dr. Murat Kaya</p></div>
+      </div>
+      <div class="scrim"></div>
+      <div class="sheet">
+        <span class="grab"></span>
+        <div class="st st-err">
+          <div class="err-ic"><svg class="i"><use href="#i-wifioff"/></svg></div>
+          <h4>burda-B204 bulunamadı</h4>
+          <p class="sub">Cihaz yalnızca ders saatinde ve sınıf içinde yayın yapar. Aşağıdakini düzeltip tekrar dene.</p>
+          <ul class="checks">
+            <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span>WiFi açık</li>
+            <li class="x"><span class="k"><svg class="i"><use href="#i-x"/></svg></span>Yerel ağ izni kapalı<a href="#uygulama">Ayarları aç</a></li>
+            <li><span class="k"><svg class="i"><use href="#i-check"/></svg></span>Ders saati&nbsp;<span class="num">10:00–11:50</span></li>
+          </ul>
+          <div class="end"><button class="btn blue wide">Tekrar dene</button><button class="btn ghost wide">Öğretmene bildir</button></div>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>Bağlanamadı</b>Sorunu adıyla söyler, çözümü yanına koyar. Olmazsa öğretmen elle ekler.</figcaption>
+  </figure>
+
+  </div>
+</section>
+
+<section class="block" id="panel">
+  <div class="block-head">
+    <div><h2>Web paneli</h2><p>Öğretim elemanı kürsüdeki dizüstünden açar, yönetici etkinlik ve cihazları yönetir. Açılış ekranı bugünkü dersler ve canlı yoklama.</p></div>
+    <span class="hint"><svg class="i s"><use href="#i-sync"/></svg>Canlı kart birkaç saniyede bir güncelleniyor</span>
+  </div>
+
+  <!-- P1 bugün -->
+  <div class="pframe" id="p-bugun">
+    <p class="pcap"><b>Bugün</b>Açık dersin canlı yoklaması</p>
+    <div class="bezel"><div class="pwin">
+      <aside class="side">
+        <span class="logo">burda</span>
+        <a class="on" href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
+        <a href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
+        <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+      </aside>
+      <div class="main">
+        <div class="ptop">
+          <div class="t"><h3>Günaydın, Murat</h3><span>Salı, 8 Aralık · bugün 4 ders</span></div>
+          <label class="search"><svg class="i"><use href="#i-search"/></svg><span class="sr">Ara</span><input type="search" placeholder="Öğrenci veya ders ara"></label>
+          <button class="rbtn" aria-label="Bildirimler"><svg class="i"><use href="#i-bell"/></svg><span class="dot"></span></button>
+        </div>
+        <div class="lessons">
+          <div class="les"><div class="tm"><span class="num">08:00</span><span class="chip ok">Bitti</span></div><b>Mikrodenetleyiciler</b><span class="num">A104 · 51 / 58</span></div>
+          <div class="les on"><div class="tm"><span class="num">10:00</span><span class="chip live"><span class="d"></span>Canlı</span></div><b>Nesnelerin İnterneti</b><span class="num">B204 · <span data-k="sum">47</span> / 62</span></div>
+          <div class="les"><div class="tm"><span class="num">13:00</span><span class="chip blue">Sırada</span></div><b>Gömülü Sistemler Lab</b><span>Lab-3 · 12:50'de açılır</span></div>
+          <div class="les"><div class="tm"><span class="num">15:00</span><span class="chip">Cihazsız</span></div><b>Bitirme Projesi</b><span>Ofis · elle yoklama</span></div>
+        </div>
+        <div class="livegrid">
+          <div class="livecard">
+            <div class="r1">
+              <div><span class="chip live"><span class="d"></span>Canlı yoklama</span><h4>Nesnelerin İnterneti</h4><p class="meta"><span class="num">2026-12-08</span> · B204 · <span class="num">10:00–11:50</span> · burda-B204</p></div>
+              <div class="win"><small>Pencere kapanıyor</small><b class="num">18 dk</b><small class="num">10:20'de</small></div>
+            </div>
+            <div class="count" aria-live="polite"><span class="n num" data-k="sum">47</span><span class="of num">/ 62</span><span class="lbl">burda</span></div>
+            <div>
+              <div class="stack" data-stack role="img" aria-label="62 öğrenciden 44'ü burda, 3'ü cihazda, 15'i gelmedi"><i class="s-ok"></i><i class="s-wait"></i></div>
+              <div class="legend" style="margin-top:12px"><span><i></i>Burda <b class="num" data-k="ok">44</b></span><span><i class="w"></i>Cihazda <b class="num" data-k="wait">3</b></span><span><i class="g"></i>Gelmedi <b class="num" data-k="bad">15</b></span></div>
+            </div>
+            <div class="foot">
+              <span class="dev"><svg class="i s"><use href="#i-wave"/></svg><span>burda-B204 çevrimiçi · eşitleme <span class="num" data-k="sync">4 sn</span> önce</span></span>
+              <button class="btn sm t"><svg class="i s"><use href="#i-plus"/></svg>Elle ekle</button>
+              <button class="btn sm w">Yoklamayı kapat</button>
+            </div>
+          </div>
+          <div class="stiles">
+            <div class="st3 ok"><small>Burda</small><span class="v num" data-k="ok">44</span><span>Panele düşen kayıt</span></div>
+            <div class="st3 wait"><small>Cihazda</small><span class="v num" data-k="wait">3</span><span>Eşitleme sırada, adlar gelecek</span></div>
+            <div class="st3 bad"><small>Gelmedi</small><span class="v num" data-k="bad">15</span><span>Geçen hafta bu saatte 12</span></div>
+          </div>
+        </div>
+        <div class="feedgrid">
+          <div class="card">
+            <div class="card-h"><h4>Canlı akış</h4><span class="chip">Son gelenler</span></div>
+            <ul class="feed" data-feed></ul>
+          </div>
+          <div class="card">
+            <div class="card-h"><h4>Henüz görünmeyen <span class="num" data-k="unseen" style="color:var(--muted)">18</span></h4><button class="btn sm ghost">Elle işaretle</button></div>
+            <p class="pend" data-pend><svg class="i s"><use href="#i-device"/></svg><span><b class="num" data-k="wait">3</b> kayıt cihazda. Adlar eşitlenince listeden düşer.</span></p>
+            <ul class="absent" data-absent></ul>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- P2 etkinlik oluştur -->
+  <div class="pframe" id="p-etkinlik">
+    <p class="pcap"><b>Etkinlik oluştur</b>Haftalık tekrar ve cihaz ataması</p>
+    <div class="bezel"><div class="pwin">
+      <aside class="side">
+        <span class="logo">burda</span>
+        <a href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
+        <a class="on" href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
+        <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+      </aside>
+      <div class="main">
+        <div class="ptop">
+          <div class="t"><h3>Yeni etkinlik</h3><span>Etkinlikler · Nesnelerin İnterneti</span></div>
+          <button class="btn ghost sm">Vazgeç</button>
+          <button class="btn blue sm" data-create><span><span class="num" data-k="n">14</span> etkinliği oluştur</span></button>
+        </div>
+        <div class="formgrid">
+          <div class="card fs">
+            <div class="fld"><label for="f-ders">Ders</label>
+              <div class="inp"><svg class="i"><use href="#i-book"/></svg><select id="f-ders" style="border:0;outline:0;background:none;width:100%;appearance:none;font-weight:600"><option>Nesnelerin İnterneti · B204</option><option>Gömülü Sistemler Lab · Lab-3</option><option>Mikrodenetleyiciler · A104</option></select><svg class="i"><use href="#i-down"/></svg></div>
+            </div>
+            <div class="fld"><label for="f-ad">Etkinlik adı</label>
+              <div class="inp"><input id="f-ad" value="Nesnelerin İnterneti · 2026-12-08"></div>
+              <p class="help">Ders adı ve tarihten oluşur. Tekrarlanan her haftada tarih kendiliğinden değişir.</p>
+            </div>
+            <div class="row3">
+              <div class="fld"><label for="f-t">İlk tarih</label><div class="inp"><svg class="i"><use href="#i-cal"/></svg><input id="f-t" value="8 Aralık 2026"></div></div>
+              <div class="fld"><label for="f-b">Başlangıç</label><div class="inp"><svg class="i"><use href="#i-clock"/></svg><input id="f-b" class="num" value="10:00"></div></div>
+              <div class="fld"><label for="f-s">Bitiş</label><div class="inp"><svg class="i"><use href="#i-clock"/></svg><input id="f-s" class="num" value="11:50"></div></div>
+            </div>
+            <div class="fld"><span class="lb">Yoklama penceresi</span>
+              <div class="seg flat" data-seg><button aria-pressed="true">İlk 20 dk</button><button aria-pressed="false">Tüm ders</button><button aria-pressed="false">Özel</button></div>
+              <p class="help">Pencere dersten 10 dk önce açılır. 15. dakikadan sonra gelen Geç sayılır.</p>
+            </div>
+            <div class="fld"><span class="lb">Tekrar</span>
+              <div class="rec">
+                <div class="seg flat" data-seg><button aria-pressed="false">Tek sefer</button><button aria-pressed="true">Haftalık</button></div>
+                <div class="wk" data-seg><button aria-pressed="false">Pzt</button><button aria-pressed="true">Sal</button><button aria-pressed="false">Çar</button><button aria-pressed="false">Per</button><button aria-pressed="false">Cum</button></div>
+                <div class="stepper"><button data-step="-1" aria-label="Bir hafta azalt"><svg class="i s"><use href="#i-minus"/></svg></button><output class="num" data-k="weeks">14 hafta</output><button data-step="1" aria-label="Bir hafta artır"><svg class="i s"><use href="#i-plus"/></svg></button></div>
+              </div>
+            </div>
+            <div class="fld"><span class="lb">Cihaz</span>
+              <div class="devs" data-multi>
+                <button class="dpick" aria-pressed="true"><span class="tick"><svg class="i"><use href="#i-check"/></svg></span><b>burda-B204</b><span>B204 · çevrimiçi</span></button>
+                <button class="dpick" aria-pressed="false"><span class="tick"><svg class="i"><use href="#i-check"/></svg></span><b>burda-B204-2</b><span>İkinci cihaz · 200+ kişi</span></button>
+                <button class="dpick" aria-pressed="false"><span class="tick"><svg class="i"><use href="#i-check"/></svg></span><b>burda-Amfi-1</b><span>Amfi 1 · boşta</span></button>
+              </div>
+              <p class="help">Kalabalık derste iki cihaz seçin. Öğrenci en yakın cihaza bağlanır, kayıt tek listede birleşir.</p>
+            </div>
+          </div>
+          <aside class="prev" aria-live="polite">
+            <small>Önizleme</small>
+            <p class="big"><b class="num" data-k="n">14</b><span>etkinlik</span></p>
+            <ul class="dates" data-dates></ul>
+            <small data-k="rest"></small>
+            <div class="ssid"><svg class="i"><use href="#i-wave"/></svg><span>Etkinlikler <b data-k="devs">burda-B204</b> cihazına gider. Cihaz bir sonraki eşitlemede alır.</span></div>
+          </aside>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- P3 devam çizelgesi -->
+  <div class="pframe" id="p-devam">
+    <p class="pcap"><b>Devam çizelgesi</b>Öğrenci ve hafta</p>
+    <div class="bezel"><div class="pwin">
+      <aside class="side">
+        <span class="logo">burda</span>
+        <a href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
+        <a href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a class="on" href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
+        <a href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
+        <div class="me"><span class="av">MK</span><div><b>Dr. Murat Kaya</b><span>Öğretim elemanı</span></div></div>
+      </aside>
+      <div class="main">
+        <div class="ptop">
+          <div class="t"><h3>Devam çizelgesi</h3><span>Nesnelerin İnterneti · 2026 Güz · 62 öğrenci</span></div>
+          <div class="seg" data-seg><button aria-pressed="true">Tümü</button><button aria-pressed="false">Sınırdakiler</button></div>
+          <button class="btn ghost sm"><svg class="i s"><use href="#i-download"/></svg>CSV indir</button>
+        </div>
+        <div class="card">
+          <div class="sumrow">
+            <div class="sum"><b class="num">%84</b><span>Ortalama devam</span></div>
+            <div class="sum"><b class="num" style="color:var(--bad)">6</b><span>Sınırdaki öğrenci</span></div>
+            <div class="sum"><b class="num">10 / 14</b><span>İşlenen hafta</span></div>
+            <div class="legend2"><span class="chip ok"><span class="d"></span>Burda</span><span class="chip late"><span class="d"></span>Geç</span><span class="chip bad"><span class="d"></span>Gelmedi</span><span class="chip blue"><span class="d"></span>Bugün</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="mx-wrap" tabindex="0" aria-label="Devam tablosu, yatay kaydırılabilir"><table class="mx" data-mx><thead></thead><tbody></tbody></table></div>
+          <p class="more"><a href="#p-devam">62 öğrenciden 12'si gösteriliyor · Tümünü göster</a></p>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- P4 cihazlar -->
+  <div class="pframe" id="p-cihaz">
+    <p class="pcap"><b>Cihazlar</b>Yönetici görünümü</p>
+    <div class="bezel"><div class="pwin">
+      <aside class="side">
+        <span class="logo">burda</span>
+        <a href="#p-bugun"><svg class="i"><use href="#i-home"/></svg><span class="l">Bugün</span></a>
+        <a href="#p-etkinlik"><svg class="i"><use href="#i-cal"/></svg><span class="l">Etkinlikler</span></a>
+        <a href="#p-devam"><svg class="i"><use href="#i-grid"/></svg><span class="l">Devam</span></a>
+        <a class="on" href="#p-cihaz"><svg class="i"><use href="#i-device"/></svg><span class="l">Cihazlar</span><span class="n num">1</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-book"/></svg><span class="l">Dersler</span></a>
+        <a href="#panel"><svg class="i"><use href="#i-gear"/></svg><span class="l">Ayarlar</span></a>
+        <div class="me"><span class="av" style="background:var(--ink)">AD</span><div><b>Ayşe Demir</b><span>Yönetici</span></div></div>
+      </aside>
+      <div class="main">
+        <div class="ptop">
+          <div class="t"><h3>Cihazlar</h3><span>5 cihaz · 4'ü çevrimiçi · 1'inde bekleyen kayıt</span></div>
+          <div class="seg" data-seg><button aria-pressed="true">Tümü</button><button aria-pressed="false">Yayında</button><button aria-pressed="false">Sorunlu</button></div>
+          <button class="btn blue sm"><svg class="i s"><use href="#i-plus"/></svg>Cihaz ekle</button>
+        </div>
+        <div class="dgrid">
+          <article class="dcard2">
+            <div class="h"><span class="pic"><svg><use href="#dev"/></svg></span><span class="chip blue live"><span class="d"></span>Yayında</span></div>
+            <div><h4>burda-B204</h4><p class="room">B204 · Nesnelerin İnterneti</p></div>
+            <div class="kv">
+              <div><small>Bağlı telefon</small><b class="num">6 / 10</b><span class="seg10"><i class="u"></i><i class="u"></i><i class="u"></i><i class="u"></i><i class="u"></i><i class="u"></i><i></i><i></i><i></i><i></i></span></div>
+              <div><small>Bekleyen kayıt</small><b class="num">3</b></div>
+              <div><small>Son eşitleme</small><b class="num">4 sn</b></div>
+              <div><small>Sinyal</small><b class="num">−58 dBm</b></div>
+            </div>
+            <div class="ft"><span class="num">v0.4.2</span><a href="#p-cihaz">Ayrıntı</a></div>
+          </article>
+          <article class="dcard2">
+            <div class="h"><span class="pic"><svg><use href="#dev"/></svg></span><span class="chip ok"><span class="d"></span>Çevrimiçi</span></div>
+            <div><h4>burda-B204-2</h4><p class="room">B204 · ikinci cihaz, bugün atanmadı</p></div>
+            <div class="kv">
+              <div><small>Bağlı telefon</small><b class="num">0 / 10</b><span class="seg10"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+              <div><small>Bekleyen kayıt</small><b class="num">0</b></div>
+              <div><small>Son eşitleme</small><b class="num">1 dk</b></div>
+              <div><small>Sinyal</small><b class="num">−61 dBm</b></div>
+            </div>
+            <div class="ft"><span class="num">v0.4.2</span><a href="#p-cihaz">Ayrıntı</a></div>
+          </article>
+          <article class="dcard2">
+            <div class="h"><span class="pic"><svg><use href="#dev"/></svg></span><span class="chip bad"><span class="d"></span>Çevrimdışı</span></div>
+            <div><h4>burda-A201</h4><p class="room">A201 · son görülme <span class="num">08:47</span></p></div>
+            <p class="wait"><svg class="i s"><use href="#i-cloudoff"/></svg><span><span class="num">12</span> kayıt cihazda. İnternete çıkınca gönderilecek.</span></p>
+            <div class="kv">
+              <div><small>Saat (RTC)</small><b>Doğru</b></div>
+              <div><small>Son eşitleme</small><b class="num">08:47</b></div>
+            </div>
+            <div class="ft"><span class="num">v0.4.2</span><a href="#p-cihaz">Sorunu gör</a></div>
+          </article>
+          <article class="dcard2">
+            <div class="h"><span class="pic"><svg><use href="#dev"/></svg></span><span class="chip ok"><span class="d"></span>Çevrimiçi</span></div>
+            <div><h4>burda-Amfi-1</h4><p class="room">Amfi 1 · sıradaki ders <span class="num">13:00</span></p></div>
+            <div class="kv">
+              <div><small>Bağlı telefon</small><b class="num">0 / 10</b><span class="seg10"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+              <div><small>Bekleyen kayıt</small><b class="num">0</b></div>
+              <div><small>Son eşitleme</small><b class="num">2 dk</b></div>
+              <div><small>Sinyal</small><b class="num">−64 dBm</b></div>
+            </div>
+            <div class="ft"><span class="num">v0.4.2</span><a href="#p-cihaz">Ayrıntı</a></div>
+          </article>
+          <article class="dcard2">
+            <div class="h"><span class="pic"><svg><use href="#dev"/></svg></span><span class="chip late"><span class="d"></span>Güncelleme var</span></div>
+            <div><h4>burda-Lab-3</h4><p class="room">Lab-3 · <span class="num">12:50</span>'de açılır</p></div>
+            <div class="kv">
+              <div><small>Bağlı telefon</small><b class="num">0 / 10</b><span class="seg10"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+              <div><small>Bekleyen kayıt</small><b class="num">0</b></div>
+              <div><small>Son eşitleme</small><b class="num">40 sn</b></div>
+              <div><small>Sinyal</small><b class="num">−55 dBm</b></div>
+            </div>
+            <div class="ft"><span class="num">v0.4.2 → v0.4.3</span><a href="#p-cihaz">Dersten sonra güncelle</a></div>
+          </article>
+          <button class="dadd"><span class="pl"><svg class="i"><use href="#i-plus"/></svg></span><b>Cihaz ekle</b><span>USB ile bağla, sınıfı seç, ağ adı kendiliğinden verilir.</span></button>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<section class="block" id="bilesenler">
+  <div class="block-head"><div><h2>Bileşenler</h2><p>İki yüzeyin ortak dili: renk, yazı, düğme, durum ve gezinme.</p></div></div>
+  <div class="kit">
+    <div class="card"><h3>Renk</h3>
+      <div class="sw">
+        <div><i style="background:#2466F5"></i>Marka<span>#2466F5</span></div>
+        <div><i style="background:#0F1729"></i>Mürekkep<span>#0F1729</span></div>
+        <div><i style="background:#EEF2F7"></i>Zemin<span>#EEF2F7</span></div>
+        <div><i style="background:#E8F0FF"></i>Açık mavi<span>#E8F0FF</span></div>
+        <div><i style="background:#22C55E"></i>Burda<span>#22C55E</span></div>
+        <div><i style="background:var(--stripe-hot)"></i>Cihazda<span>#F59E0B</span></div>
+        <div><i style="background:#B91C1C"></i>Gelmedi<span>#B91C1C</span></div>
+        <div><i style="background:#FFFFFF"></i>Kart<span>#FFFFFF</span></div>
+      </div>
+    </div>
+    <div class="card"><h3>Yazı</h3>
+      <div class="typ">
+        <span class="logo">burda</span>
+        <p class="t4">Caveat 700, yalnızca ad ve "Burda!" anında</p>
+        <p class="t1">Manrope 800</p>
+        <p class="t2">Başlık 20 / 800</p>
+        <p class="t3">Gövde 15–16 / 500. Rakamlar tablo hizalı: <span class="num">10:02 · 47 / 62</span></p>
+        <p class="t4">Not 13 / 600</p>
+      </div>
+    </div>
+    <div class="card"><h3>Düğme, durum, gezinme</h3>
+      <div class="stack-v">
+        <div class="rowc"><button class="btn blue sm">Yoklama ver</button><button class="btn dark sm">Tamam</button><button class="btn ghost sm">Vazgeç</button><button class="btn sm" disabled>Kapalı</button></div>
+        <div class="rowc"><span class="chip ok"><span class="d"></span>Burda</span><span class="chip wait">Cihazda</span><span class="chip bad"><span class="d"></span>Gelmedi</span><span class="chip late"><span class="d"></span>Geç</span><span class="chip blue live"><span class="d"></span>Canlı</span></div>
+        <div class="seg" data-seg style="width:100%"><button aria-pressed="true">Bu dönem</button><button aria-pressed="false">Geçen dönem</button></div>
+        <nav class="nav navdemo" aria-label="Örnek menü"><a class="on" href="#bilesenler"><svg class="i"><use href="#i-home"/></svg>Bugün</a><a href="#bilesenler" aria-label="Dersler"><svg class="i"><use href="#i-cal"/></svg></a><a href="#bilesenler" aria-label="Devamım"><svg class="i"><use href="#i-chart"/></svg></a><a href="#bilesenler" aria-label="Profil"><svg class="i"><use href="#i-user"/></svg></a></nav>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+</main>
+<footer class="wrap" style="padding-top:8px;padding-bottom:48px;font-size:13px;color:var(--muted);font-weight:600">burda · arayüz taslağı · 8 Aralık 2026 · Tüm isimler, numaralar ve sayılar sentetiktir.</footer>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const up = s => s.toLocaleUpperCase('tr-TR');
+  const initials = n => up(n.split(' ').map(w => w[0]).join('').slice(0, 2));
+  const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const tones = [['#E8F0FF','#1A4FDB'],['#E4F7EC','#15803D'],['#FEF3DC','#9A4A07'],['#FCEBEB','#B91C1C'],['#EEE9FF','#5B3CC4'],['#E0F4F7','#0E6A80']];
+  const av = n => { const [b, f] = tones[hash(n) % tones.length]; return `<span class="av" style="background:${b};color:${f}">${initials(n)}</span>`; };
+  const masked = n => '2023•••' + String(100 + hash(n) % 900);
+
+  /* tekli seçim grupları */
+  $$('[data-seg]').forEach(g => g.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.parentElement !== g) return;
+    $$(':scope > button', g).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+
+  /* ---------- panel: canlı yoklama ---------- */
+  const P = $('#p-bugun');
+  const TOTAL = 62;
+  const S = { ok: 44, wait: 3, lastSync: 4 };
+  const ME = 'Elif Yıldız';
+  let pool = ['Elif Yıldız','Can Demir','Zeynep Arslan','Mert Kurt','Ayşe Tan','Burak Öztürk','Selin Çelik','Emre Şahin','Deniz Aydın','İrem Koç','Kaan Bulut','Ece Sarı','Onur Güneş','Melis Tekin','Arda Polat','Nehir Uslu','Yusuf Erdem','Damla İnce'];
+  const absentUl = $('[data-absent]', P), feedUl = $('[data-feed]', P);
+  absentUl.innerHTML = pool.map(n => `<li data-name="${n}">${av(n)}${n}</li>`).join('');
+  const seed = [['Ahmet Yılmaz','10:01:52','eşleşmiş telefon · 1,9 sn'],['Gizem Acar','10:01:47','eşleşmiş telefon · 2,3 sn'],['Berk Aksoy','10:01:31','ilk kayıt · 7,8 sn'],['Sude Karaca','10:01:20','eşleşmiş telefon · 1,7 sn'],['Tolga Er','10:01:05','eşleşmiş telefon · 2,0 sn'],['Pınar Ateş','10:00:58','eşleşmiş telefon · 2,4 sn'],['Kerem Toprak','10:00:51','eşleşmiş telefon · 1,8 sn']];
+  const feedLi = (n, t, how) => `${av(n)}<div class="who"><b>${n}</b><span><span class="num">${masked(n)}</span> · ${how}</span></div><time class="num">${t}</time>`;
+  feedUl.innerHTML = seed.map(r => `<li>${feedLi(...r)}</li>`).join('');
+
+  const set = (k, v) => $$(`[data-k="${k}"]`, P).forEach(e => { e.textContent = v; });
+  const bump = k => { const e = $(`.st3 [data-k="${k}"]`, P); if (!e) return; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); };
+  const stack = $('[data-stack]', P), pend = $('[data-pend]', P);
+  function render() {
+    const bad = TOTAL - S.ok - S.wait;
+    set('ok', S.ok); set('wait', S.wait); set('bad', bad); set('sum', S.ok + S.wait); set('unseen', TOTAL - S.ok);
+    stack.style.setProperty('--a', (S.ok / TOTAL * 100) + '%');
+    stack.style.setProperty('--b', ((S.ok + S.wait) / TOTAL * 100) + '%');
+    stack.setAttribute('aria-label', `Toplam ${TOTAL}: burda ${S.ok}, cihazda ${S.wait}, gelmedi ${bad}`);
+    pend.hidden = S.wait === 0;
+  }
+  let clock = new Date(2026, 11, 8, 10, 2, 4);
+  const hhmmss = d => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function arrive(name, how) {
+    const li = $(`[data-name="${name}"]`, absentUl);
+    if (!li) return null;
+    pool = pool.filter(n => n !== name);
+    li.classList.add('out'); setTimeout(() => li.remove(), reduce ? 0 : 420);
+    const f = document.createElement('li');
+    f.className = 'new'; f.innerHTML = feedLi(name, hhmmss(clock), how);
+    feedUl.prepend(f);
+    while (feedUl.children.length > 8) feedUl.lastElementChild.remove();
+    S.ok++; bump('ok');
+    return f;
+  }
+  let phase = 0, ticker = null;
+  function tick() {
+    clock = new Date(clock.getTime() + (6 + Math.random() * 9) * 1000);
+    const others = pool.filter(n => n !== ME);
+    if (others.length <= 5) { stop(); return; }
+    if (phase++ % 3 !== 2 && S.wait < 4) { S.wait++; bump('wait'); }
+    else if (S.wait > 0) {
+      const n = S.wait; S.wait = 0; S.lastSync = 0; bump('wait');
+      for (let i = 0; i < n; i++) {
+        const left = pool.filter(x => x !== ME);
+        const name = left[Math.floor(Math.random() * left.length)];
+        const fast = Math.random() > .18;
+        arrive(name, fast ? `eşleşmiş telefon · ${(1.6 + Math.random()).toFixed(1).replace('.', ',')} sn` : `ilk kayıt · ${(6.5 + Math.random() * 3).toFixed(1).replace('.', ',')} sn`);
+      }
+    }
+    render();
+  }
+  const start = () => { if (!ticker) ticker = setInterval(tick, 3600); };
+  const stop = () => { clearInterval(ticker); ticker = null; };
+  setInterval(() => { S.lastSync++; set('sync', S.lastSync < 2 ? 'şimdi' : S.lastSync + ' sn'); }, 1000);
+  new IntersectionObserver(([e]) => e.isIntersecting ? start() : stop(), { threshold: .25 }).observe($('.livegrid', P));
+  render();
+
+  /* ---------- uygulama: yoklama ver ---------- */
+  const flow = $('[data-flow]');
+  const hero = $('[data-hero]', flow);
+  const steps = $$('.steps li', flow);
+  const title = $('[data-title]', flow);
+  const cta = $('[data-open]', flow);
+  const sheet = $('.sheet', flow);
+  let timers = [], myFeed = null, busy = false;
+  const later = (fn, ms) => timers.push(setTimeout(fn, reduce ? ms * .25 : ms));
+  const stepTo = n => steps.forEach((li, i) => { li.classList.toggle('ok', i < n - 1); li.classList.toggle('on', i === n - 1); });
+  const journey = synced => {
+    $('[data-jn="dev"]', flow).className = 'jr-n ' + (synced ? 'ok' : 'wait');
+    $('[data-jl]', flow).className = 'jr-l ' + (synced ? 'ok' : 'wait');
+    $('[data-jn="cloud"]', flow).className = 'jr-n' + (synced ? ' ok' : '');
+    $('[data-jt]', flow).textContent = synced ? 'Kaydın panelde. Öğretmen seni listede görüyor.' : 'Kaydın cihazda. Cihaz internete çıkınca panele geçer.';
+    if (synced) flow.dataset.sync = ''; else delete flow.dataset.sync;
+  };
+  function open() {
+    if (busy || hero.hasAttribute('data-taken')) return;
+    busy = true; timers.forEach(clearTimeout); timers = [];
+    steps.forEach(li => { $('em', li).textContent = ''; });
+    journey(false); flow.classList.remove('play');
+    title.textContent = 'Cihaza bağlanıyor'; stepTo(1);
+    flow.dataset.sheet = 'connecting';
+    sheet.setAttribute('tabindex', '-1'); sheet.focus({ preventScroll: true });
+    later(() => { $('em', steps[0]).textContent = '1,2 sn'; flow.dataset.sheet = 'saving'; title.textContent = 'Yoklaman bırakılıyor'; stepTo(2); }, 1500);
+    later(() => { $('em', steps[1]).textContent = '0,6 sn'; title.textContent = 'Ağdan ayrılıyor'; stepTo(3); }, 2300);
+    later(() => { $('em', steps[2]).textContent = '0,3 sn'; stepTo(4); }, 2800);
+    later(() => { flow.classList.add('play'); flow.dataset.sheet = 'done'; hero.setAttribute('data-taken', ''); busy = false; $('.st-done [data-close]', flow).focus({ preventScroll: true }); }, 3200);
+    later(() => { journey(true); clock = new Date(2026, 11, 8, 10, 2, 9); myFeed = arrive(ME, 'eşleşmiş telefon · 2,1 sn'); render(); }, 6000);
+  }
+  function close() {
+    if (flow.dataset.sheet !== 'done') { timers.forEach(clearTimeout); timers = []; busy = false; }
+    flow.dataset.sheet = '';
+    (hero.hasAttribute('data-taken') ? $('[data-reset]', flow) : cta).focus({ preventScroll: true });
+  }
+  function reset() {
+    timers.forEach(clearTimeout); timers = []; busy = false;
+    hero.removeAttribute('data-taken'); flow.classList.remove('play'); journey(false);
+    if (myFeed) { myFeed.remove(); myFeed = null; S.ok--; pool.unshift(ME); absentUl.insertAdjacentHTML('afterbegin', `<li data-name="${ME}">${av(ME)}${ME}</li>`); render(); }
+    cta.focus({ preventScroll: true });
+  }
+  cta.addEventListener('click', open);
+  $$('[data-close]', flow).forEach(b => b.addEventListener('click', close));
+  $('[data-reset]', flow).addEventListener('click', reset);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && flow.dataset.sheet) close(); });
+
+  /* ---------- panel: etkinlik oluştur ---------- */
+  const E = $('#p-etkinlik');
+  let weeks = 14, saved = 14, once = false;
+  const dShort = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
+  const dDay = new Intl.DateTimeFormat('tr-TR', { weekday: 'long' });
+  const dLong = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const wkDate = i => new Date(2026, 11, 8 + i * 7);
+  function preview() {
+    $$('[data-k="n"]', E).forEach(e => { e.textContent = weeks; });
+    $('[data-k="weeks"]', E).textContent = once ? 'Tek ders' : weeks + ' hafta';
+    $$('.stepper button', E).forEach(b => { b.disabled = once; });
+    const shown = Math.min(weeks, 6);
+    $('[data-dates]', E).innerHTML = Array.from({ length: shown }, (_, i) => wkDate(i)).map(d => `<li class="num">${dShort.format(d)}<span>${dDay.format(d)} · 10:00</span></li>`).join('');
+    $('[data-k="rest"]', E).textContent = weeks > shown ? `ve ${weeks - shown} hafta daha · son ders ${dLong.format(wkDate(weeks - 1))}` : '';
+    const picked = $$('.dpick[aria-pressed="true"] b', E).map(b => b.textContent);
+    $('.prev .ssid span', E).innerHTML = `Etkinlikler <b>${picked.join(' ve ')}</b> ${picked.length > 1 ? 'cihazlarına' : 'cihazına'} gider. Cihaz bir sonraki eşitlemede alır.`;
+  }
+  $$('.stepper button[data-step]', E).forEach(b => b.addEventListener('click', () => { weeks = Math.min(16, Math.max(2, weeks + Number(b.dataset.step))); saved = weeks; preview(); }));
+  $('.rec .seg', E).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    once = b.textContent.trim() === 'Tek sefer'; weeks = once ? 1 : saved; preview();
+  });
+  $('[data-multi]', E).addEventListener('click', e => {
+    const b = e.target.closest('.dpick'); if (!b) return;
+    const on = b.getAttribute('aria-pressed') === 'true';
+    if (on && $$('.dpick[aria-pressed="true"]', E).length === 1) return;
+    b.setAttribute('aria-pressed', String(!on)); preview();
+  });
+  $('#f-ders').addEventListener('change', e => { $('#f-ad').value = e.target.value.split(' · ')[0] + ' · 2026-12-08'; });
+  preview();
+
+  /* ---------- panel: devam çizelgesi ---------- */
+  const rows = [
+    ['Ahmet Yılmaz','oooooooooo','o'],['Ayşe Tan','oolooooooo','n'],['Berk Aksoy','ooaoooaooo','o'],
+    ['Can Demir','oaooaooaoo','n'],['Deniz Aydın','oooooloooo','o'],['Ece Sarı','ooooaooooo','n'],
+    ['Elif Yıldız','oolooaoooo','n'],['Gizem Acar','oooooooooo','o'],['İrem Koç','aoooaoolao','n'],
+    ['Kaan Bulut','oooloooooo','o'],['Mert Kurt','aaoooooaoo','n'],['Sude Karaca','oooooooolo','o']
+  ];
+  const label = { o: 'Burda', l: 'Geç', a: 'Gelmedi', n: 'Bugün, henüz yok', f: 'Gelecek hafta' };
+  const cls = { o: '', l: 'l', a: 'a', n: 'n', f: 'f' };
+  const semDate = i => new Date(2026, 8, 29 + i * 7);
+  const mx = $('[data-mx]');
+  mx.tHead.innerHTML = '<tr><th scope="col">Öğrenci</th>' + Array.from({ length: 14 }, (_, i) =>
+    `<th scope="col" class="num${i === 10 ? ' now' : ''}" title="${dShort.format(semDate(i))}">${i + 1}</th>`).join('') + '<th scope="col">Devam</th></tr>';
+  mx.tBodies[0].innerHTML = rows.map(([n, past, today]) => {
+    const cells = (past + today + 'fff').split('');
+    const absent = [...past].filter(c => c === 'a').length;
+    const pct = Math.round((10 - absent) / 10 * 100);
+    return `<tr><td><b>${n}</b><span class="num">${masked(n)}</span></td>` + cells.map((c, i) =>
+      `<td><span class="c ${cls[c]}" role="img" aria-label="${i + 1}. hafta, ${dShort.format(semDate(i))}: ${label[c]}" title="${dShort.format(semDate(i))} · ${label[c]}"></span></td>`).join('') +
+      `<td class="pc num">%${pct}${absent >= 3 ? '<span class="chip bad">Sınırda</span>' : ''}</td></tr>`;
+  }).join('');
+})();
+</script>
+</body>
+</html>

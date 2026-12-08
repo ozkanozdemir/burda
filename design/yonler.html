@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>burda · görsel yön seçimi (3. deste)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@700..900&family=Hanken+Grotesk:wght@400..800&family=Nunito:wght@500..800&family=Schibsted+Grotesk:wght@500..800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: #E7E8EC; color: #16181D; font: 15px/1.55 "Hanken Grotesk", system-ui, sans-serif; }
+  ::selection { background: #FF4F00; color: #fff; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2.5px solid #2F5BFF; outline-offset: 3px; }
+  .page { max-width: 1500px; margin: 0 auto; padding: 44px 28px 90px; }
+  .intro h1 { font: 800 40px/1.05 "Hanken Grotesk", sans-serif; letter-spacing: -0.035em; margin: 0 0 12px; }
+  .intro p { margin: 0; max-width: 74ch; color: #474B55; font-size: 16px; }
+  .intro .try { margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; background: #16181D; color: #fff; border-radius: 99px; padding: 8px 16px 8px 12px; font-weight: 600; font-size: 14px; }
+  .intro .try i { width: 8px; height: 8px; border-radius: 50%; background: #2BD46A; box-shadow: 0 0 0 4px rgba(43,212,106,.25); }
+  .dir { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px 32px; align-items: start; padding: 56px 0; border-top: 1px solid #C9CBD3; margin-top: 44px; }
+  .dir-text { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 56px; }
+  .dir-text > h2, .dir-text > p, .dir-text > .chips { grid-column: 1; }
+  .dir-text > dl { grid-column: 2; grid-row: 1 / span 3; margin: 0; display: grid; gap: 10px; align-content: start; }
+  .dir-text h2 { font: 800 30px/1.08 "Hanken Grotesk", sans-serif; letter-spacing: -0.03em; margin: 0 0 10px; }
+  .dir-text h2 span { display: inline-block; vertical-align: middle; margin-left: 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; padding: 4px 10px; border-radius: 99px; background: #16181D; color: #fff; }
+  .dir-text p { margin: 0 0 12px; color: #343843; font-size: 15.5px; }
+  .dir-text dt { font-weight: 700; font-size: 13.5px; }
+  .dir-text dd { margin: 2px 0 0; font-size: 14px; color: #474B55; }
+  .dir-text ul { margin: 4px 0 0; padding-left: 18px; }
+  .dir-text li { margin-bottom: 3px; }
+  .chips { display: flex; gap: 6px; margin: 4px 0 6px; }
+  .chips span { width: 30px; height: 30px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
+  .phone { width: 340px; height: 720px; border-radius: 50px; padding: 10px; background: #111317; box-shadow: 0 30px 60px -28px rgba(15,20,40,.55); }
+  .screen { width: 100%; height: 100%; border-radius: 41px; overflow: hidden; position: relative; display: flex; flex-direction: column; isolation: isolate; }
+  .sb { display: flex; justify-content: space-between; align-items: center; padding: 15px 28px 6px; font: 600 14px/1 -apple-system, system-ui, sans-serif; position: relative; z-index: 4; }
+  .sb svg { width: 52px; height: 12px; }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 104px; height: 30px; border-radius: 20px; background: #000; z-index: 5; }
+  .frame { border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -32px rgba(15,20,40,.5); min-width: 0; background: #fff; }
+  .frame-bar { height: 30px; background: #D3D5DB; display: flex; align-items: center; gap: 7px; padding: 0 14px; }
+  .frame-bar i { width: 10px; height: 10px; border-radius: 50%; background: #B3B6BE; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .ic { width: 20px; height: 20px; flex: none; }
+  /* state machine shared by every phone */
+  [data-flow] .s-conn, [data-flow] .s-dev, [data-flow] .s-done { display: none; }
+  [data-flow]:not([data-state="idle"]) .s-idle { display: none; }
+  [data-flow][data-state="connecting"] .s-conn, [data-flow][data-state="device"] .s-dev, [data-flow][data-state="done"] .s-done { display: revert; }
+  .feed li { transition: background-color .6s ease-out; }
+  .absent li.gone { opacity: 0; transform: translateX(14px); transition: opacity .4s, transform .4s; }
+
+  /* ================= T · DONANIM ================= */
+  .T { --alu: #E4E2DD; --alu2: #D7D4CD; --ink: #141414; --ink2: #5C5A55; --lcd: #121413; --lcd2: #1C1F1D; --led: #2BD46A; --amber: #FFB000; --orange: #FF4F00; --blue: #2F5BFF; --dim: #8D938F; }
+  .T .screen { background: var(--alu); color: var(--ink); font-family: "Hanken Grotesk", sans-serif; }
+  .T .head { display: flex; justify-content: space-between; align-items: center; padding: 10px 22px 12px; }
+  .T .word { font: 800 21px/1 "Hanken Grotesk", sans-serif; letter-spacing: -0.04em; display: flex; align-items: center; gap: 7px; }
+  .T .word i { width: 9px; height: 9px; border-radius: 50%; background: var(--orange); }
+  .T .lbl { font: 700 11px/1 "Hanken Grotesk", sans-serif; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink2); }
+  .T .lcd { margin: 0 14px; background: var(--lcd); color: #F2F4F3; border-radius: 22px; padding: 16px 18px 14px; box-shadow: inset 0 2px 0 rgba(255,255,255,.05), 0 1px 0 rgba(255,255,255,.7), 0 16px 26px -18px rgba(0,0,0,.6); }
+  .T .lcd-top { display: flex; justify-content: space-between; align-items: center; }
+  .T .lcd .lbl { color: var(--dim); }
+  .T .ledon { display: inline-flex; align-items: center; gap: 6px; font: 700 11px/1 "Hanken Grotesk", sans-serif; letter-spacing: 0.09em; color: var(--led); }
+  .T .ledon::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--led); box-shadow: 0 0 8px var(--led); }
+  .T .dot { font: 900 76px/0.95 "Doto", monospace; letter-spacing: 0.02em; margin: 10px 0 4px; }
+  .T .course { font: 650 18px/1.2 "Hanken Grotesk", sans-serif; }
+  .T .time { color: var(--dim); font-size: 14px; margin-top: 2px; }
+  .T .status { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #343a37; display: flex; align-items: center; gap: 10px; min-height: 30px; font: 700 12px/1.2 "Hanken Grotesk", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .T .sweep { display: inline-flex; gap: 4px; }
+  .T .sweep b { width: 6px; height: 6px; border-radius: 50%; background: #2c312e; }
+  .T [data-state="connecting"] .sweep b { animation: sweep 0.9s infinite; }
+  .T .sweep b:nth-child(2) { animation-delay: .12s !important; } .T .sweep b:nth-child(3) { animation-delay: .24s !important; } .T .sweep b:nth-child(4) { animation-delay: .36s !important; } .T .sweep b:nth-child(5) { animation-delay: .48s !important; }
+  @keyframes sweep { 0%, 100% { background: #2c312e; } 40% { background: #F2F4F3; box-shadow: 0 0 6px #fff; } }
+  .T [data-state="connecting"] .status { color: #F2F4F3; }
+  .T [data-state="device"] .status { color: var(--amber); }
+  .T [data-state="done"] .status { color: var(--led); }
+  .T .keys { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; padding: 24px 22px 0; }
+  .T .k-sm { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .T .k-sm span { width: 50px; height: 50px; border-radius: 16px; background: linear-gradient(#EFEDE8, #D9D6CF); box-shadow: 0 2px 0 #B9B5AC, 0 6px 10px -6px rgba(0,0,0,.4); display: grid; place-items: center; color: var(--ink); }
+  .T .k-main { display: flex; flex-direction: column; align-items: center; gap: 10px; background: none; border: 0; padding: 0; cursor: pointer; }
+  .T .cap { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 30%, #FF7A3D, var(--orange) 62%); box-shadow: 0 6px 0 #C23C00, 0 18px 26px -12px rgba(194,60,0,.7), inset 0 2px 0 rgba(255,255,255,.35); transition: transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .12s; position: relative; }
+  .T .cap svg { width: 46px; height: 46px; color: #fff; }
+  .T .cap::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px solid transparent; transition: border-color .3s; }
+  .T .k-main:active .cap { transform: translateY(5px); box-shadow: 0 1px 0 #C23C00, 0 8px 14px -10px rgba(194,60,0,.7), inset 0 2px 0 rgba(255,255,255,.25); }
+  .T [data-state="connecting"] .cap::after { border-color: #fff; animation: ring 1s infinite; }
+  .T [data-state="device"] .cap::after { border-color: var(--amber); }
+  .T [data-state="done"] .cap::after { border-color: var(--led); box-shadow: 0 0 14px rgba(43,212,106,.6); }
+  @keyframes ring { 50% { border-color: rgba(255,255,255,.2); } }
+  .T .k-main b { font: 800 19px/1 "Hanken Grotesk", sans-serif; letter-spacing: -0.02em; }
+  .T .sem { margin: 26px 22px 0; }
+  .T .sem-h { display: flex; justify-content: space-between; align-items: baseline; }
+  .T .sem-h b { font: 900 22px/1 "Doto", monospace; }
+  .T .leds { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; margin-top: 10px; }
+  .T .leds i { aspect-ratio: 1; border-radius: 50%; background: #C9C5BC; box-shadow: inset 0 1px 1px rgba(0,0,0,.25); display: block; }
+  .T .leds i.g { background: var(--led); box-shadow: 0 0 6px rgba(43,212,106,.7); }
+  .T .leds i.r { background: #F0473A; }
+  .T .tab { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 4px; background: var(--ink); border-radius: 99px; padding: 6px; }
+  .T .tab span { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 99px; color: #B6BAB7; font-size: 13px; font-weight: 700; }
+  .T .tab span.on { background: #2A2D2B; color: #fff; }
+  .T .tab svg { width: 18px; height: 18px; }
+
+  .T .panel { display: grid; grid-template-columns: 180px 1fr; background: var(--alu); color: var(--ink); min-height: 620px; font-family: "Hanken Grotesk", sans-serif; }
+  .T .side { padding: 20px 12px; border-right: 1px solid #CFCBC3; display: flex; flex-direction: column; gap: 6px; }
+  .T .side .word { padding: 0 8px 16px; }
+  .T .side a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; color: var(--ink); font-weight: 650; font-size: 14.5px; text-decoration: none; }
+  .T .side a.on { background: var(--ink); color: #fff; }
+  .T .main { padding: 22px 26px; min-width: 0; }
+  .T .ph { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
+  .T .ph h3 { margin: 0; font: 800 30px/1 "Hanken Grotesk", sans-serif; letter-spacing: -0.04em; }
+  .T .ph small { display: block; margin-top: 6px; color: var(--ink2); font-size: 14px; }
+  .T .btn { border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; padding: 11px 16px; box-shadow: 0 2px 0 #000; cursor: pointer; }
+  .T .band { background: var(--lcd); color: #F2F4F3; border-radius: 24px; padding: 18px 24px; display: grid; grid-template-columns: auto 1fr auto; gap: 26px; align-items: end; box-shadow: 0 1px 0 rgba(255,255,255,.7), 0 20px 30px -22px rgba(0,0,0,.6); }
+  .T .band .dot { font-size: 86px; margin: 6px 0 0; }
+  .T .band .who b { display: block; font: 650 21px/1.2 "Hanken Grotesk", sans-serif; }
+  .T .band .who span { color: var(--dim); font-size: 14px; }
+  .T .big { text-align: right; }
+  .T .big b { font: 900 96px/0.85 "Doto", monospace; color: var(--led); text-shadow: 0 0 18px rgba(43,212,106,.45); }
+  .T .big span { display: block; color: var(--dim); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 8px; }
+  .T .tick { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 16px; border-top: 1px dashed #343a37; padding-top: 12px; font: 700 12px/1.2 "Hanken Grotesk", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .T .tick .am { color: var(--amber); }
+  .T .tick .last { color: #F2F4F3; }
+  .T .cols { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 18px; margin-top: 18px; }
+  .T .box { background: #ECEAE6; border-radius: 20px; padding: 16px 18px; box-shadow: inset 0 0 0 1px #D2CEC6; }
+  .T .box-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .T .legend { display: flex; gap: 12px; font-size: 12.5px; color: var(--ink2); font-weight: 600; }
+  .T .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .T .legend i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+  .T .grid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 9px; }
+  .T .grid i { aspect-ratio: 1; border-radius: 50%; background: #CBC7BE; box-shadow: inset 0 1px 2px rgba(0,0,0,.25); display: block; transition: background-color .3s, box-shadow .3s; }
+  .T .grid i.on { background: var(--led); box-shadow: 0 0 7px rgba(43,212,106,.7); }
+  .T .grid i.dev { background: var(--amber); box-shadow: 0 0 7px rgba(255,176,0,.6); }
+  .T .grid i.new { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0% { transform: scale(1.8); box-shadow: 0 0 22px 6px rgba(43,212,106,.9); } 100% { transform: scale(1); } }
+  .T .absent ul { list-style: none; margin: 0; padding: 0; }
+  .T .absent li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #D2CEC6; font-size: 14px; font-weight: 600; }
+  .T .absent li span { color: var(--ink2); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* ================= G · IŞIK (Liquid Glass) ================= */
+  .G { --sf: -apple-system, "SF Pro Display", "SF Pro Text", system-ui, sans-serif; }
+  .G .screen { color: #fff; font-family: var(--sf); background: #06122B; }
+  .G .field { position: absolute; inset: 0; z-index: -1; background:
+      radial-gradient(120% 70% at 85% 10%, #2E7BFF 0%, transparent 55%),
+      radial-gradient(90% 60% at 10% 40%, #00C2A8 0%, transparent 60%),
+      radial-gradient(100% 70% at 70% 95%, #7A3CFF 0%, transparent 60%), #06122B; transition: filter 1.2s ease; }
+  .G [data-state="done"] .field, .G .field.full { filter: hue-rotate(-55deg) saturate(1.15); }
+  .G .lt { padding: 18px 22px 0; }
+  .G .lt small { font-size: 14px; font-weight: 600; opacity: .8; }
+  .G .lt h3 { margin: 2px 0 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+  .G .now { padding: 28px 22px 0; }
+  .G .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; padding: 6px 12px 6px 10px; border-radius: 99px; }
+  .G .glass { background: rgba(255,255,255,.16); -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.18), 0 10px 26px -12px rgba(0,0,0,.5); }
+  .G .pill i { width: 7px; height: 7px; border-radius: 50%; background: #5CF2B0; }
+  .G .room { font-size: 92px; font-weight: 800; letter-spacing: -0.04em; line-height: .9; margin: 18px 0 8px; }
+  .G .course { font-size: 21px; font-weight: 600; }
+  .G .meta { font-size: 15px; opacity: .82; margin-top: 2px; }
+  .G .go { position: absolute; left: 18px; right: 18px; bottom: 98px; height: 66px; border: 0; border-radius: 33px; color: #fff; font-size: 18px; font-weight: 650; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; background: rgba(46,123,255,.55); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(255,255,255,.25), 0 14px 30px -12px rgba(0,30,90,.7); transition: left .5s cubic-bezier(.3,1.4,.5,1), right .5s cubic-bezier(.3,1.4,.5,1), background-color .5s, transform .15s; }
+  .G .go:active { transform: scale(.97); }
+  .G .go svg { width: 22px; height: 22px; }
+  .G [data-state="connecting"] .go { left: 54px; right: 54px; background: rgba(255,255,255,.18); }
+  .G [data-state="device"] .go { left: 40px; right: 40px; background: rgba(255,190,60,.42); }
+  .G [data-state="done"] .go { left: 62px; right: 62px; background: rgba(40,220,140,.5); }
+  .G .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .G .tabbar { position: absolute; left: 18px; bottom: 22px; display: flex; gap: 2px; padding: 5px; border-radius: 99px; }
+  .G .tabbar span { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 70px; padding: 6px 0; border-radius: 99px; font-size: 10.5px; font-weight: 600; opacity: .85; }
+  .G .tabbar span.on { background: rgba(255,255,255,.22); opacity: 1; }
+  .G .tabbar svg { width: 22px; height: 22px; }
+  .G .tabbtn { position: absolute; right: 18px; bottom: 22px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; }
+  .G .tabbtn svg { width: 22px; height: 22px; }
+
+  .G .panel { position: relative; isolation: isolate; color: #10131A; font-family: var(--sf); background: #F3F5FA; min-height: 620px; display: grid; grid-template-columns: 200px 1fr; }
+  .G .panel .field { position: absolute; inset: 0 0 auto 0; height: 270px; }
+  .G .gside { position: relative; margin: 18px 0 18px 16px; border-radius: 26px; padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; color: #fff; align-self: start; }
+  .G .gside .brand { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; padding: 2px 10px 14px; }
+  .G .gside a { color: #fff; text-decoration: none; font-weight: 600; font-size: 14.5px; padding: 9px 12px; border-radius: 99px; display: flex; gap: 10px; align-items: center; opacity: .9; }
+  .G .gside a.on { background: rgba(255,255,255,.24); opacity: 1; }
+  .G .gmain { padding: 22px 26px; min-width: 0; position: relative; }
+  .G .hero { color: #fff; display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 24px; padding: 52px 4px 26px; }
+  .G .hero .room { margin: 0; font-size: 84px; }
+  .G .hero .k { font-size: 92px; font-weight: 800; letter-spacing: -0.05em; line-height: .85; text-align: right; font-variant-numeric: tabular-nums; }
+  .G .hero .k small { display: block; font-size: 15px; font-weight: 600; letter-spacing: 0; opacity: .85; margin-top: 8px; }
+  .G .gcards { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+  .G .gcard { background: #fff; border-radius: 24px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(16,19,26,.06), 0 12px 24px -18px rgba(16,19,26,.25); }
+  .G .gcard h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+  .G .gcard ul { list-style: none; margin: 0; padding: 0; }
+  .G .gcard li { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #ECEEF3; font-size: 14.5px; }
+  .G .gcard li:last-child { border-bottom: 0; }
+  .G .gcard li span { color: #616779; font-variant-numeric: tabular-nums; }
+  .G .gcard li.new { background: #E6FBF1; border-radius: 10px; padding-inline: 8px; }
+  .G .gcard li.new span { color: #0B7A48; font-weight: 600; }
+  .G .gtop { position: absolute; top: 22px; right: 26px; display: flex; gap: 8px; z-index: 2; }
+  .G .gtop span { color: #fff; font-size: 13.5px; font-weight: 600; padding: 8px 14px; border-radius: 99px; }
+
+  /* ================= Z · ADA (renkli rehber haritası) ================= */
+  .Z { --water: #F6F4EC; --land: #8ED462; --ink: #2C2E2A; --ink2: #55584F; --yel: #F5E211; --coral: #FF705D; --blue: #2BA0FF; --lilac: #EBC1FF; --spring: cubic-bezier(.34, 1.56, .64, 1); }
+  .Z .screen { background: var(--water); color: var(--ink); font-family: "Schibsted Grotesk", sans-serif; font-weight: 600; }
+  .Z .hi { padding: 8px 24px 0; font-size: 15px; color: var(--ink2); }
+  .Z .lobe { position: relative; margin: 14px -60px 0 -30px; padding: 46px 84px 70px 54px; background: var(--land); border-radius: 58% 42% 52% 48% / 46% 54% 46% 54%; transition: border-radius .4s var(--spring), transform .4s var(--spring); }
+  .Z [data-state="done"] .lobe { border-radius: 48% 52% 44% 56% / 52% 44% 56% 48%; transform: scale(1.03); }
+  .Z .tag { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 99px; font-size: 13px; }
+  .Z .room { font-size: 90px; line-height: .95; letter-spacing: -0.04em; margin: 14px 0 6px; }
+  .Z .course { font-size: 21px; line-height: 1.15; letter-spacing: -0.02em; }
+  .Z .meta { font-size: 15px; color: #33452A; margin-top: 4px; }
+  .Z .cap { position: relative; margin: -34px 22px 0 34px; height: 64px; border: 0; border-radius: 99px; background: var(--yel); color: var(--ink); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: center; justify-content: flex-start; padding: 0 76px 0 26px; cursor: pointer; transition: background-color .4s, padding .4s var(--spring); box-shadow: 0 10px 20px -14px rgba(44,46,42,.6); }
+  .Z .cap .chip { position: absolute; right: 8px; top: 8px; width: 48px; height: 48px; border-radius: 50%; background: var(--ink); color: var(--yel); display: grid; place-items: center; transition: right .4s var(--spring), left .4s var(--spring), background-color .4s; }
+  .Z .cap .chip svg { width: 22px; height: 22px; }
+  .Z [data-state="connecting"] .cap, .Z [data-state="device"] .cap, .Z [data-state="done"] .cap { padding: 0 26px 0 76px; }
+  .Z [data-state="connecting"] .cap .chip, .Z [data-state="device"] .cap .chip, .Z [data-state="done"] .cap .chip { right: calc(100% - 56px); }
+  .Z [data-state="device"] .cap { background: var(--lilac); }
+  .Z [data-state="done"] .cap { background: var(--blue); }
+  .Z [data-state="done"] .cap .chip { color: var(--blue); }
+  .Z .sem { margin: 26px 22px 0 auto; width: 74%; background: var(--lilac); border-radius: 46% 54% 40% 60% / 60% 40% 60% 40%; padding: 26px 34px 30px; }
+  .Z .sem b { display: block; font-size: 30px; letter-spacing: -0.04em; line-height: 1; }
+  .Z .sem span { font-size: 14px; color: #4A3D52; }
+  .Z .tabz { margin-top: auto; display: flex; justify-content: center; gap: 8px; padding: 0 0 22px; }
+  .Z .tabz span { height: 40px; padding: 0 16px; border-radius: 99px; display: grid; place-items: center; font-size: 14px; box-shadow: inset 0 0 0 2px var(--ink); }
+  .Z .tabz span.on { background: var(--ink); color: var(--water); }
+
+  .Z .panel { background: var(--water); color: var(--ink); font-family: "Schibsted Grotesk", sans-serif; font-weight: 600; min-height: 620px; padding: 22px 26px; position: relative; overflow: hidden; }
+  .Z .zh { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }
+  .Z .zh .brand { font-size: 26px; letter-spacing: -0.05em; }
+  .Z .zh nav { display: flex; gap: 8px; }
+  .Z .zh nav span { height: 38px; padding: 0 16px; border-radius: 99px; display: grid; place-items: center; font-size: 14px; box-shadow: inset 0 0 0 2px var(--ink); }
+  .Z .zh nav span.on { background: var(--ink); color: var(--water); }
+  .Z .zgrid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 10px; align-items: start; }
+  .Z .biglobe { background: var(--land); border-radius: 52% 48% 46% 54% / 44% 52% 48% 56%; padding: 54px 60px 66px 56px; margin-left: -70px; position: relative; }
+  .Z .biglobe .room { font-size: 80px; margin: 12px 0 4px; }
+  .Z .bigk { font-size: 112px; letter-spacing: -0.05em; line-height: .85; margin-top: 18px; font-variant-numeric: tabular-nums; }
+  .Z .bigk small { font-size: 22px; letter-spacing: -0.02em; }
+  .Z .side-lobes { display: grid; gap: 12px; }
+  .Z .sl { border-radius: 44% 56% 50% 50% / 56% 44% 56% 44%; padding: 26px 34px; }
+  .Z .sl h4 { margin: 0 0 6px; font-size: 18px; letter-spacing: -0.02em; }
+  .Z .sl ul { list-style: none; margin: 0; padding: 0; font-size: 14.5px; }
+  .Z .sl li { display: flex; justify-content: space-between; padding: 5px 0; }
+  .Z .sl li span { color: rgba(44,46,42,.75); font-variant-numeric: tabular-nums; }
+  .Z .sl li.new { color: #fff; }
+  .Z .sl li.new span { color: #fff; }
+
+  /* ================= W · SICAK (tüketici uygulaması) ================= */
+  .W { --ground: #F3EFEB; --card: #FFFFFF; --ink: #1E1B18; --ink2: #625A52; --act: #2B59FF; --act-d: #1D44D6; --ok: #0F8A52; --line: #ECE6E0; }
+  .W .screen { background: var(--ground); color: var(--ink); font-family: "Nunito", sans-serif; }
+  .W .hi { padding: 14px 22px 14px; }
+  .W .hi h3 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  .W .hi p { margin: 4px 0 0; color: var(--ink2); font-size: 15px; font-weight: 600; }
+  .W .card { background: var(--card); border-radius: 26px; margin: 0 14px 12px; padding: 18px; box-shadow: 0 1px 0 var(--line), 0 12px 24px -20px rgba(60,40,20,.4); }
+  .W .now small { font-size: 13.5px; font-weight: 700; color: var(--ink2); }
+  .W .now h4 { margin: 6px 0 2px; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+  .W .now p { margin: 0; color: var(--ink2); font-weight: 600; font-size: 15px; }
+  .W .go { margin-top: 16px; width: 100%; height: 58px; border: 0; border-radius: 18px; background: var(--act); color: #fff; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; transition: transform .25s cubic-bezier(.3,1.5,.5,1), background-color .3s; box-shadow: 0 10px 18px -10px rgba(43,89,255,.7); }
+  .W .go:active { transform: scale(.96); }
+  .W [data-state="device"] .go { background: #F1ECE6; color: var(--ink); box-shadow: none; }
+  .W [data-state="done"] .go { background: #E3F4EA; color: var(--ok); box-shadow: none; }
+  .W [data-state="connecting"] .go { background: var(--act-d); }
+  .W .wspin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; animation: spin .8s linear infinite; }
+  .W .help { margin: 10px 2px 0; font-size: 13.5px; color: var(--ink2); font-weight: 600; text-align: center; }
+  .W .row { display: flex; align-items: center; gap: 14px; }
+  .W .badge { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-weight: 800; font-size: 15px; flex: none; }
+  .W .row b { display: block; font-size: 16px; font-weight: 800; }
+  .W .row span { font-size: 14px; color: var(--ink2); font-weight: 600; }
+  .W .wdots { display: flex; gap: 4px; margin-top: 12px; }
+  .W .wdots i { flex: 1; height: 8px; border-radius: 4px; background: #9FD9B8; }
+  .W .wdots i.x { background: #F3C4B8; }
+  .W .wdots i.f { background: var(--line); }
+  .W .wtab { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; padding: 10px 18px 22px; border-top: 1px solid var(--line); }
+  .W .wtab span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #8D847B; }
+  .W .wtab span.on { color: var(--act); }
+  .W .wtab svg { width: 24px; height: 24px; }
+
+  .W .panel { background: var(--ground); color: var(--ink); font-family: "Nunito", sans-serif; min-height: 620px; display: grid; grid-template-columns: 196px 1fr; }
+  .W .wside { padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .W .wside .brand { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; padding: 0 10px 16px; }
+  .W .wside a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; color: var(--ink2); text-decoration: none; font-weight: 700; font-size: 15px; }
+  .W .wside a.on { background: #fff; color: var(--ink); box-shadow: 0 1px 0 var(--line); }
+  .W .wmain { padding: 22px 26px 22px 6px; min-width: 0; }
+  .W .whead h3 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .W .whead p { margin: 4px 0 16px; color: var(--ink2); font-weight: 600; }
+  .W .wlive { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 20px; }
+  .W .wlive h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink2); }
+  .W .wlive .say { font-size: 34px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.12; margin-top: 4px; }
+  .W .wlive .say em { font-style: normal; color: var(--ok); font-variant-numeric: tabular-nums; }
+  .W .wlive .say u { text-decoration: none; color: #B4442C; }
+  .W .pbtn { border: 0; height: 48px; padding: 0 20px; border-radius: 16px; background: var(--act); color: #fff; font: 800 15px/1 "Nunito", sans-serif; cursor: pointer; }
+  .W .wcols { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .W .wcols .card { margin: 0 12px 12px 0; }
+  .W .wcols h5 { margin: 0 0 8px; font-size: 16px; font-weight: 800; }
+  .W .wcols ul { list-style: none; margin: 0; padding: 0; }
+  .W .wcols li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 14.5px; }
+  .W .wcols li:last-child { border-bottom: 0; }
+  .W .wcols li span { color: var(--ink2); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .W .wcols li.new { background: #E3F4EA; border-radius: 10px; padding-inline: 8px; }
+
+  @media (max-width: 1220px) {
+    .dir-text { grid-template-columns: 1fr; }
+    .dir-text > dl { grid-column: 1; grid-row: auto; margin-top: 8px; max-width: 74ch; }
+  }
+  @media (max-width: 780px) {
+    .page { padding: 26px 14px 60px; }
+    .dir { grid-template-columns: 1fr; justify-items: center; }
+    .dir-text, .frame { width: 100%; }
+    .phone { width: 330px; height: 700px; }
+    .frame { overflow-x: auto; }
+    .T .panel, .G .panel, .Z .panel, .W .panel { min-width: 900px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="sb" viewBox="0 0 52 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/><path d="M24 4.5a7 7 0 0 1 9 0M26 7a4 4 0 0 1 5 0" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><rect x="38" y="1" width="12" height="10" rx="2.5" stroke="currentColor" fill="none" stroke-width="1.2"/><rect x="40" y="3" width="7" height="6" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4.5 9.5a10.5 10.5 0 0 1 15 0M7.5 12.8a6.2 6.2 0 0 1 9 0M10.6 16a1.9 1.9 0 0 1 2.8 0" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" fill="currentColor"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="2" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4" fill="currentColor"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0z" fill="currentColor"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM17.5 14H20M14 20h2" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5h10.5a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 16.5a3 3 0 0 1 3-3h10.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-dev" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 6.5a5 5 0 0 1 7 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<main class="page">
+  <header class="intro">
+    <h1>burda · görsel yön seçimi, 3. deste</h1>
+    <p>Web araştırmasına ve seçtiğiniz dört niteliğe göre türetildi: platformun en yeni dili, canlı renk, sade ve premium yapı, daha çok hareket. Önceki iki destenin hiçbiri tekrar etmiyor. Bütün isim, numara ve sayılar sentetiktir.</p>
+    <span class="try"><i></i>Telefonlarda "Yoklama ver"e basın. Paneller birkaç saniyede bir yeni gelen öğrenciyi kendiliğinden işliyor.</span>
+  </header>
+
+  <!-- ============ T ============ -->
+  <section class="dir T">
+    <div class="dir-text">
+      <h2>Donanım <span>Ana yön</span></h2>
+      <p>burda bir cihaz, uygulama ve panel de onun premium donanım dilini konuşuyor (Teenage Engineering ve Nothing çizgisinde). Alüminyum gövde, LED ekran penceresi, nokta vuruşlu rakamlar ve basınca gerçekten çöken renkli tuşlar.</p>
+      <div class="chips"><span style="background:#E4E2DD"></span><span style="background:#141414"></span><span style="background:#FF4F00"></span><span style="background:#2BD46A"></span><span style="background:#FFB000"></span><span style="background:#2F5BFF"></span></div>
+      <dl>
+        <dt>Hareket</dt><dd>Tuş basınca çöker, ekran penceresinde noktalar tarar, ardından "cihaza yazıldı" (amber) ve "burda" (yeşil) yanar. Panelde her öğrenci bir LED. Gelen öğrencinin LED'i parlayarak yanar.</dd>
+        <dt>Platformun yeni dili</dt><dd>Yapı güncel telefon kalıplarına uyuyor: yüzen kapsül sekme çubuğu, yaylı geri bildirim, büyük köşe yarıçapları.</dd>
+        <dt>Diğer yönlerden alınan disiplinler</dt>
+        <dd><ul>
+          <li>Panel başlığı, kaydırırken hep görünür ve neredesiniz onu söyler: "B204 · 47/62" (sözlük sayfasından).</li>
+          <li>Gün çizelgesinde dersin uzunluğu, süresiyle birebir orantılı (dans notasyonundan).</li>
+          <li>İptal edilen ders tek ve şaşmaz bir damgayla işaretlenir (uçak bileti cüzdanından).</li>
+        </ul></dd>
+        <dt>Dürüst risk</dt><dd>Teknoloji meraklısına hitap eden niş bir estetik. Herkes Teenage Engineering tanımaz. Ama ESP32 cihazını ürünün güvenilir kahramanı yapıyor.</dd>
+      </dl>
+    </div>
+
+    <div class="phone"><div class="screen" data-flow data-state="idle">
+      <div class="island"></div>
+      <div class="sb"><span class="tnum">09:03</span><svg><use href="#sb"/></svg></div>
+      <div class="head"><span class="word"><i></i>burda</span><span class="lbl">Salı 08.12</span></div>
+      <div class="lcd">
+        <div class="lcd-top"><span class="lbl">Derslik · B Blok</span><span class="ledon">Açık</span></div>
+        <div class="dot">B204</div>
+        <div class="course">Nesnelerin İnterneti</div>
+        <div class="time tnum">09:00–11:50 · Dr. Öğr. Üyesi A. Yılmaz</div>
+        <div class="status">
+          <span class="sweep"><b></b><b></b><b></b><b></b><b></b></span>
+          <span class="s-idle">Hazır, sınıftaysan tuşa bas</span>
+          <span class="s-conn">B204 cihazına bağlanıyor</span>
+          <span class="s-dev">Cihaza yazıldı · 09:02</span>
+          <span class="s-done">Burda · 09:02 · bulutta</span>
+        </div>
+      </div>
+      <div class="keys">
+        <div class="k-sm"><span><svg class="ic"><use href="#i-qr"/></svg></span><span class="lbl" style="width:auto;height:auto;background:none;box-shadow:none">QR</span></div>
+        <button class="k-main" type="button" data-go><span class="cap"><svg><use href="#i-wave"/></svg></span><b>Yoklama ver</b></button>
+        <div class="k-sm"><span><svg class="ic"><use href="#i-clock"/></svg></span><span class="lbl" style="width:auto;height:auto;background:none;box-shadow:none">Geçmiş</span></div>
+      </div>
+      <div class="sem">
+        <div class="sem-h"><span class="lbl">Bu dönem</span><b class="tnum">10/11</b></div>
+        <div class="leds"><i class="g"></i><i class="g"></i><i class="g"></i><i class="r"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i></i><i></i><i></i></div>
+      </div>
+      <nav class="tab"><span class="on"><svg><use href="#i-home"/></svg>Bugün</span><span><svg><use href="#i-grid"/></svg>Devam</span><span><svg><use href="#i-user"/></svg>Ben</span></nav>
+    </div></div>
+
+    <div class="frame"><div class="frame-bar"><i></i><i></i><i></i></div>
+      <div class="panel" data-live>
+        <aside class="side">
+          <span class="word"><i></i>burda</span>
+          <a class="on" href="#"><svg class="ic"><use href="#i-sun"/></svg>Bugün</a>
+          <a href="#"><svg class="ic"><use href="#i-cal"/></svg>Takvim</a>
+          <a href="#"><svg class="ic"><use href="#i-book"/></svg>Dersler</a>
+          <a href="#"><svg class="ic"><use href="#i-dev"/></svg>Cihazlar</a>
+        </aside>
+        <div class="main">
+          <div class="ph"><div><h3>Bugün</h3><small>8 Aralık Salı · 3 ders</small></div><button class="btn" type="button">Etkinlik oluştur</button></div>
+          <div class="band">
+            <div class="dot">B204</div>
+            <div class="who"><b>Nesnelerin İnterneti</b><span class="tnum">09:00–11:50 · ders açık</span></div>
+            <div class="big"><b data-count>47</b><span>/ 62 burda</span></div>
+            <div class="tick"><span class="am">3 kayıt cihazda · son eşitleme 09:04</span><span class="last" data-last>Son gelen: Ayşe Kaya · 09:02</span></div>
+          </div>
+          <div class="cols">
+            <div class="box">
+              <div class="box-h"><span class="lbl">Sınıf · 62 öğrenci</span>
+                <div class="legend"><span><i style="background:#2BD46A"></i>Burda</span><span><i style="background:#FFB000"></i>Cihazda</span><span><i style="background:#CBC7BE"></i>Gelmedi</span></div>
+              </div>
+              <div class="grid" data-dots></div>
+            </div>
+            <div class="box absent">
+              <div class="box-h"><span class="lbl">Gelmedi</span></div>
+              <ul data-absent>
+                <li>Selin Aydın<span>…032</span></li><li>Can Öztürk<span>…068</span></li><li>Deniz Koç<span>…005</span></li><li>Merve Kurt<span>…091</span></li><li>Oğuzhan Polat<span>…058</span></li><li>Ece Yalçın<span>…014</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ G ============ -->
+  <section class="dir G">
+    <div class="dir-text">
+      <h2>Işık <span>Impeccable'ın seçimi</span></h2>
+      <p>Telefonun en yeni dili: iPhone'da Liquid Glass, Android'de Material 3 Expressive. İçerik canlı bir renk alanının üstünde duruyor, kontroller cam gibi onun üzerinde yüzüyor. Sınıf doldukça renk maviden yeşile kayıyor.</p>
+      <div class="chips"><span style="background:#06122B"></span><span style="background:#2E7BFF"></span><span style="background:#00C2A8"></span><span style="background:#7A3CFF"></span><span style="background:#F3F5FA"></span></div>
+      <dl>
+        <dt>Hareket</dt><dd>Cam düğme basınca daralır ve rengini değiştirerek durumları gösterir: bağlanıyor, cihazda, burda. Bitişte arka plandaki renk alanı yeşile döner.</dd>
+        <dt>Android karşılığı</dt><dd>Aynı akış Material 3 Expressive ile çalışır: biçim değiştiren düğme, yaylı geçişler, Google Sans Flex.</dd>
+        <dt>Dürüst risk</dt><dd>Bu kategoride en çok varılan yer, kendine özgü yüzü zayıf. Flutter'ın iki dil için de resmî desteği yok, paketler deneysel. Cam üstünde metin okunurluğu düşer, bu yüzden sayılar ve isimler camın üstüne konmuyor.</dd>
+      </dl>
+    </div>
+
+    <div class="phone"><div class="screen" data-flow data-state="idle">
+      <div class="field"></div>
+      <div class="island"></div>
+      <div class="sb"><span class="tnum">09:03</span><svg><use href="#sb"/></svg></div>
+      <div class="lt"><small>Salı, 8 Aralık</small><h3>Bugün</h3></div>
+      <div class="now">
+        <span class="pill glass"><i></i>Ders açık · 09:00–11:50</span>
+        <div class="room">B204</div>
+        <div class="course">Nesnelerin İnterneti</div>
+        <div class="meta">Dr. Öğr. Üyesi A. Yılmaz · B Blok</div>
+      </div>
+      <button class="go" type="button" data-go>
+        <svg class="s-idle"><use href="#i-wave"/></svg><span class="s-idle">Yoklama ver</span>
+        <span class="s-conn"><span class="spin"></span></span><span class="s-conn">Bağlanıyor</span>
+        <span class="s-dev">Cihaza yazıldı</span>
+        <span class="s-done"><svg style="width:20px;height:20px;vertical-align:-4px"><use href="#i-check"/></svg> Burda · 09:02</span>
+      </button>
+      <nav class="tabbar glass"><span class="on"><svg><use href="#i-home"/></svg>Bugün</span><span><svg><use href="#i-grid"/></svg>Devam</span><span><svg><use href="#i-user"/></svg>Ben</span></nav>
+      <span class="tabbtn glass"><svg><use href="#i-qr"/></svg></span>
+    </div></div>
+
+    <div class="frame"><div class="frame-bar"><i></i><i></i><i></i></div>
+      <div class="panel" data-live>
+        <div class="field"></div>
+        <nav class="gside glass">
+          <span class="brand">burda</span>
+          <a class="on" href="#"><svg class="ic"><use href="#i-sun"/></svg>Bugün</a>
+          <a href="#"><svg class="ic"><use href="#i-cal"/></svg>Takvim</a>
+          <a href="#"><svg class="ic"><use href="#i-book"/></svg>Dersler</a>
+          <a href="#"><svg class="ic"><use href="#i-dev"/></svg>Cihazlar</a>
+        </nav>
+        <div class="gmain">
+          <div class="gtop"><span class="glass">Canlı</span><span class="glass">Etkinlik oluştur</span></div>
+          <div class="hero">
+            <div><span class="pill glass"><i></i>Ders açık</span><div class="room">B204</div></div>
+            <div><div style="font-size:21px;font-weight:600">Nesnelerin İnterneti</div><div style="opacity:.85">09:00–11:50 · 3 kayıt cihazda</div></div>
+            <div class="k"><span data-count>47</span><small>/ 62 burda</small></div>
+          </div>
+          <div class="gcards">
+            <div class="gcard"><h4>Son gelenler</h4><ul class="feed" data-feed>
+              <li>Ayşe Kaya<span>09:02</span></li><li>Mehmet Demir<span>09:02</span></li><li>Elif Şahin<span>09:01</span></li><li>Burak Yıldız<span>09:01</span></li><li>Zeynep Çelik<span>08:58</span></li>
+            </ul></div>
+            <div class="gcard absent"><h4>Gelmedi</h4><ul data-absent>
+              <li>Selin Aydın<span>…032</span></li><li>Can Öztürk<span>…068</span></li><li>Deniz Koç<span>…005</span></li><li>Merve Kurt<span>…091</span></li><li>Oğuzhan Polat<span>…058</span></li>
+            </ul></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Z ============ -->
+  <section class="dir Z">
+    <div class="dir-text">
+      <h2>Ada <span>Güçlü aday</span></h2>
+      <p>Hayvanat bahçesi ya da park rehber haritası gibi: her alan düz renkli, şişkin bir "ada". Açık ders, ekranın kenarlarından taşan büyük yeşil bir kara parçası. Kontroller kıyıya iğnelenmiş renkli kapsüller.</p>
+      <div class="chips"><span style="background:#F6F4EC"></span><span style="background:#8ED462"></span><span style="background:#F5E211"></span><span style="background:#FF705D"></span><span style="background:#2BA0FF"></span><span style="background:#EBC1FF"></span></div>
+      <dl>
+        <dt>Hareket</dt><dd>Hareket eden her şey 0,4 saniyede, hafifçe taşıp yerine oturarak geçer. Basınca kapsülün yuvarlak düğmesi öbür uca kayar. Kapsül önce lilaya (cihazda), sonra maviye (burda) döner, ada şişer.</dd>
+        <dt>Neden masada</dt><dd>Canlılık ve hareket isteğini en çok karşılayan yön, genç kitleye de hitap ediyor. Ana yönü kitleyle bağda geçiyor ama kalabalık öğrenci listelerinde netlikte geride.</dd>
+        <dt>Dürüst risk</dt><dd>Oyunbaz bir dil. Öğretim üyeleri ve yönetim için fazla eğlenceli görünebilir. Premium hissi, renk disiplinine bağlı.</dd>
+      </dl>
+    </div>
+
+    <div class="phone"><div class="screen" data-flow data-state="idle">
+      <div class="island"></div>
+      <div class="sb"><span class="tnum">09:03</span><svg><use href="#sb"/></svg></div>
+      <div class="hi">Günaydın Elif</div>
+      <div class="lobe">
+        <span class="tag" style="background:var(--coral)">Ders açık</span>
+        <div class="room">B204</div>
+        <div class="course">Nesnelerin İnterneti</div>
+        <div class="meta tnum">09:00–11:50 · B Blok</div>
+      </div>
+      <button class="cap" type="button" data-go>
+        <span class="s-idle">Yoklama ver</span><span class="s-conn">Bağlanıyor…</span><span class="s-dev">Cihaza yazıldı</span><span class="s-done">Burda · 09:02</span>
+        <span class="chip"><svg class="s-idle"><use href="#i-wave"/></svg><svg class="s-conn"><use href="#i-wave"/></svg><svg class="s-dev"><use href="#i-chip"/></svg><svg class="s-done"><use href="#i-check"/></svg></span>
+      </button>
+      <div class="sem"><b class="tnum">10/11</b><span>Bu dönem geldiğin dersler</span></div>
+      <nav class="tabz"><span class="on">Bugün</span><span>Devam</span><span>Ben</span></nav>
+    </div></div>
+
+    <div class="frame"><div class="frame-bar"><i></i><i></i><i></i></div>
+      <div class="panel" data-live>
+        <div class="zh"><span class="brand">burda</span><nav><span class="on">Bugün</span><span>Takvim</span><span>Dersler</span><span>Cihazlar</span><span style="background:var(--yel);box-shadow:none">Etkinlik oluştur</span></nav></div>
+        <div class="zgrid">
+          <div class="biglobe">
+            <span class="tag" style="background:var(--coral)">Ders açık · 09:00–11:50</span>
+            <div class="room">B204</div>
+            <div style="font-size:21px;letter-spacing:-0.02em">Nesnelerin İnterneti</div>
+            <div class="bigk"><span data-count>47</span><small> / 62 burda</small></div>
+            <span class="tag" style="background:var(--lilac);margin-top:14px">3 kayıt cihazda · 09:04</span>
+          </div>
+          <div class="side-lobes">
+            <div class="sl" style="background:var(--blue)"><h4>Son gelenler</h4><ul class="feed" data-feed>
+              <li>Ayşe Kaya<span>09:02</span></li><li>Mehmet Demir<span>09:02</span></li><li>Elif Şahin<span>09:01</span></li><li>Burak Yıldız<span>09:01</span></li>
+            </ul></div>
+            <div class="sl absent" style="background:var(--lilac)"><h4>Gelmedi</h4><ul data-absent>
+              <li>Selin Aydın<span>…032</span></li><li>Can Öztürk<span>…068</span></li><li>Deniz Koç<span>…005</span></li><li>Merve Kurt<span>…091</span></li>
+            </ul></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ W ============ -->
+  <section class="dir W">
+    <div class="dir-text">
+      <h2>Sıcak <span>Güçlü aday</span></h2>
+      <p>Bir insanın yazdığı gibi konuşan, sıcak ve yumuşak bir tüketici uygulaması. Beyaz kartlar, rahat dokunma alanları ve tek bir canlı renk (elektrik mavisi). O renk yalnızca basılabilen şeylerde görünür.</p>
+      <div class="chips"><span style="background:#F3EFEB"></span><span style="background:#FFFFFF"></span><span style="background:#2B59FF"></span><span style="background:#0F8A52"></span><span style="background:#1E1B18"></span></div>
+      <dl>
+        <dt>Hareket</dt><dd>Basınca yumuşak bir yay hissi verir, girişte zıplama yok. Düğme metni ve rengiyle durumu anlatır: "Sınıftaki cihaza bağlanıyor", "Kaydın cihazda", "Yoklaman alındı".</dd>
+        <dt>Neden masada</dt><dd>Kitlenin tanıdığı ve herkesin ilk bakışta anladığı dil. Ana yönü kitleyle bağda geçiyor, netlikte başa baş.</dd>
+        <dt>Dürüst risk</dt><dd>Renk tek bir eylem rengiyle sınırlı, bu yüzden "canlı ve renkli" isteğini en az karşılayan aday. Kolayca sıradan bir uygulamaya kayabilir.</dd>
+      </dl>
+    </div>
+
+    <div class="phone"><div class="screen" data-flow data-state="idle">
+      <div class="island"></div>
+      <div class="sb"><span class="tnum">09:03</span><svg><use href="#sb"/></svg></div>
+      <div class="hi"><h3>Günaydın, Elif</h3><p>Bugün 3 dersin var.</p></div>
+      <div class="card now">
+        <small>Şu an derstesin</small>
+        <h4>Nesnelerin İnterneti</h4>
+        <p class="tnum">B204 · 09:00–11:50</p>
+        <button class="go" type="button" data-go>
+          <span class="s-idle">Buradayım, yoklama ver</span>
+          <span class="s-conn" style="display:none"></span><span class="s-conn"><span class="wspin" style="display:inline-block;vertical-align:-3px;margin-right:8px"></span>Sınıftaki cihaza bağlanıyor</span>
+          <span class="s-dev">Kaydın cihazda, birazdan panelde</span>
+          <span class="s-done"><svg style="width:20px;height:20px;vertical-align:-4px"><use href="#i-check"/></svg> Yoklaman alındı · 09:02</span>
+        </button>
+        <p class="help">Sınıfta olman yeterli. İnternet gerekmez.</p>
+      </div>
+      <div class="card">
+        <div class="row"><span class="badge" style="background:#E3F4EA;color:#0F8A52">10</span><div><b>Bu dönem 10 derse geldin</b><span>1 dersi kaçırdın. Sınıra 3 ders var.</span></div></div>
+        <div class="wdots"><i></i><i></i><i></i><i class="x"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i></div>
+      </div>
+      <div class="card"><div class="row"><span class="badge" style="background:#EEF2FF;color:#2B59FF">13</span><div><b>Sıradaki: Gömülü Sistemler</b><span>13:00 · D110</span></div></div></div>
+      <nav class="wtab"><span class="on"><svg><use href="#i-home"/></svg>Bugün</span><span><svg><use href="#i-grid"/></svg>Devam</span><span><svg><use href="#i-user"/></svg>Ben</span></nav>
+    </div></div>
+
+    <div class="frame"><div class="frame-bar"><i></i><i></i><i></i></div>
+      <div class="panel" data-live>
+        <aside class="wside">
+          <span class="brand">burda</span>
+          <a class="on" href="#"><svg class="ic"><use href="#i-sun"/></svg>Bugün</a>
+          <a href="#"><svg class="ic"><use href="#i-cal"/></svg>Takvim</a>
+          <a href="#"><svg class="ic"><use href="#i-book"/></svg>Dersler</a>
+          <a href="#"><svg class="ic"><use href="#i-dev"/></svg>Cihazlar</a>
+        </aside>
+        <div class="wmain">
+          <div class="whead"><h3>Günaydın, Ahmet Hoca</h3><p>Bugün 3 dersiniz var. Biri şu an açık.</p></div>
+          <div class="card wlive" style="margin:0 12px 12px 0">
+            <div><h4>Şu an B204'te · Nesnelerin İnterneti</h4><div class="say"><em data-count>47</em> kişi burada, <u data-absent-count>15</u> kişi henüz gelmedi.</div></div>
+            <button class="pbtn" type="button">Yoklamayı kapat</button>
+          </div>
+          <div class="wcols">
+            <div class="card"><h5>Az önce gelenler</h5><ul class="feed" data-feed>
+              <li>Ayşe Kaya<span>09:02</span></li><li>Mehmet Demir<span>09:02</span></li><li>Elif Şahin<span>09:01</span></li><li>Burak Yıldız<span>09:01</span></li>
+            </ul></div>
+            <div class="card absent"><h5>Henüz gelmeyenler</h5><ul data-absent>
+              <li>Selin Aydın<span>…032</span></li><li>Can Öztürk<span>…068</span></li><li>Deniz Koç<span>…005</span></li><li>Merve Kurt<span>…091</span></li>
+            </ul></div>
+          </div>
+          <div class="card" style="margin:0 12px 0 0"><div class="row"><span class="badge" style="background:#FFF3D6;color:#8A5A00">3</span><div><b>3 kayıt hâlâ sınıftaki cihazda</b><span>Cihaz internete çıkınca buraya düşecek. Son eşitleme 09:04.</span></div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Telefonlar: bekliyor → bağlanıyor → cihazda → burda
+  document.querySelectorAll('[data-flow]').forEach(scr => {
+    const btn = scr.querySelector('[data-go]');
+    let busy = false;
+    btn.addEventListener('click', () => {
+      if (busy) return;
+      if (scr.dataset.state === 'done') { scr.dataset.state = 'idle'; return; }
+      busy = true;
+      scr.dataset.state = 'connecting';
+      setTimeout(() => { scr.dataset.state = 'device'; }, 1500);
+      setTimeout(() => { scr.dataset.state = 'done'; busy = false; }, 3000);
+    });
+  });
+
+  // Donanım paneli: 62 LED (44 burda, 3 cihazda, 15 gelmedi)
+  const dots = document.querySelector('.T [data-dots]');
+  const absentIdx = new Set([3,8,9,12,19,23,27,31,36,40,44,49,53,57,61]);
+  const devIdx = new Set([1,33,46]);
+  for (let i = 0; i < 62; i++) {
+    const d = document.createElement('i');
+    d.className = absentIdx.has(i) ? 'off' : devIdx.has(i) ? 'dev' : 'on';
+    dots.appendChild(d);
+  }
+
+  // Paneller: birkaç saniyede bir "gelmedi" listesinden biri gelir.
+  const late = ['Selin Aydın', 'Can Öztürk', 'Deniz Koç', 'Merve Kurt', 'Oğuzhan Polat', 'Ece Yalçın'];
+  document.querySelectorAll('[data-live]').forEach((p, idx) => {
+    let n = 47, k = 0, minute = 4;
+    const tick = () => {
+      if (k >= late.length) return;
+      const name = late[k++]; n++;
+      const time = '09:' + String(minute++).padStart(2, '0');
+      p.querySelectorAll('[data-count]').forEach(e => { e.textContent = n; });
+      p.querySelectorAll('[data-absent-count]').forEach(e => { e.textContent = 62 - n; });
+      const last = p.querySelector('[data-last]'); if (last) last.textContent = 'Son gelen: ' + name + ' · ' + time;
+      const feed = p.querySelector('[data-feed]');
+      if (feed) {
+        const li = document.createElement('li'); li.className = 'new';
+        li.innerHTML = name + '<span>' + time + '</span>';
+        feed.prepend(li); if (feed.children.length > 5) feed.lastElementChild.remove();
+        setTimeout(() => li.classList.remove('new'), 2600);
+      }
+      const ab = p.querySelector('[data-absent] li:not(.gone)');
+      if (ab) { ab.classList.add('gone'); setTimeout(() => ab.remove(), 450); }
+      const off = p.querySelector('[data-dots] i.off');
+      if (off) { off.className = 'on new'; setTimeout(() => off.classList.remove('new'), 1700); }
+    };
+    setTimeout(() => setInterval(tick, 4200), 1800 + idx * 700);
+  });
+</script>
+</body>
+</html>
