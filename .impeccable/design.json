@@ -1,0 +1,844 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T15:33:42+00:00",
+  "title": "Design System: burda",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Buz Zemin",
+        "canonical": "#EEF2F7",
+        "oklch": "oklch(96.0% 0.008 253.9)",
+        "tonalRamp": [
+          "#090B0E",
+          "#212428",
+          "#3D4044",
+          "#5B5E62",
+          "#7D8185",
+          "#A1A5AA",
+          "#C7CBD0",
+          "#EBEFF4"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Kart Beyazı",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#808080",
+          "#A4A4A4",
+          "#CACACA",
+          "#EEEEEE"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Gece Mürekkebi",
+        "canonical": "#0F1729",
+        "oklch": "oklch(20.7% 0.038 265.1)",
+        "tonalRamp": [
+          "#040A1B",
+          "#1B2437",
+          "#364054",
+          "#535E74",
+          "#758098",
+          "#99A5BD",
+          "#BFCBE4",
+          "#E7EFFE"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Arduvaz",
+        "canonical": "#3A4557",
+        "oklch": "oklch(38.8% 0.034 260.2)",
+        "tonalRamp": [
+          "#040B19",
+          "#1A2435",
+          "#354052",
+          "#535E71",
+          "#758195",
+          "#98A5BA",
+          "#BECBE1",
+          "#E5EFFF"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Sis",
+        "canonical": "#566173",
+        "oklch": "oklch(49.0% 0.032 260.2)",
+        "tonalRamp": [
+          "#040B19",
+          "#1B2434",
+          "#364051",
+          "#535E70",
+          "#758194",
+          "#99A5B9",
+          "#BFCBE0",
+          "#E6EFFF"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Çizgi",
+        "canonical": "#E3E8F0",
+        "oklch": "oklch(93.0% 0.012 259.8)",
+        "tonalRamp": [
+          "#080B10",
+          "#21242A",
+          "#3C4046",
+          "#5A5E65",
+          "#7C8088",
+          "#A0A5AC",
+          "#C6CBD3",
+          "#EAEFF7"
+        ]
+      },
+      "line-2": {
+        "role": "neutral",
+        "displayName": "Koyu Çizgi",
+        "canonical": "#D3DBE6",
+        "oklch": "oklch(88.9% 0.017 256.3)",
+        "tonalRamp": [
+          "#070B12",
+          "#1F242D",
+          "#3A4049",
+          "#575E68",
+          "#7A818B",
+          "#9EA5B0",
+          "#C3CBD6",
+          "#E7EFFA"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Yumuşak Yüzey",
+        "canonical": "#F4F7FB",
+        "oklch": "oklch(97.5% 0.006 255.5)",
+        "tonalRamp": [
+          "#090B0E",
+          "#222427",
+          "#3E4043",
+          "#5B5E61",
+          "#7E8084",
+          "#A2A5A8",
+          "#C8CBCF",
+          "#ECEFF3"
+        ]
+      },
+      "brand": {
+        "role": "primary",
+        "displayName": "Marka Mavisi",
+        "canonical": "#2466F5",
+        "oklch": "oklch(56.0% 0.224 262.8)",
+        "tonalRamp": [
+          "#000038",
+          "#001863",
+          "#00309E",
+          "#084BD9",
+          "#3575FD",
+          "#74A3FD",
+          "#B0CBFD",
+          "#E6EFFF"
+        ]
+      },
+      "brand-d": {
+        "role": "primary",
+        "displayName": "Derin Mavi",
+        "canonical": "#1A4FDB",
+        "oklch": "oklch(49.2% 0.220 263.9)",
+        "tonalRamp": [
+          "#000037",
+          "#000178",
+          "#0022B1",
+          "#174BD7",
+          "#3C75FB",
+          "#78A2FB",
+          "#B0CBFF",
+          "#E7EFFF"
+        ]
+      },
+      "brand-s": {
+        "role": "primary",
+        "displayName": "Buz Mavisi Yüzey",
+        "canonical": "#E8F0FF",
+        "oklch": "oklch(95.4% 0.022 263.2)",
+        "tonalRamp": [
+          "#070B14",
+          "#1E242F",
+          "#3A404C",
+          "#575E6A",
+          "#79808E",
+          "#9DA5B3",
+          "#C3CBD9",
+          "#E7EFFE"
+        ]
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Burda Yeşili",
+        "canonical": "#22C55E",
+        "oklch": "oklch(72.3% 0.192 149.6)",
+        "tonalRamp": [
+          "#001002",
+          "#002D0F",
+          "#004E1F",
+          "#007130",
+          "#099A45",
+          "#20C45D",
+          "#59EC83",
+          "#C9FED2"
+        ]
+      },
+      "ok-ink": {
+        "role": "status",
+        "displayName": "Koyu Yaprak",
+        "canonical": "#166534",
+        "oklch": "oklch(44.8% 0.108 151.3)",
+        "tonalRamp": [
+          "#001003",
+          "#012D12",
+          "#024E23",
+          "#226E3D",
+          "#49925E",
+          "#6EB882",
+          "#94DFA7",
+          "#C8FFD4"
+        ]
+      },
+      "ok-s": {
+        "role": "status",
+        "displayName": "Nane Zemin",
+        "canonical": "#E4F7EC",
+        "oklch": "oklch(95.9% 0.025 160.6)",
+        "tonalRamp": [
+          "#030E08",
+          "#192820",
+          "#35443B",
+          "#526259",
+          "#74857B",
+          "#98AA9F",
+          "#BDD0C5",
+          "#E1F4E9"
+        ]
+      },
+      "warn": {
+        "role": "status",
+        "displayName": "Cihaz Amberi",
+        "canonical": "#F59E0B",
+        "oklch": "oklch(76.9% 0.165 70.1)",
+        "tonalRamp": [
+          "#150800",
+          "#351E00",
+          "#5A3700",
+          "#825100",
+          "#B0700A",
+          "#DF921D",
+          "#FDBC6E",
+          "#FEEBD6"
+        ]
+      },
+      "warn-ink": {
+        "role": "status",
+        "displayName": "Kehribar Mürekkep",
+        "canonical": "#9A4A07",
+        "oklch": "oklch(50.1% 0.127 51.5)",
+        "tonalRamp": [
+          "#1A0400",
+          "#3D1800",
+          "#652E03",
+          "#914608",
+          "#BA6730",
+          "#E38C56",
+          "#FEB98F",
+          "#FEEADE"
+        ]
+      },
+      "warn-s": {
+        "role": "status",
+        "displayName": "Krem Amber",
+        "canonical": "#FEF3DC",
+        "oklch": "oklch(96.7% 0.032 85.5)",
+        "tonalRamp": [
+          "#110A00",
+          "#2B2311",
+          "#483F2C",
+          "#665D49",
+          "#897F6B",
+          "#AEA48E",
+          "#D4C9B3",
+          "#F8EDD7"
+        ]
+      },
+      "ok-fill": {
+        "role": "status",
+        "displayName": "Koyu Dolgu Yeşili",
+        "canonical": "#16A34A",
+        "oklch": "oklch(62.7% 0.17 149.2)",
+        "note": "Beyaz zemindeki Burda işareti: matris hücresi, hafta noktası, ilerleme çubuğu (3.30:1)."
+      },
+      "warn-fill": {
+        "role": "status",
+        "displayName": "Koyu Dolgu Amberi",
+        "canonical": "#D97706",
+        "oklch": "oklch(66.6% 0.179 58.3)",
+        "note": "Beyaz zemindeki Geç işareti (3.19:1)."
+      },
+      "bad": {
+        "role": "status",
+        "displayName": "Gelmedi Kırmızısı",
+        "canonical": "#B91C1C",
+        "oklch": "oklch(50.5% 0.190 27.5)",
+        "tonalRamp": [
+          "#210000",
+          "#4C0001",
+          "#7B0509",
+          "#B00C13",
+          "#DB423A",
+          "#FE7366",
+          "#FDB6AD",
+          "#FFE9E6"
+        ]
+      },
+      "bad-s": {
+        "role": "status",
+        "displayName": "Gül Zemin",
+        "canonical": "#FCEBEB",
+        "oklch": "oklch(95.4% 0.019 17.5)",
+        "tonalRamp": [
+          "#120808",
+          "#2C2021",
+          "#493C3C",
+          "#685A5A",
+          "#8B7C7C",
+          "#B0A0A0",
+          "#D6C6C6",
+          "#FBEAEA"
+        ]
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Koyu Yüzeyde Sis",
+        "canonical": "#B4BFD0",
+        "oklch": "oklch(80.1% 0.027 259.0)",
+        "tonalRamp": [
+          "#050B16",
+          "#1C2431",
+          "#37404E",
+          "#555E6D",
+          "#778191",
+          "#9BA5B6",
+          "#C0CBDD",
+          "#E5EFFE"
+        ]
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "Koyu Ayırıcı",
+        "canonical": "#26324B",
+        "oklch": "oklch(31.8% 0.048 264.2)",
+        "tonalRamp": [
+          "#03091F",
+          "#18233B",
+          "#333F59",
+          "#505E79",
+          "#72809E",
+          "#96A5C3",
+          "#BBCBEB",
+          "#E7EFFF"
+        ]
+      },
+      "dark-ok": {
+        "role": "status",
+        "displayName": "Koyu Yüzeyde Yeşil",
+        "canonical": "#86EFAC",
+        "oklch": "oklch(87.1% 0.136 154.4)",
+        "tonalRamp": [
+          "#001004",
+          "#002D15",
+          "#044D29",
+          "#09703E",
+          "#25975A",
+          "#53BD7D",
+          "#7CE5A2",
+          "#C6FFD8"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Canlı karttaki geldi sayısı; panel 760px altında 80px."
+      },
+      "numeral-lg": {
+        "displayName": "Numeral-lg",
+        "purpose": "Koyu karttaki tek büyük değer (devam oranı); önizlemede 56px."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Durum karolarındaki sayı; 34/30/24px ara basamaklar."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Panel sayfa başlığı; uygulamada 30px, kahraman kartta 25px, canlı kartta 24px."
+      },
+      "headline-sm": {
+        "displayName": "Headline-sm",
+        "purpose": "Alt sayfa ve sınıf ayrıntı başlığı."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Kart başlığı, uygulama selamı, cihaz adı."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Paragraflar, 52–54ch."
+      },
+      "body-sm": {
+        "displayName": "Body-sm",
+        "purpose": "Meta satırları; liste adları 14.5px/700."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Düğme yazısı; küçük düğmede 14px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Çip, karo etiketi, grup etiketi, tablo başlığı. Büyük harf yok."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Yardım, not, eşitleme bilgisi."
+      },
+      "wordmark": {
+        "displayName": "Wordmark (Caveat)",
+        "purpose": "Yalnızca 'burda' adı; 40px, karşılamada 44px."
+      },
+      "moment": {
+        "displayName": "Moment (Caveat)",
+        "purpose": "Yalnızca 'Burda!' başarı anı."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow",
+        "value": "0 1px 2px rgba(15,23,41,.05),0 14px 34px -14px rgba(15,23,41,.16)",
+        "purpose": "Ortam: her beyaz kart, karo, yuvarlak ikon düğmesi, segment kabı, arama, katılımcı çipi. CSS: --shadow."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 2px 6px rgba(15,23,41,.06),0 40px 80px -36px rgba(15,23,41,.38)",
+        "purpose": "Telefon ve panel sunum çerçeveleri. CSS: --shadow-lg."
+      },
+      {
+        "name": "lift-hero",
+        "value": "0 18px 32px -18px rgba(15,23,41,.55)",
+        "purpose": "Mavi kahraman kart."
+      },
+      {
+        "name": "lift-nav",
+        "value": "0 16px 30px -14px rgba(15,23,41,.6)",
+        "purpose": "Yüzen hap gezinme."
+      },
+      {
+        "name": "lift-active",
+        "value": "0 14px 26px -16px rgba(15,23,41,.55)",
+        "purpose": "Etkin (mavi) ders karosu."
+      },
+      {
+        "name": "sheet",
+        "value": "0 -10px 40px -20px rgba(15,23,41,.4)",
+        "purpose": "Alt sayfanın üst kenarı."
+      },
+      {
+        "name": "check-halo",
+        "value": "0 0 0 12px var(--ok-s),0 16px 26px -12px rgba(15,23,41,.35)",
+        "purpose": "'Burda!' tik dairesi."
+      },
+      {
+        "name": "ring-field",
+        "value": "inset 0 0 0 1.5px var(--line)",
+        "purpose": "Alan, seçim kartı, katılımcı kutusu dinlenme hâli."
+      },
+      {
+        "name": "ring-ghost",
+        "value": "inset 0 0 0 1.5px var(--line-2)",
+        "purpose": "Hayalet düğme, ekle hapı, gelecek hafta hücresi."
+      },
+      {
+        "name": "ring-selected",
+        "value": "inset 0 0 0 2px var(--brand)",
+        "purpose": "Alan odağı, seçili cihaz ve sınıf."
+      },
+      {
+        "name": "focus",
+        "value": "outline: 2px solid var(--brand); outline-offset: 3px",
+        "purpose": "Klavye odağı (:focus-visible), her etkileşimli öğe."
+      }
+    ],
+    "motion": [
+      {
+        "name": "spring",
+        "value": "cubic-bezier(.34,1.45,.64,1)",
+        "purpose": "Taşan yay; girişler ve yer değiştirmeler. CSS: --spring."
+      },
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Yumuşak yerleşme; solma, büyüme, çizim. CSS: --ease."
+      },
+      {
+        "name": "sheet-rise",
+        "value": "transform .6s var(--spring); top .7s var(--spring)",
+        "purpose": "Alt sayfanın yükselmesi ve durumlar arası boy değişimi."
+      },
+      {
+        "name": "scrim",
+        "value": "opacity .4s var(--ease)",
+        "purpose": "Alt sayfa perdesi."
+      },
+      {
+        "name": "thumb-slide",
+        "value": "transform .55s var(--spring)",
+        "purpose": "Segment ve gün şeridindeki kayan gösterge."
+      },
+      {
+        "name": "digit-roll",
+        "value": "roll .7s var(--spring): translateY(.24em) opacity .1 blur(4px) → none",
+        "purpose": "Canlı sayaç arttığında."
+      },
+      {
+        "name": "feed-arrival",
+        "value": "drop .8s var(--spring) + flash 2.4s var(--ease)",
+        "purpose": "Akışa düşen satır: -14px'ten iner, brand-s parlaması söner."
+      },
+      {
+        "name": "absent-exit",
+        "value": "opacity .4s, transform .4s var(--ease) → scale(.9)",
+        "purpose": "Gelen öğrencinin adı gelmeyenlerden erir."
+      },
+      {
+        "name": "stack-grow",
+        "value": "clip-path .9s var(--ease)",
+        "purpose": "Yığılmış durum çubuğunun büyümesi."
+      },
+      {
+        "name": "check-pop",
+        "value": "pop .7s var(--spring); draw .5s .25s var(--ease)",
+        "purpose": "'Burda!' tik dairesi büyür, tik çizilir."
+      },
+      {
+        "name": "chip-drop",
+        "value": "drop .5s var(--spring)",
+        "purpose": "Eklenen katılımcı çipi."
+      },
+      {
+        "name": "press",
+        "value": "transform .2s var(--ease) → scale(.98)",
+        "purpose": "Düğme basma."
+      },
+      {
+        "name": "live-pulse",
+        "value": "pulse 1.6s var(--ease) infinite",
+        "purpose": "Canlı çip noktası; yalnızca canlı yüzeyde."
+      },
+      {
+        "name": "stripe-slide",
+        "value": "slide 1s linear infinite (background-size 17px, position → 17px)",
+        "purpose": "Bekleyen çizginin akışı; yalnızca etkileşimli ve canlı yüzeyde."
+      },
+      {
+        "name": "radar",
+        "value": "ring 2.2s var(--ease) infinite, üç halka .73s arayla",
+        "purpose": "Cihaza bağlanırken."
+      },
+      {
+        "name": "step-spin",
+        "value": "spin .8s linear infinite",
+        "purpose": "Etkin adım halkası."
+      },
+      {
+        "name": "flow-timeline",
+        "value": "bağlanıyor 0 → bırakılıyor 1500ms → ayrılıyor 2300ms → adımlar tamam 2800ms → Burda! 3200ms → panelde 6000ms",
+        "purpose": "Yoklama akışının tek orkestrasyonu; azaltılmış harekette ×0.25."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "@media (prefers-reduced-motion:reduce): animation/transition .01ms, iteration 1, radar gizli",
+        "purpose": "Hareket azaltma; JS replay'leri atlar."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "panel-md (container pf)",
+        "value": "max-width: 1080px",
+        "note": "Panel ızgaraları tek sütun, durum karoları üçlü yatay, dersler 2 sütun."
+      },
+      {
+        "name": "panel-sm (container pf)",
+        "value": "max-width: 760px",
+        "note": "Kenar çubuğu yatay şerit, sayaç 80px, kart 18px boşluk / 24px yarıçap."
+      },
+      {
+        "name": "page-md",
+        "value": "max-width: 980px",
+        "note": "Sunum: giriş ve bileşen ızgarası tek sütun."
+      },
+      {
+        "name": "page-sm",
+        "value": "max-width: 640px",
+        "note": "Sunum: 16px yan boşluk, üst menü gizli, telefonlar tek sütun."
+      },
+      {
+        "name": "page-max",
+        "value": "1240px",
+        "note": "Sunum sayfası en geniş içerik."
+      },
+      {
+        "name": "phone-frame",
+        "value": "344×740px",
+        "note": "Sunumdaki telefon çerçevesi."
+      }
+    ],
+    "gradients": [
+      {
+        "name": "stripe",
+        "value": "repeating-linear-gradient(135deg,#FDECC4 0 9px,#F9D98C 9px 18px)",
+        "purpose": "Cihazda, geniş yüzey: çip, durum karosu, bilgi şeridi, uyarı dairesi. CSS: --stripe."
+      },
+      {
+        "name": "stripe-hot",
+        "value": "repeating-linear-gradient(135deg,#F59E0B 0 6px,#FBBF24 6px 12px)",
+        "purpose": "Cihazda, küçük işaret: çubuk katmanı, yolculuk düğümü ve hattı, lejant, kontrol işareti. CSS: --stripe-hot."
+      },
+      {
+        "name": "hero",
+        "value": "linear-gradient(160deg,#2466F5 0%,#1E58E8 55%,#1A4FDB 100%)",
+        "purpose": "Uygulamanın kahraman kartı."
+      },
+      {
+        "name": "screen",
+        "value": "linear-gradient(180deg,#D9E6FF 0%,#ECF2FF 34%,#FFFFFF 78%)",
+        "purpose": "Uygulama ana ekran zemini (buz mavisinden beyaza)."
+      },
+      {
+        "name": "screen-plain",
+        "value": "linear-gradient(180deg,#EEF3FB 0%,#F7F9FC 40%,#FFFFFF 100%)",
+        "purpose": "Uygulama ikincil ekran zemini."
+      },
+      {
+        "name": "panel-window",
+        "value": "linear-gradient(180deg,#EEF3FA 0%,#F5F7FB 60%)",
+        "purpose": "Panel penceresi zemini."
+      },
+      {
+        "name": "device-pic",
+        "value": "linear-gradient(160deg,#E8F0FF,#F5F8FF)",
+        "purpose": "Cihaz kartındaki resim kutusu."
+      }
+    ],
+    "avatarTones": [
+      [
+        "#E8F0FF",
+        "#1A4FDB"
+      ],
+      [
+        "#E4F7EC",
+        "#166534"
+      ],
+      [
+        "#FEF3DC",
+        "#9A4A07"
+      ],
+      [
+        "#FCEBEB",
+        "#B91C1C"
+      ],
+      [
+        "#EEE9FF",
+        "#5B3CC4"
+      ],
+      [
+        "#E0F4F7",
+        "#0E6A80"
+      ]
+    ],
+    "source": "design/index.html (:root custom properties; satır içi SVG sembolleri)"
+  },
+  "components": [
+    {
+      "name": "Mavi düğme (birincil)",
+      "kind": "button",
+      "refersTo": "button-blue",
+      "description": "Ekrandaki tek ana eylem: Yoklama ver, Tekrar dene, Etkinliği oluştur.",
+      "html": "<button class=\"ds-btn-blue\">Tekrar dene<svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn-blue{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px;border:0;border-radius:999px;font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif);font-weight:800;font-size:15.5px;letter-spacing:-.01em;white-space:nowrap;cursor:pointer;transition:transform .2s cubic-bezier(.16,1,.3,1),background .2s,box-shadow .2s;background:var(--brand,#2466F5);color:#fff}.ds-btn-blue:hover{background:var(--brand-d,#1A4FDB)}.ds-btn-blue:active{transform:scale(.98)}.ds-btn-blue:focus-visible{outline:2px solid var(--brand,#2466F5);outline-offset:3px}.ds-i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Koyu düğme",
+      "kind": "button",
+      "refersTo": "button-dark",
+      "description": "Kapatma ve onay (Tamam); panelde Derse ekle.",
+      "html": "<button class=\"ds-btn-dark\">Tamam</button>",
+      "css": ".ds-btn-dark{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px;border:0;border-radius:999px;font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif);font-weight:800;font-size:15.5px;letter-spacing:-.01em;white-space:nowrap;cursor:pointer;transition:transform .2s cubic-bezier(.16,1,.3,1),background .2s,box-shadow .2s;background:var(--ink,#0F1729);color:#fff}.ds-btn-dark:hover{background:#1E293F}.ds-btn-dark:active{transform:scale(.98)}.ds-btn-dark:focus-visible{outline:2px solid var(--brand,#2466F5);outline-offset:3px}"
+    },
+    {
+      "name": "Hayalet düğme",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "İkincil eylem: Vazgeç, Öğretmene bildir, CSV indir. Kenar yerine içe halka.",
+      "html": "<button class=\"ds-btn-ghost\">Öğretmene bildir</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px;border:0;border-radius:999px;font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif);font-weight:800;font-size:15.5px;letter-spacing:-.01em;white-space:nowrap;cursor:pointer;transition:transform .2s cubic-bezier(.16,1,.3,1),background .2s,box-shadow .2s;background:#fff;color:var(--ink,#0F1729);box-shadow:inset 0 0 0 1.5px var(--line-2,#D3DBE6)}.ds-btn-ghost:hover{box-shadow:inset 0 0 0 1.5px var(--ink,#0F1729)}.ds-btn-ghost:active{transform:scale(.98)}.ds-btn-ghost:focus-visible{outline:2px solid var(--brand,#2466F5);outline-offset:3px}"
+    },
+    {
+      "name": "Alan",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Yumuşak zeminli, içe halkalı alan; odakta beyaz zemin ve 2px marka halkası.",
+      "html": "<label class=\"ds-fld\"><span class=\"ds-fld-l\">Etkinlik adı</span><span class=\"ds-inp\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5zM5 18.5A1.5 1.5 0 0 0 6.5 20H19\"/></svg><input value=\"Nesnelerin İnterneti · 2026-12-08\"></span><span class=\"ds-fld-h\">Ders adı ve tarihten oluşur.</span></label>",
+      "css": ".ds-fld{display:block;font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif);color:var(--ink,#0F1729);max-width:420px}.ds-fld-l{display:block;font-size:13.5px;font-weight:800;margin-bottom:8px}.ds-inp{display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 16px;border-radius:16px;background:var(--soft,#F4F7FB);box-shadow:inset 0 0 0 1.5px var(--line,#E3E8F0);font-weight:600;font-size:15px;transition:box-shadow .2s,background .2s}.ds-inp:hover{box-shadow:inset 0 0 0 1.5px var(--line-2,#D3DBE6)}.ds-inp:focus-within{box-shadow:inset 0 0 0 2px var(--brand,#2466F5);background:#fff}.ds-inp input{border:0;outline:0;background:none;width:100%;font:inherit;color:inherit;padding:7px 0;caret-color:var(--brand,#2466F5)}.ds-inp .ds-i{color:var(--muted,#566173)}.ds-fld-h{display:block;font-size:13px;font-weight:500;color:var(--muted,#566173);margin-top:6px}.ds-i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Durum çipleri",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Burda / Cihazda (çizgili, noktasız) / Gelmedi / Geç / Canlı. Aynı kelime ve doku her yerde.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip ds-chip-ok\"><span class=\"ds-d\"></span>Burda</span><span class=\"ds-chip ds-chip-wait\">Cihazda</span><span class=\"ds-chip ds-chip-bad\"><span class=\"ds-d\"></span>Gelmedi</span><span class=\"ds-chip ds-chip-late\"><span class=\"ds-d\"></span>Geç</span><span class=\"ds-chip ds-chip-blue ds-chip-live\"><span class=\"ds-d\"></span>Canlı</span><span class=\"ds-chip\"><span class=\"ds-d\"></span>Cihazsız</span></div>",
+      "css": ".ds-chips{display:flex;gap:8px;flex-wrap:wrap}.ds-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif);font-size:12.5px;font-weight:700;white-space:nowrap;background:var(--soft,#F4F7FB);color:var(--ink-2,#3A4557)}.ds-d{width:7px;height:7px;border-radius:50%;background:currentColor}.ds-chip-ok{background:var(--ok-s,#E4F7EC);color:var(--ok-ink,#166534)}.ds-chip-wait{background:var(--stripe,repeating-linear-gradient(135deg,#FDECC4 0 9px,#F9D98C 9px 18px));color:var(--ink,#0F1729)}.ds-chip-bad{background:var(--bad-s,#FCEBEB);color:var(--bad,#B91C1C)}.ds-chip-late{background:var(--warn-s,#FEF3DC);color:var(--warn-ink,#9A4A07)}.ds-chip-blue{background:var(--brand-s,#E8F0FF);color:var(--brand-d,#1A4FDB)}.ds-chip-live .ds-d{animation:ds-pulse 1.6s cubic-bezier(.16,1,.3,1) infinite}@keyframes ds-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}100%{box-shadow:0 0 0 8px color-mix(in srgb,currentColor 0%,transparent)}}@media (prefers-reduced-motion:reduce){.ds-chip-live .ds-d{animation:none!important;transition:none!important}}"
+    },
+    {
+      "name": "Segmentli kontrol",
+      "kind": "custom",
+      "refersTo": "segmented",
+      "description": "Beyaz hap kap içinde seçili düğme mürekkep zeminli. Derlemede seçim göstergesi (.thumb) JS ile 0.55s yayla kayar; bu kesit dinlenme hâlidir.",
+      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Dönem\"><button aria-pressed=\"true\">Bu dönem</button><button aria-pressed=\"false\">Geçen dönem</button></div>",
+      "css": ".ds-seg{display:flex;gap:2px;padding:4px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(15,23,41,.05),0 14px 34px -14px rgba(15,23,41,.16);max-width:340px;font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif)}.ds-seg button{flex:1;height:38px;padding:0 14px;border:0;border-radius:999px;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--muted,#566173);white-space:nowrap;cursor:pointer;transition:background .25s cubic-bezier(.16,1,.3,1),color .25s}.ds-seg button:hover{color:var(--ink,#0F1729)}.ds-seg button[aria-pressed=\"true\"]{background:var(--ink,#0F1729);color:#fff}.ds-seg button:focus-visible{outline:2px solid var(--brand,#2466F5);outline-offset:3px}"
+    },
+    {
+      "name": "Yüzen hap gezinme",
+      "kind": "nav",
+      "refersTo": "nav-pill",
+      "description": "Uygulamanın alt gezinmesi: mürekkep hap, etkin öğe mavi hap ve etiketli, pasifler yalnız ikon.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Uygulama menüsü\"><a class=\"ds-on\" href=\"#\" aria-current=\"page\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z\"/></svg>Bugün</a><a href=\"#\" aria-label=\"Dersler\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"3\"/><path d=\"M8 3v4M16 3v4M4 10h16\"/></svg></a><a href=\"#\" aria-label=\"Devamım\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 20V11M12 20V5M19 20v-6\"/></svg></a><a href=\"#\" aria-label=\"Profil\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8.5\" r=\"3.8\"/><path d=\"M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4\"/></svg></a></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:310px;height:66px;padding:0 9px;border-radius:999px;background:var(--ink,#0F1729);box-shadow:0 16px 30px -14px rgba(15,23,41,.6);font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif)}.ds-nav a{width:48px;height:48px;border-radius:999px;display:grid;place-items:center;color:#AEB9CB;text-decoration:none;transition:color .2s,background .2s}.ds-nav a:hover{color:#fff}.ds-nav a:focus-visible{outline:2px solid var(--brand,#2466F5);outline-offset:3px}.ds-nav a.ds-on{width:auto;display:flex;gap:8px;padding:0 18px 0 15px;background:var(--brand,#2466F5);color:#fff;font-weight:700;font-size:14.5px}.ds-i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Durum karoları",
+      "kind": "card",
+      "refersTo": "stat-tile",
+      "description": "Panelde canlı kartın yanındaki üçlü: Burda (beyaz), Cihazda (çizgili), Gelmedi (beyaz, kırmızı sayı).",
+      "html": "<div class=\"ds-st3s\"><div class=\"ds-st3 ds-ok\"><small>Burda</small><span class=\"ds-v\">44</span><span>Panele düşen kayıt</span></div><div class=\"ds-st3 ds-wait\"><small>Cihazda</small><span class=\"ds-v\">3</span><span>Eşitleme sırada, adlar gelecek</span></div><div class=\"ds-st3 ds-bad\"><small>Gelmedi</small><span class=\"ds-v\">15</span><span>Geçen hafta bu saatte 12</span></div></div>",
+      "css": ".ds-st3s{display:grid;gap:12px;max-width:340px;font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif);color:var(--ink,#0F1729)}.ds-st3{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:16px 18px;border-radius:24px;background:#fff;box-shadow:0 1px 2px rgba(15,23,41,.05),0 14px 34px -14px rgba(15,23,41,.16);transition:transform .2s cubic-bezier(.16,1,.3,1)}.ds-st3:hover{transform:translateY(-1px)}.ds-st3 small{font-size:14px;font-weight:800}.ds-st3 .ds-v{grid-row:span 2;font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums}.ds-st3 span:last-child{font-size:12.5px;font-weight:600;color:var(--muted,#566173)}.ds-ok .ds-v{color:var(--ok-ink,#166534)}.ds-wait{background:var(--stripe,repeating-linear-gradient(135deg,#FDECC4 0 9px,#F9D98C 9px 18px))}.ds-wait .ds-v{color:var(--warn-ink,#9A4A07)}.ds-wait span:last-child{color:var(--ink-2,#3A4557)}.ds-bad .ds-v{color:var(--bad,#B91C1C)}"
+    },
+    {
+      "name": "Canlı kart",
+      "kind": "card",
+      "refersTo": "card-dark",
+      "description": "Panelin imza kartı: iri geldi sayısı, clip-path ile kesilen yığılmış Burda/Cihazda çubuğu, lejant.",
+      "html": "<div class=\"ds-live\"><div class=\"ds-r1\"><div><h4>Nesnelerin İnterneti</h4><p class=\"ds-meta\"><span class=\"ds-pd\"></span>2026-12-08 · B204 · 10:00–11:50</p></div><div class=\"ds-win\"><small>Pencere kapanıyor</small><b>18 dk</b></div></div><div class=\"ds-count\"><span class=\"ds-n\">47</span><span class=\"ds-of\">/ 62</span><span class=\"ds-lbl\">geldi</span></div><div><div class=\"ds-stack\" role=\"img\" aria-label=\"Toplam 62: burda 44, cihazda 3, gelmedi 15\"><i class=\"ds-s-ok\"></i><i class=\"ds-s-wait\"></i></div><div class=\"ds-legend\"><span><i></i>Burda</span><span><i class=\"ds-w\"></i>Cihazda</span><span><i class=\"ds-g\"></i>Gelmedi</span></div></div></div>",
+      "css": ".ds-live{container-type:inline-size;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:18px;padding:26px 28px 24px;border-radius:30px;background:var(--ink,#0F1729);color:#fff;font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif);max-width:640px}.ds-live::after{content:\"\";position:absolute;right:-110px;top:-110px;width:320px;height:320px;border-radius:50%;border:40px solid rgba(255,255,255,.035);box-shadow:0 0 0 46px rgba(255,255,255,.02);pointer-events:none}.ds-live>*{position:relative;z-index:1}.ds-r1{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.ds-live h4{margin:0;font-size:24px;font-weight:800;letter-spacing:-.025em}.ds-meta{margin:2px 0 0;font-size:14px;font-weight:600;color:#B4BFD0;font-variant-numeric:tabular-nums}.ds-pd{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok,#22C55E);margin-right:9px;vertical-align:1px}.ds-win{text-align:right;flex:none}.ds-win small{display:block;font-size:12.5px;font-weight:600;color:#B4BFD0}.ds-win b{font-size:22px;font-weight:800;letter-spacing:-.02em}.ds-count{display:flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}.ds-n{font-size:104px;font-weight:800;letter-spacing:-.055em;line-height:.85}.ds-of{font-size:40px;font-weight:800;letter-spacing:-.03em;color:#7E8BA3}.ds-lbl{font-size:20px;font-weight:700;color:#C8D1DE;margin-left:4px}@container (max-width:520px){.ds-n{font-size:80px}.ds-lbl{font-size:17px}}.ds-stack{--a:71%;--b:75.8%;position:relative;height:16px;border-radius:999px;overflow:hidden;background:#26324B}.ds-stack i{position:absolute;inset:0;transition:clip-path .9s cubic-bezier(.16,1,.3,1)}.ds-s-ok{background:var(--ok,#22C55E);clip-path:inset(0 calc(100% - var(--a)) 0 0)}.ds-s-wait{background:var(--stripe-hot,repeating-linear-gradient(135deg,#F59E0B 0 6px,#FBBF24 6px 12px));background-size:17px 17px;animation:ds-slide 1s linear infinite;clip-path:inset(0 calc(100% - var(--b)) 0 calc(var(--a) + 3px))}.ds-live:hover .ds-stack{--a:74%;--b:79%}@keyframes ds-slide{to{background-position:17px 0}}.ds-legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13.5px;font-weight:600;color:#C8D1DE}.ds-legend span{display:inline-flex;align-items:center;gap:7px}.ds-legend i{width:10px;height:10px;border-radius:3px;background:var(--ok,#22C55E)}.ds-legend i.ds-w{background:var(--stripe-hot,repeating-linear-gradient(135deg,#F59E0B 0 6px,#FBBF24 6px 12px))}.ds-legend i.ds-g{background:#3A4865}@media (prefers-reduced-motion:reduce){.ds-stack i{animation:none!important;transition:none!important}}"
+    },
+    {
+      "name": "Burda! anı ve kayıt yolculuğu",
+      "kind": "custom",
+      "refersTo": "sheet",
+      "description": "Uygulamanın imza anı: yaylı tik, Caveat 'Burda!', Telefon → Cihaz → Panel yolculuğu (bekleyen düğüm çizgili).",
+      "html": "<div class=\"ds-done\"><div class=\"ds-check\"><svg viewBox=\"0 0 48 48\" aria-hidden=\"true\"><path d=\"M13 25l7 7 15-16\"/></svg></div><p class=\"ds-yay\">Burda!</p><p class=\"ds-what\">Nesnelerin İnterneti<span>B204 · 8 Aralık, 10:02 · 2,1 sn</span></p><div class=\"ds-jr\"><p class=\"ds-jr-t\">Kaydın nerede</p><div class=\"ds-jr-row\"><div class=\"ds-jn ds-ok\"><span class=\"ds-c\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"7\" y=\"3.5\" width=\"10\" height=\"17\" rx=\"2.5\"/><path d=\"M11 17.5h2\"/></svg></span>Telefon</div><span class=\"ds-jl ds-ok\"></span><div class=\"ds-jn ds-wait\"><span class=\"ds-c\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"10\" rx=\"3.5\"/><circle cx=\"12\" cy=\"14\" r=\"1.6\"/><path d=\"M9 5.5a4.5 4.5 0 0 1 6 0\"/></svg></span>Cihaz</div><span class=\"ds-jl ds-wait\"></span><div class=\"ds-jn\"><span class=\"ds-c\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7.5 18.5a4 4 0 0 1-.6-7.95 5.5 5.5 0 0 1 10.6 1.45 3.3 3.3 0 0 1-.5 6.5z\"/></svg></span>Panel</div></div><p class=\"ds-note\"><svg class=\"ds-i ds-s\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 8v4.3l2.8 1.7\"/></svg><span>Kaydın cihazda. Cihaz internete çıkınca panele geçer.</span></p></div></div>",
+      "css": ".ds-done{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:330px;padding:28px 22px 22px;border-radius:38px;background:#fff;box-shadow:0 -10px 40px -20px rgba(15,23,41,.4);font-family:var(--font,\"Manrope\",ui-sans-serif,system-ui,sans-serif);color:var(--ink,#0F1729)}.ds-check{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:var(--ok,#22C55E);box-shadow:0 0 0 12px var(--ok-s,#E4F7EC),0 16px 26px -12px rgba(15,23,41,.35);animation:ds-pop .7s cubic-bezier(.34,1.45,.64,1) both}.ds-check svg{width:48px;height:48px;fill:none;stroke:var(--ink,#0F1729);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.ds-check path{stroke-dasharray:60;animation:ds-draw .5s .25s cubic-bezier(.16,1,.3,1) both}@keyframes ds-pop{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}@keyframes ds-draw{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}.ds-yay{margin:26px 0 6px;font-family:var(--script,\"Caveat\",cursive);font-weight:700;font-size:72px;line-height:.9}.ds-what{margin:0;font-size:15px;font-weight:700}.ds-what span{display:block;margin-top:2px;font-size:13.5px;font-weight:600;color:var(--muted,#566173);font-variant-numeric:tabular-nums}.ds-jr{width:100%;margin-top:26px;padding:16px 14px 14px;border-radius:26px;background:var(--soft,#F4F7FB);text-align:left}.ds-jr-t{margin:0 0 12px;font-size:13px;font-weight:700;color:var(--muted,#566173)}.ds-jr-row{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:6px}.ds-jn{display:flex;flex-direction:column;align-items:center;gap:6px;width:58px;font-size:12px;font-weight:700}.ds-c{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--muted,#566173);box-shadow:0 1px 2px rgba(15,23,41,.05),0 14px 34px -14px rgba(15,23,41,.16)}.ds-jn.ds-ok .ds-c{background:var(--ok,#22C55E);color:var(--ink,#0F1729)}.ds-jn.ds-wait .ds-c{background:var(--stripe-hot,repeating-linear-gradient(135deg,#F59E0B 0 6px,#FBBF24 6px 12px));color:var(--ink,#0F1729)}.ds-jl{height:6px;border-radius:3px;margin-bottom:20px;background:var(--line-2,#D3DBE6)}.ds-jl.ds-ok{background:var(--ok,#22C55E)}.ds-jl.ds-wait{background:var(--stripe-hot,repeating-linear-gradient(135deg,#F59E0B 0 6px,#FBBF24 6px 12px));background-size:17px 17px;animation:ds-slide 1s linear infinite}@keyframes ds-slide{to{background-position:17px 0}}.ds-note{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:13px;font-weight:500;color:var(--ink-2,#3A4557)}.ds-note .ds-i{color:var(--warn-ink,#9A4A07);margin-top:1px}.ds-i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.ds-i.ds-s{width:16px;height:16px}@media (prefers-reduced-motion:reduce){.ds-check,.ds-check path,.ds-jl{animation:none!important;transition:none!important}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Dürüst Sayaç",
+    "overview": "burda'nın arayüzü bir sayaçtır ve sayacın tek işi doğruyu söylemektir: kaç kişi geldi, kim yok, kayıt şu an nerede. Zemin yumuşak bir buz mavisi. Üstünde büyük yarıçaplı beyaz kartlar, tek bir canlı marka mavisi ve iri, sıkı, tablo hizalı rakamlar duruyor. Yer yer koyu mürekkep bir kart dikkati tek bir sayıya toplar. Dil, kullanıcının sabitlediği referansların modern ürün dilidir: dokunsal, cömert boşluklu, gösterişsiz.\n\nİki yüzey aynı dünyayı paylaşır. Uygulama kapıda, ayakta, tek elle kullanılır: bir kahraman kart, tek bir \"Yoklama ver\" hapı, yüzen hap gezinme. Panel kürsüdeki dizüstünde tek bakışta okunur: beyaz kenar çubuğu, koyu canlı kart, üç durum karosu, canlı akış. Yoğunluk uygulamada seyrek, panelde orta. Durumun kelimeleri (Burda, Cihazda, Gelmedi, Geç, Listede yok) iki yüzeyde de aynı renk ve dokuyla görünür.\n\nHareket süs değil, tek bir orkestrasyondur: alttan yükselen yoklama sayfası, \"Burda!\" anı, panele düşen öğrenci, yuvarlanan rakam. Kullanıcının reddettiği iki yön bu sistemin dışındadır: kavramsal metafor kostümleri (tabela, imza kâğıdı, çini, donanım paneli taklidi) ve gri SaaS tablosu.",
+    "keyCharacteristics": [
+      "Buz mavisi zemin üstünde kenarsız beyaz kartlar, 24–30px yarıçap, ince ortam gölgesi.",
+      "Tek marka mavisi eylem, seçim ve \"şimdi\" içindir; durum renkleri yalnızca yoklama durumunu taşır.",
+      "Cihazda bekleyen kayıt her zaman amber çapraz çizgiyle görünür.",
+      "Rakamlar iri, 800 ağırlıkta, negatif harf aralıklı ve tablo hizalı.",
+      "Caveat el yazısı yalnızca \"burda\" adında ve \"Burda!\" anında.",
+      "Bütün ikon ve illüstrasyonlar satır içi SVG; raster görsel yok.",
+      "Türkçe önce: büyük harf dönüşümü yok, tarih ve saat tr-TR biçiminde, öğrenci numarası maskeli."
+    ],
+    "rules": [
+      {
+        "name": "Çizgili Bekleme Kuralı",
+        "body": "Cihazda bekleyen kayıt her zaman amber çapraz çizgidir: geniş yüzeyde `--stripe` (açık, 18px bant), küçük işarette `--stripe-hot` (doygun, 12px bant). Çizgi \"kayıt alındı, henüz panele varmadı\" demektir; düz amber yalnızca Geç'tir. Derlemede çizgi iki yerde bekleme dışı uyarı için de kullanılıyor (etkinlik önizlemesindeki cihaz önerisi, Devamım'daki kırmızı çizgili sınır kartı); bunlar örnek alınmaz.",
+        "section": "colors"
+      },
+      {
+        "name": "Tek Mavi Kuralı",
+        "body": "Marka mavisi eylem, seçim ve \"şimdi\" demektir (Canlı, Yayında, Sırada, Bugün). Hiçbir yoklama sonucu mavi değildir.",
+        "section": "colors"
+      },
+      {
+        "name": "Dolgu Üstüne Mürekkep Kuralı",
+        "body": "Yeşil ve amber dolguların üstündeki ikon ve yazı `ink` olur, beyaz olmaz (beyaz yeşilde 2.28:1). Açık durum zeminlerinde yazı `ok-ink` / `warn-ink` / `bad` ile yazılır; metin kontrastı her yerde en az 4.5:1.",
+        "section": "colors"
+      },
+      {
+        "name": "İki Yerde Caveat Kuralı",
+        "body": "Caveat yalnızca \"burda\" adı ve \"Burda!\" anı içindir. Başlık, düğme, sayı, etiket ya da süs olarak kullanılmaz.",
+        "section": "typography"
+      },
+      {
+        "name": "Tablo Hizalı Rakam Kuralı",
+        "body": "Değişen ya da alt alta hizalanan her rakam (saat, sayı, oran, maskeli numara, dBm, süre) `.num` (`font-variant-numeric: tabular-nums`) taşır. Canlı sayaç büyürken genişliği oynamaz.",
+        "section": "typography"
+      },
+      {
+        "name": "Türkçe Büyük Harf Kuralı",
+        "body": "`text-transform: uppercase` kullanılmaz; Türkçe İ/ı yanlış dönüşür. Vurgu ağırlıkla yapılır. Kodda büyük harf gerekiyorsa `toLocaleUpperCase('tr-TR')` (avatar baş harfleri böyle üretilir).",
+        "section": "typography"
+      },
+      {
+        "name": "Kenarsız Kart Kuralı",
+        "body": "Kartın dış kenarı yoktur; ayrım gölge ve ton farkıyla yapılır. Çizgi yalnızca kart içinde 1px ayırıcı ya da içe halka olarak bulunur. Kesikli kenar yalnızca boş yer tutucu \"Cihaz ekle\" kartındadır.",
+        "section": "elevation"
+      },
+      {
+        "name": "Koyu Dolgu Gölgesi Kuralı",
+        "body": "Mavi ya da mürekkep dolgulu yüzen öğe ortam gölgesi almaz; altına toplanan koyu, negatif yayılımlı gölge alır.",
+        "section": "elevation"
+      },
+      {
+        "name": "Eş Merkezli Köşe Kuralı",
+        "body": "İç yarıçap, dış yarıçaptan aradaki boşluk çıkarılarak bulunur: telefon 56px ve 10px çerçeve, ekran 46px; panel çerçevesi 42px ve 10px, pencere 32px (dar ekranda 32px ve 6px, pencere 26px); ekran 46px ve 8px boşluk, alt sayfa 38px.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Cihazda bekleyen her kaydı amber çizgiyle göster:** geniş yüzeyde `--stripe`, küçük işarette `--stripe-hot`. Geç için düz `warn` kullan.",
+      "**Durum kelimelerini aynen kullan:** Burda, Cihazda, Gelmedi, Geç, Listede yok. Çip, karo, lejant, matris ve uygulamada aynı kelime, aynı renk, aynı doku.",
+      "**Kaydın yerini dürüstçe söyle:** Telefon → Cihaz → Panel yolculuğu, eşitleme süresi, \"N kayıt cihazda\" şeridi.",
+      "**Değişen ve hizalanan her rakama `.num` ver** (`font-variant-numeric: tabular-nums`).",
+      "**Yeşil ve amber dolgunun üstüne `ink` koy;** açık durum zemininde `ok-ink` (#166534), `warn-ink` (#9A4A07) ya da `bad` yaz. Metin kontrastı en az 4.5:1.",
+      "**Öğrenci numarasını maskele:** `2023•••045` (ilk dört hane, üç nokta, son üç hane). Akışta, listede, öneride ve profilde aynı biçim.",
+      "**Hareketi tek orkestrasyon tut:** telefon akışı, canlı panel varışları, rakam yuvarlanması. Girişte `--spring`, yerleşmede `--ease`.",
+      "**Sonsuz animasyonu (nabız, çizgi kayması, radar, dönen adım) yalnızca etkileşimli ve canlı yüzeyde çalıştır;** statik kopyalarda durdur.",
+      "**`prefers-reduced-motion`'ı destekle:** süreler neredeyse sıfır, döngü bir kez, radar gizli, akış zamanlaması dörtte bir.",
+      "**İç yarıçapı dış yarıçap eksi boşluk olarak hesapla** (Eş Merkezli Köşe Kuralı).",
+      "**Kartları kenarsız ve ortam gölgeli kur;** sınır gerekiyorsa içe halka kullan.",
+      "**İkon ve illüstrasyonu satır içi SVG olarak çiz:** 24px ızgara, 1.9 çizgi, yuvarlak uç.",
+      "**Durum hücrelerini yalnız renge bırakma:** her hücre ve çubuk `aria-label` ile durumu söylesin.",
+      "**Tasarımdaki bütün ad, numara ve sayıları sentetik tut** ve sayfada \"Tüm veriler sentetik\" diye belirt."
+    ],
+    "donts": [
+      "**`text-transform: uppercase` kullanma;** büyük harf gerekiyorsa `toLocaleUpperCase('tr-TR')`.",
+      "**Caveat'ı \"burda\" adı ve \"Burda!\" anı dışında kullanma.**",
+      "**Marka mavisini bir yoklama sonucu için kullanma;** mavi eylem, seçim ve \"şimdi\" demektir.",
+      "**Cihazda bekleyen kaydı düz renk, gri ya da Gelmedi gibi gösterme;** Gelmedi sayısına katma.",
+      "**Yeşil (#22C55E) ya da amber (#F59E0B) dolgunun üstüne beyaz yazı koyma.**",
+      "**Kavramsal metafor kostümü (tabela, imza kâğıdı, çini, donanım paneli taklidi) ya da gri SaaS tablosu kurma.**",
+      "**Raster görsel, fotoğraf ya da ikon fontu ekleme.**",
+      "**Kartın dış kenarına çizgi çekme.**",
+      "**Dinlenen ekrana süs için hareket koyma.**",
+      "**Tam öğrenci numarasını hiçbir listede gösterme.**"
+    ]
+  }
+}

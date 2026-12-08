@@ -1,0 +1,490 @@
+---
+name: burda
+description: Sınıftaki cihaza birkaç saniye bağlanarak yoklama; öğrenci uygulaması ve canlı web paneli.
+colors:
+  bg: "#EEF2F7"
+  card: "#FFFFFF"
+  ink: "#0F1729"
+  ink-2: "#3A4557"
+  muted: "#566173"
+  line: "#E3E8F0"
+  line-2: "#D3DBE6"
+  soft: "#F4F7FB"
+  brand: "#2466F5"
+  brand-d: "#1A4FDB"
+  brand-s: "#E8F0FF"
+  ok: "#22C55E"
+  ok-ink: "#166534"
+  ok-s: "#E4F7EC"
+  warn: "#F59E0B"
+  warn-ink: "#9A4A07"
+  warn-s: "#FEF3DC"
+  ok-fill: "#16A34A"
+  warn-fill: "#D97706"
+  bad: "#B91C1C"
+  bad-s: "#FCEBEB"
+  dark-muted: "#B4BFD0"
+  dark-line: "#26324B"
+  dark-ok: "#86EFAC"
+typography:
+  display:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "104px"
+    fontWeight: 800
+    lineHeight: 0.85
+    letterSpacing: "-0.055em"
+    fontFeature: "tnum"
+  numeral-lg:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "64px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.05em"
+    fontFeature: "tnum"
+  numeral:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "44px"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.045em"
+    fontFeature: "tnum"
+  headline:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "28px"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.035em"
+  headline-sm:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "22px"
+    fontWeight: 800
+    lineHeight: 1.2
+    letterSpacing: "-0.025em"
+  title:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 800
+    lineHeight: 1.3
+    letterSpacing: "-0.015em"
+  body:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+  body-sm:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 600
+    lineHeight: 1.5
+  button:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "15.5px"
+    fontWeight: 800
+    letterSpacing: "-0.01em"
+  label:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "12.5px"
+    fontWeight: 700
+    lineHeight: 1.4
+  caption:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    lineHeight: 1.5
+  wordmark:
+    fontFamily: "Caveat, cursive"
+    fontSize: "40px"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "0"
+  moment:
+    fontFamily: "Caveat, cursive"
+    fontSize: "72px"
+    fontWeight: 700
+    lineHeight: 0.9
+rounded:
+  pill: "999px"
+  sheet: "38px"
+  feature: "30px"
+  card: "28px"
+  card-app: "26px"
+  tile: "24px"
+  item: "20px"
+  row: "18px"
+  field: "16px"
+  inner: "14px"
+  cell: "9px"
+  tag: "6px"
+spacing:
+  list: "8px"
+  tile-gap: "10px"
+  grid-sm: "12px"
+  grid: "16px"
+  gutter-app: "18px"
+  card: "22px"
+  panel: "28px"
+  section: "56px"
+components:
+  button-blue:
+    backgroundColor: "{colors.brand}"
+    textColor: "{colors.card}"
+    typography: "{typography.button}"
+    rounded: "{rounded.pill}"
+    height: "52px"
+    padding: "0 22px"
+  button-blue-hover:
+    backgroundColor: "{colors.brand-d}"
+  button-dark:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.card}"
+    typography: "{typography.button}"
+    rounded: "{rounded.pill}"
+    height: "52px"
+    padding: "0 22px"
+  button-dark-hover:
+    backgroundColor: "#1E293F"
+  button-ghost:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    typography: "{typography.button}"
+    rounded: "{rounded.pill}"
+    height: "52px"
+    padding: "0 22px"
+  button-sm:
+    height: "40px"
+    padding: "0 16px"
+  button-disabled:
+    backgroundColor: "{colors.line}"
+    textColor: "{colors.muted}"
+  button-hero-cta:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.brand-d}"
+    rounded: "{rounded.pill}"
+    height: "58px"
+    padding: "0 6px 0 22px"
+  input:
+    backgroundColor: "{colors.soft}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.field}"
+    height: "50px"
+    padding: "6px 16px"
+  input-focus:
+    backgroundColor: "{colors.card}"
+  chip:
+    backgroundColor: "{colors.soft}"
+    textColor: "{colors.ink-2}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    height: "28px"
+    padding: "0 11px"
+  chip-ok:
+    backgroundColor: "{colors.ok-s}"
+    textColor: "{colors.ok-ink}"
+  chip-wait:
+    textColor: "{colors.ink}"
+  chip-bad:
+    backgroundColor: "{colors.bad-s}"
+    textColor: "{colors.bad}"
+  chip-late:
+    backgroundColor: "{colors.warn-s}"
+    textColor: "{colors.warn-ink}"
+  chip-blue:
+    backgroundColor: "{colors.brand-s}"
+    textColor: "{colors.brand-d}"
+  card:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.card}"
+    padding: "22px"
+  card-dark:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.card}"
+    rounded: "{rounded.feature}"
+    padding: "26px 28px 24px"
+  hero:
+    backgroundColor: "{colors.brand}"
+    textColor: "{colors.card}"
+    rounded: "{rounded.feature}"
+    padding: "18px 18px 16px"
+  tile:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.tile}"
+    padding: "14px"
+  stat-tile:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.tile}"
+    padding: "16px 18px"
+  nav-pill:
+    backgroundColor: "{colors.ink}"
+    textColor: "#AEB9CB"
+    rounded: "{rounded.pill}"
+    height: "66px"
+    padding: "0 9px"
+  nav-pill-active:
+    backgroundColor: "{colors.brand}"
+    textColor: "{colors.card}"
+    rounded: "{rounded.pill}"
+    height: "48px"
+    padding: "0 18px 0 15px"
+  segmented:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.pill}"
+    padding: "4px"
+  segmented-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.card}"
+    rounded: "{rounded.pill}"
+    height: "38px"
+    padding: "0 14px"
+  side-nav-item:
+    textColor: "{colors.ink-2}"
+    rounded: "{rounded.inner}"
+    height: "46px"
+    padding: "0 12px"
+  side-nav-item-active:
+    backgroundColor: "{colors.brand-s}"
+    textColor: "{colors.brand-d}"
+  sheet:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.sheet}"
+    padding: "10px 22px 22px"
+---
+
+# Design System: burda
+
+## Overview
+
+**Creative North Star: "Dürüst Sayaç"**
+
+burda'nın arayüzü bir sayaçtır ve sayacın tek işi doğruyu söylemektir: kaç kişi geldi, kim yok, kayıt şu an nerede. Zemin yumuşak bir buz mavisi. Üstünde büyük yarıçaplı beyaz kartlar, tek bir canlı marka mavisi ve iri, sıkı, tablo hizalı rakamlar duruyor. Yer yer koyu mürekkep bir kart dikkati tek bir sayıya toplar. Dil, kullanıcının sabitlediği referansların modern ürün dilidir: dokunsal, cömert boşluklu, gösterişsiz.
+
+İki yüzey aynı dünyayı paylaşır. Uygulama kapıda, ayakta, tek elle kullanılır: bir kahraman kart, tek bir "Yoklama ver" hapı, yüzen hap gezinme. Panel kürsüdeki dizüstünde tek bakışta okunur: beyaz kenar çubuğu, koyu canlı kart, üç durum karosu, canlı akış. Yoğunluk uygulamada seyrek, panelde orta. Durumun kelimeleri (Burda, Cihazda, Gelmedi, Geç, Listede yok) iki yüzeyde de aynı renk ve dokuyla görünür.
+
+Hareket süs değil, tek bir orkestrasyondur: alttan yükselen yoklama sayfası, "Burda!" anı, panele düşen öğrenci, yuvarlanan rakam. Kullanıcının reddettiği iki yön bu sistemin dışındadır: kavramsal metafor kostümleri (tabela, imza kâğıdı, çini, donanım paneli taklidi) ve gri SaaS tablosu.
+
+**Key Characteristics:**
+- Buz mavisi zemin üstünde kenarsız beyaz kartlar, 24–30px yarıçap, ince ortam gölgesi.
+- Tek marka mavisi eylem, seçim ve "şimdi" içindir; durum renkleri yalnızca yoklama durumunu taşır.
+- Cihazda bekleyen kayıt her zaman amber çapraz çizgiyle görünür.
+- Rakamlar iri, 800 ağırlıkta, negatif harf aralıklı ve tablo hizalı.
+- Caveat el yazısı yalnızca "burda" adında ve "Burda!" anında.
+- Bütün ikon ve illüstrasyonlar satır içi SVG; raster görsel yok.
+- Türkçe önce: büyük harf dönüşümü yok, tarih ve saat tr-TR biçiminde, öğrenci numarası maskeli.
+
+## Colors
+
+Soğuk, açık bir zemin; tek doygun mavi; trafik ışığı gibi okunan üç durum rengi. Her durum renginin bir yumuşak zemini (`-s`) ve açık zeminde okunur bir mürekkebi (`-ink`) var.
+
+### Primary
+- **Marka Mavisi** (`brand`, #2466F5): birincil düğme, uygulamadaki kahraman kart, etkin gezinme hapı, seçili cihaz ve hafta günü, odak halkası, imleç. Beyaz yazıyla 4.89:1.
+- **Derin Mavi** (`brand-d`, #1A4FDB): marka mavisinin üzerine gelme hâli, buz mavisi zemindeki yazı (mavi çip, etkin kenar çubuğu öğesi, ders saati rozeti), bağlantılar, kahraman CTA yazısı.
+- **Buz Mavisi Yüzey** (`brand-s`, #E8F0FF): seçili ve etkin öğenin zemini, sınıf kodu kutusu, avatar tonu, panel akışına yeni düşen satırın kısa parlaması.
+
+### Status
+Durum renkleri ikinci bir vurgu değildir; yalnızca yoklama ve cihaz durumunu taşır.
+- **Burda Yeşili** (`ok`, #22C55E): geldi. Dolgu olarak kullanılır (tik dairesi, yolculuk düğümü, yığılmış çubuk, matris hücresi, hafta çubuğu). Üstündeki ikon ve yazı her zaman `ink`.
+- **Koyu Yaprak** (`ok-ink`, #166534): yeşil durumun yazısı (beyazda 7.13:1, nane zeminde 6.39:1), Burda sayısı, "Eşleşti" etiketi.
+- **Nane Zemin** (`ok-s`, #E4F7EC): Burda çipi, "Bu telefon eşleşti" kartı, tik dairesinin halesi, "Eklendi" düğmesi.
+- **Cihaz Amberi** (`warn`, #F59E0B): koyu kartta düz hâliyle Geç; çizgili hâliyle Cihazda.
+- **Koyu Dolgu Yeşili ve Amberi** (`ok-fill` #16A34A, `warn-fill` #D97706): beyaz zemindeki durum işaretleri (devam matrisi hücresi, hafta noktaları, ilerleme çubuğu). Beyazda 3.30:1 ve 3.19:1.
+- **Kehribar Mürekkep** (`warn-ink`, #9A4A07): amber zemin ve çizgi üstündeki yazı (krem zeminde 5.68:1, koyu çizgi bandında 4.57:1), Cihazda sayısı, "Bekliyor" eşleşme etiketi.
+- **Krem Amber** (`warn-s`, #FEF3DC): Geç çipi, panel akışındaki "Listede yok" satırı, onay bekleyen kontrol satırı.
+- **Gelmedi Kırmızısı** (`bad`, #B91C1C): gelmedi, çevrimdışı, sınırda, bildirim noktası, kenar çubuğu sayaç rozeti, çıkış satırı. Hem yazı hem dolgu (beyazla 6.47:1).
+- **Gül Zemin** (`bad-s`, #FCEBEB): Gelmedi çipi, hata ikonunun dairesi, başarısız kontrol satırı.
+
+### Neutral
+- **Buz Zemin** (`bg`, #EEF2F7): sayfa zemini.
+- **Kart Beyazı** (`card`, #FFFFFF): kartlar, karolar, yuvarlak ikon düğmeleri, alt sayfa, kenar çubuğu.
+- **Gece Mürekkebi** (`ink`, #0F1729): ana yazı; koyu kartlar (canlı kart, devam kartı, önizleme), gezinme hapı, koyu düğme, seçili segment, cihaz çerçevesi.
+- **Arduvaz** (`ink-2`, #3A4557): ikincil yazı, açıklamalar, pasif kenar çubuğu öğesi.
+- **Sis** (`muted`, #566173): meta satırları, etiketler, pasif sekme. Uygulama ekranının en koyu zemininde (gradyanın üstü, #D9E6FF) bile 4.98:1.
+- **Çizgi** (`line`, #E3E8F0): kart içi 1px ayırıcı, alan kenarının içe halkası, devre dışı düğme zemini.
+- **Koyu Çizgi** (`line-2`, #D3DBE6): hayalet düğme halkası, sayfa tutamağı, boş yolculuk hattı, gelecek hafta hücresi.
+- **Yumuşak Yüzey** (`soft`, #F4F7FB): alan zemini, adım ve kontrol satırları, kurum şeridi, kenar çubuğu kullanıcı kutusu, hover zemini.
+- **Koyu Yüzeyde Sis** (`dark-muted`), **Koyu Ayırıcı** (`dark-line`), **Koyu Yüzeyde Yeşil** (`dark-ok`): koyu kartların içindeki meta yazı, ayırıcı ve çubuk yatağı, canlı ve çevrimiçi işaretleri. Derlemede `:root` değişkeni değil, tekrar eden sabit değerlerdir.
+
+### Named Rules
+**Çizgili Bekleme Kuralı.** Cihazda bekleyen kayıt her zaman amber çapraz çizgidir: geniş yüzeyde `--stripe` (açık, 18px bant), küçük işarette `--stripe-hot` (doygun, 12px bant). Çizgi "kayıt alındı, henüz panele varmadı" demektir; düz amber yalnızca Geç'tir. Etkinlik önizlemesindeki cihaz önerisi düz `warn-s` zemindedir, çizgi değildir. Devamım'daki kırmızı çizgili sınır kartı ayrı bir işarettir (kullanıcının referansındaki kırmızı çizgili kart): kırmızı çizgi "devamsızlık sınırı" demektir, amber çizgiyle karıştırılmaz.
+
+**Beyazda Koyu Dolgu Kuralı.** Beyaz zemindeki durum işaretleri `ok-fill` / `warn-fill` kullanır, grafik kontrastı en az 3:1 olur. Parlak `ok` / `warn` koyu kartta, çipte ve çizgide kalır.
+
+**Tek Mavi Kuralı.** Marka mavisi eylem, seçim ve "şimdi" demektir (Canlı, Yayında, Sırada, Bugün). Hiçbir yoklama sonucu mavi değildir.
+
+**Dolgu Üstüne Mürekkep Kuralı.** Yeşil ve amber dolguların üstündeki ikon ve yazı `ink` olur, beyaz olmaz (beyaz yeşilde 2.28:1). Açık durum zeminlerinde yazı `ok-ink` / `warn-ink` / `bad` ile yazılır; metin kontrastı her yerde en az 4.5:1.
+
+## Typography
+
+**Display Font:** Manrope 800 (ui-sans-serif, system-ui, sans-serif yedekli)
+**Body Font:** Manrope 400–700
+**Label/Mono Font:** ayrı bir yazı yok; etiketler Manrope 700, rakamlar `tabular-nums`
+**Script:** Caveat 700 (cursive yedekli), yalnızca ad ve "Burda!" anı için
+
+**Character:** Tek bir yuvarlak hatlı grotesk, hiyerarşiyi ağırlıkla kurar: başlıklar ve rakamlar 800 ağırlıkta, negatif harf aralığıyla sıkı; gövde sakin ve okunaklı. Caveat el yazısı sistemin tek insani mührüdür ve iki yerde kalır.
+
+### Hierarchy
+- **Display** (800, 104px, 0.85, -0.055em): canlı karttaki geldi sayısı. Panel çerçevesi 760px'in altına inince 80px. Yanında "/ 62" 40px (#7E8BA3) ve "geldi" 20px/700.
+- **Numeral-lg** (800, 64px, 0.95, -0.05em): koyu karttaki tek büyük değer (Devamım'da %88). Etkinlik önizlemesinde 56px.
+- **Numeral** (800, 44px, 1, -0.045em): durum karolarındaki sayı. Ara basamaklar: uygulama karosu 34px, özet satırı 30px, sınıf bilgisi 24px.
+- **Headline** (800, 28px, 1.1, -0.035em): panel sayfa başlığı ("Günaydın, Murat"). Uygulama karşılamada 30px, kahraman kartta 25px, canlı kart başlığında 24px.
+- **Headline-sm** (800, 22px, -0.025em): alt sayfa başlığı ("Cihaza bağlanıyor"), sınıf ayrıntı başlığı.
+- **Title** (800, 17px, -0.015em): kart başlığı, uygulama selamı, cihaz adı.
+- **Body** (400, 16px, 1.5): paragraflar; açıklama satırları 52–54ch ile sınırlı.
+- **Body-sm** (600, 14px): meta satırları (derslik, öğretmen, tarih). Liste öğesi adları 14.5px/700.
+- **Button** (800, 15.5px, -0.01em): düğmeler; küçük düğme 14px.
+- **Label** (700, 12.5px): çip, karo etiketi, grup etiketi, tablo başlığı. Büyük harf yok, harf aralığı açılmaz.
+- **Caption** (600, 13px): yardım satırı, not, eşitleme bilgisi (`muted`).
+- **Wordmark** (Caveat 700, 40px, 1, 0): kenar çubuğu ve üst çubuk; uygulama karşılamada 44px. Her zaman küçük harfle "burda".
+- **Moment** (Caveat 700, 72px, 0.9): yalnızca "Burda!" başarı anı.
+
+### Named Rules
+**İki Yerde Caveat Kuralı.** Caveat yalnızca "burda" adı ve "Burda!" anı içindir. Başlık, düğme, sayı, etiket ya da süs olarak kullanılmaz.
+
+**Tablo Hizalı Rakam Kuralı.** Değişen ya da alt alta hizalanan her rakam (saat, sayı, oran, maskeli numara, dBm, süre) `.num` (`font-variant-numeric: tabular-nums`) taşır. Canlı sayaç büyürken genişliği oynamaz.
+
+**Türkçe Büyük Harf Kuralı.** `text-transform: uppercase` kullanılmaz; Türkçe İ/ı yanlış dönüşür. Vurgu ağırlıkla yapılır. Kodda büyük harf gerekiyorsa `toLocaleUpperCase('tr-TR')` (avatar baş harfleri böyle üretilir).
+
+## Layout
+
+**Uygulama.** Tek sütun. Yan boşluk 18px, bölümler arası 16px, liste kartları arası 8px, iki karo yan yana (1fr 1fr, 10px aralık). Altta 104px boşluk yüzen gezinmeye ayrılır. Gün şeridi beş eşit sütun. Ana işlem (Yoklama ver) başparmak menzilinde, kahraman kartın içinde.
+
+**Panel.** 236px kenar çubuğu (12px içeride yüzen beyaz kart) ve esnek ana alan. Ana alan 24/28px iç boşluk, bölümler arası 18px, ızgaralar 16px. Oranlar: canlı ızgara 1.7fr / 1fr (canlı kart ve üç durum karosu), akış 1.35fr / 1fr, etkinlik formu 1.5fr / 1fr (önizleme yapışkan), sınıflar .9fr / 1.5fr. Bugünkü dersler dört sütun; cihazlar `auto-fill, minmax(250px, 1fr)`.
+
+**Duyarlılık.** Panel bir kapsayıcı sorgusuyla (`pf`) daralır:
+- 1080px ve altı: ızgaralar tek sütun, durum karoları yan yana üçlü, dersler iki sütun, önizleme yapışkanlığını bırakır.
+- 760px ve altı: kenar çubuğu yatay kaydırılan bir şeride döner (yalnız etkin öğenin adı görünür; kurum şeridi ve kullanıcı kutusu gizlenir), dersler yatay kaydırılır (220px), sayaç 80px, kartlar 18px iç boşluk ve 24px yarıçap, arama tam genişlik.
+
+**Sunum sayfası.** En fazla 1240px, 32px yan boşluk (640px altında 16px), bölümler 56/72px. Telefon çerçevesi 344×740; panel çerçevesi tam genişlik.
+
+## Elevation & Depth
+
+Melez bir sistem: ton katmanları (buz zemin, beyaz kart, yumuşak yüzey satırı) ve tek bir ortam gölgesi. Kenar çizgisi yerine içe gölge halkası kullanılır. Mavi ya da mürekkep dolgulu yüzen öğeler altlarına daha koyu ve sıkı, negatif yayılımlı bir gölge toplar. Cihaz çerçeveleri en derin gölgeyi alır.
+
+### Shadow Vocabulary
+- **Ortam** (`box-shadow: 0 1px 2px rgba(15,23,41,.05), 0 14px 34px -14px rgba(15,23,41,.16)`, `--shadow`): her beyaz kart, karo, yuvarlak ikon düğmesi, segment kabı, arama, katılımcı çipi.
+- **Çerçeve** (`box-shadow: 0 2px 6px rgba(15,23,41,.06), 0 40px 80px -36px rgba(15,23,41,.38)`, `--shadow-lg`): telefon ve panel çerçevesi.
+- **Dolgu kaldırma** (`box-shadow: 0 18px 32px -18px rgba(15,23,41,.55)` kahraman kart; `0 16px 30px -14px rgba(15,23,41,.6)` gezinme hapı; `0 14px 26px -16px rgba(15,23,41,.55)` etkin ders karosu): yalnızca dolgulu yüzen öğeler.
+- **Alt sayfa** (`box-shadow: 0 -10px 40px -20px rgba(15,23,41,.4)`): yukarı doğru, sayfanın üst kenarı.
+- **Hale** (`box-shadow: 0 0 0 12px var(--ok-s), 0 16px 26px -12px rgba(15,23,41,.35)`): "Burda!" tik dairesi.
+- **Halka** (`box-shadow: inset 0 0 0 1.5px var(--line)` alan ve seçim kartı; `inset 0 0 0 1.5px var(--line-2)` hayalet düğme; `inset 0 0 0 2px var(--brand)` odak ve seçili): kenar çizgisinin yerine.
+
+### Named Rules
+**Kenarsız Kart Kuralı.** Kartın dış kenarı yoktur; ayrım gölge ve ton farkıyla yapılır. Çizgi yalnızca kart içinde 1px ayırıcı ya da içe halka olarak bulunur. Kesikli kenar yalnızca boş yer tutucu "Cihaz ekle" kartındadır.
+
+**Koyu Dolgu Gölgesi Kuralı.** Mavi ya da mürekkep dolgulu yüzen öğe ortam gölgesi almaz; altına toplanan koyu, negatif yayılımlı gölge alır.
+
+## Shapes
+
+Her şey ya hap ya da büyük yuvarlak dikdörtgendir; keskin köşe yoktur. Yarıçap kapsayıcıdan içeriğe doğru küçülür: alt sayfa 38px, öne çıkan dolgulu kart 30px, panel kartı 28px, uygulama kartı 26px, karo 24px, liste öğesi 20px, adım ve seçim satırı 18px, alan 16px, iç kutu 14px, matris hücresi 9px, etiket 6px. Düğme, çip, segment, gezinme, arama ve adımlayıcı hap biçimlidir. Avatar (44 / 38 / 32px), yuvarlak ikon düğmesi (44px), yolculuk düğümü (40px) ve tik dairesi (96px) tam dairedir.
+
+Kahraman kart ve canlı kartın sağ üst köşesinden taşan yarı saydam büyük bir halka sistemin tek dekoratif biçimidir. Çapraz çizgi her yerde 135°. İkonlar 24px ızgarada, 1.9 çizgi kalınlığında, yuvarlak uçlu satır içi SVG sembolleridir; küçük boy 16px. Cihaz illüstrasyonu tek bir SVG semboldür: yumuşak yastık gövde, buz mavisi yüz, mavi LED.
+
+### Named Rules
+**Eş Merkezli Köşe Kuralı.** İç yarıçap, dış yarıçaptan aradaki boşluk çıkarılarak bulunur: telefon 56px ve 10px çerçeve, ekran 46px; panel çerçevesi 42px ve 10px, pencere 32px (dar ekranda 32px ve 6px, pencere 26px); ekran 46px ve 8px boşluk, alt sayfa 38px.
+
+## Components
+
+### Buttons
+Dokunsal ve kendinden emin: hap biçimli, kalın yazılı, basınca hafifçe çöken düğmeler.
+- **Shape:** hap (999px), 52px yükseklik; küçük boy 40px.
+- **Mavi (birincil):** `brand` zemin, beyaz yazı, 15.5px/800. Üzerine gelince `brand-d`. Ekrandaki tek ana eylem içindir (Tekrar dene, Okul hesabınla giriş yap, Etkinliği oluştur).
+- **Koyu:** `ink` zemin, beyaz yazı; üzerine gelince #1E293F. Kapatma ve onay (Tamam), panelde "Derse ekle".
+- **Hayalet:** beyaz zemin, `ink` yazı, `line-2` içe halka; üzerine gelince halka `ink` olur. İkincil eylem (Vazgeç, Öğretmene bildir, CSV indir, OBS'den aktar).
+- **Devre dışı:** `line` zemin, `muted` yazı (5.09:1), gölge yok.
+- **Durumlar:** basınca `scale(.98)`; geçiş 0.2s `--ease`. Odak 2px `brand` dış çizgi, 3px açıklık.
+- **Kahraman CTA:** kahraman kartın içinde beyaz hap (58px), `brand-d` yazı 17px/800, sağda 46px mavi daire içinde ok. Üzerine gelince 1px yukarı ve koyu gölge (`--spring`, 0.25s). Alındıktan sonra yerini koyu saydam bir "Yoklaman alındı" şeridine bırakır.
+- **Yuvarlak ikon düğmesi:** 44px beyaz daire, ortam gölgesi; bildirim varsa sağ üstte beyaz halkalı kırmızı nokta.
+
+### Chips
+- **Style:** 28px hap, 12.5px/700, 11px yan boşluk; başta 7px `currentColor` nokta.
+- **Durum:** ok (`ok-s` / `ok-ink`: Burda, Bitti, Çevrimiçi), wait (`--stripe` zemin, `ink` yazı, noktasız: Cihazda), bad (`bad-s` / `bad`: Gelmedi, Çevrimdışı, Sınırda), late (`warn-s` / `warn-ink`: Geç, Güncelleme var), blue (`brand-s` / `brand-d`: Sırada, Canlı, Yayında, Bugün, ders etiketi), nötr (`soft` / `ink-2`: Cihazsız, Son gelenler).
+- **Canlı:** nokta 1.6s nabız atar; yalnızca canlı yüzeylerde (bugünkü canlı ders karosu). Cihaz listesi ve bileşen sayfasında nabız durdurulur.
+- **Koyu ya da mavi zeminde:** koyu kartta yeşil %16 saydam zemin ve `dark-ok` yazı; mavi karoda mürekkep %25 saydam zemin, beyaz yazı, #4ADE80 nokta.
+- **Katılımcı çipi:** 36px beyaz hap, ortam gölgesi, sağda 26px daire içinde çıkar düğmesi; altında `muted` atama türü ("BM 4 · alttan", "Erasmus"). Sınıf çipi `brand` dolgu, düğmesi `brand-d`. "Sınıf ekle" `line-2` halkalı hayalet hap; üzerine gelince marka. Eklenen çip yaylı düşüşle gelir.
+- **Etiket:** 11.5px/700, 6px yarıçap, `brand-s` zemin, `brand-d` yazı; ad yanında atama türü ("Alttan", "BM 4").
+
+### Cards / Containers
+- **Corner Style:** panel kartı 28px, uygulama kartı 26px, karo 24px, öne çıkan dolgulu kart 30px.
+- **Background:** `card` beyaz; koyu varyant `ink`; kahraman kart 160° mavi gradyan (`brand` → `brand-d`).
+- **Shadow Strategy:** beyaz kartta ortam gölgesi, dolgulu kartta koyu dolgu gölgesi (bkz. Elevation & Depth).
+- **Border:** yok.
+- **Internal Padding:** panel kartı 22px (dar ekranda 18px), canlı kart 26/28/24px, uygulama kartı 16px, karo 14px.
+- **Koyu kart:** canlı kart, Devamım kartı, etkinlik önizlemesi. Meta yazı `dark-muted`, ayırıcı `dark-line`, canlı işaretler `dark-ok`; kırmızı çubuk koyu zeminde #F87171.
+- **Durum karoları:** üçlü dikey yığın. Burda beyaz zeminde `ok-ink` sayı; Cihazda `--stripe` zeminde `warn-ink` sayı ve `ink-2` açıklama; Gelmedi beyaz zeminde `bad` sayı. Etiket 14px/800, sayı Numeral, açıklama 12.5px `muted`.
+- **Bilgi şeridi:** 14px yarıçap, `--stripe` zemin, `ink` yazı, 13px/600–700, başta 16px ikon. "3 kayıt cihazda", "12 kayıt cihazda. İnternete çıkınca gönderilecek."
+- **Cihaz kartı:** 72px buz mavisi gradyanlı resim kutusu (22px), sağ üstte durum çipi, 1px ayırıcı üstünde iki sütunlu değer ızgarası (12px etiket, 15px/800 değer), on parçalı bağlantı göstergesi (dolu parça `brand`), altta sürüm ve bağlantı.
+- **Sunum çerçeveleri:** telefon (56px yarıçap, 10px `ink` çerçeve, kamera noktası, çerçeve gölgesi) ve panel çerçevesi (42px). Tasarım sunumunun parçasıdır; Flutter uygulaması ve web paneli bu çerçeveleri çizmez.
+
+### Inputs / Fields
+- **Style:** `soft` zemin, 16px yarıçap, en az 50px, 6/16px boşluk, `inset 0 0 0 1.5px var(--line)` halka, 15px/600; solda `muted` ikon.
+- **Focus:** halka `inset 0 0 0 2px var(--brand)` olur, zemin beyaza döner; imleç `brand`.
+- **Etiket ve yardım:** etiket 13.5px/800, 8px üstte; yardım satırı 13px/500 `muted`, 6px altta.
+- **Arama:** 46px beyaz hap, ortam gölgesi; odakta 2px marka halkası. Yer tutucu #6B7586 (4.65:1).
+- **Seçim kartı:** `soft` zemin ve içe halka; sağ üstte 22px boş tik dairesi. Seçilince beyaz zemin, 2px marka halkası, mavi dolgu tik. Çoklu seçimde son seçili kart kapatılamaz.
+- **Öneri listesi:** beyaz 16px kutu, ortam gölgesi; satır üzerine gelince `soft`. Sağda maskeli numara ve sınıf.
+- **Diğer:** hafta günü düğmeleri (48×40px, 14px yarıçap, seçili `brand`), adımlayıcı (soft hap içinde 36px beyaz daireler).
+- **Error / Disabled:** alan düzeyinde hata durumu henüz yok. Katılımcı yokken oluştur düğmesi devre dışı kalır, uyarı önizlemede görünür.
+
+### Navigation
+- **Uygulama, yüzen hap:** 66px `ink` hap, ekran kenarlarından 18px içeride, koyu dolgu gölgesi. Pasif öğe 48px daire, ikon #AEB9CB, yalnızca `aria-label`. Etkin öğe `brand` hap, ikon ve 14.5px/700 etiket. Etiket yalnızca etkin öğede görünür.
+- **Panel, kenar çubuğu:** 24px yarıçaplı beyaz kart. Üstte 40px Caveat "burda", altında kurum şeridi (`soft`, 12px yarıçap, okul ikonu, 12.5px/700 kurum adı). Öğe 46px, 14px yarıçap, 15px/600 `ink-2`; üzerine gelince `soft`; etkin öğe `brand-s` zemin, `brand-d` 800. Sayaç rozeti `bad` hap. Altta kullanıcı kutusu (`soft`, 18px; avatar, ad, rol). 760px altında yatay şerit.
+- **Segmentli kontrol:** beyaz hap kap, 4px iç boşluk, ortam gölgesi; düğmeler 38px, 14px/700 `muted`. Seçili düğmenin altına `ink` bir gösterge (`.thumb`) 0.55s `--spring` ile kayar ve yazı beyaza döner. Form içinde `soft` zeminli, gölgesiz düz varyant. Uygulamanın gün şeridi aynı kayan göstergeyi 20px yarıçapla kullanır.
+
+### Bottom Sheet
+Yoklama akışının sahnesi. Beyaz, 38px yarıçap, ekranın üç kenarından 8px içeride; 42×5px tutamak; arkada `rgba(15,23,41,.45)` perde. Alttan 0.6s `--spring` ile yükselir, durum değişince üst kenarı 0.7s `--spring` ile kayar.
+- **Bağlanıyor / bırakılıyor:** cihaz SVG'si ve çevresinde üç radar halkası; üç adım listesi. Bekleyen adım boş halka, etkin adım `brand-s` zeminde dönen marka halkası, biten adım yeşil dolgu, `ink` tik ve sağda süre ("1,2 sn").
+- **Burda!:** sayfa ekranın üstüne kadar uzar (bkz. Burda! anı).
+- **Bağlanamadı:** `bad-s` dairede wifi-yok ikonu, sorunun adı başlıkta; kontrol listesinde geçenler yeşil, kalan `bad-s` satırda kırmızı daire ve yanında çözüm bağlantısı. Altta mavi "Tekrar dene" ve hayalet "Öğretmene bildir".
+- **Listede yok:** `--stripe` dairede el ikonu; onay bekleyen satır `warn-s` zeminde `--stripe-hot` işaretle. Tek koyu "Tamam".
+- **Erişilebilirlik:** `role="dialog"`, açılınca odak sayfaya, kapanınca tetikleyiciye döner; Escape kapatır; adım başlığı `aria-live`.
+
+### Burda! anı ve kayıt yolculuğu
+Sistemin imzası. 96px yeşil daire, 12px nane hale, içinde `ink` tik; daire 0.7s `--spring` ile büyür, tik 0.25s gecikmeyle çizilir. Altında Caveat 72px "Burda!", ders adı ve "B204 · 8 Aralık, 10:02 · 2,1 sn".
+
+Kayıt yolculuğu `soft` zeminli 26px kutuda üç düğümdür: Telefon → Cihaz → Panel. Düğüm 40px daire; tamamlanan yeşil, bekleyen `--stripe-hot`, henüz ulaşılmayan beyaz ve `muted`. Hatlar 6px; bekleyen hat çizgili ve kayar. Not satırı ("Kaydın cihazda. Cihaz internete çıkınca panele geçer.") saat ikonuyla başlar; ikon bekleyişte `warn-ink`, eşitlenince `ok-ink`. Eşitlenince hat ve Panel düğümü yeşile döner.
+
+### Canlı kart
+Panelin açılış ekranında en geniş sütundaki koyu kart (`ink`, 30px). Başlık 24px/800; meta `dark-muted`, başında 8px yeşil canlı nokta; sağ üstte yoklama penceresinin kalan süresi.
+- **Sayaç:** Display boyutunda geldi sayısı, "/ toplam", "geldi". Sayı artınca 0.7s `--spring` ile aşağıdan yuvarlanır (0.24em, 4px bulanıklık).
+- **Yığılmış çubuk:** 16px hap, yatağı `dark-line`. Burda (yeşil) ve Cihazda (`--stripe-hot`) iki katmandır ve `clip-path: inset()` ile `--a` / `--b` oranlarından kesilir; aralarında 3px boşluk. Çubuk 0.9s `--ease` ile büyür, çizgi kayar. Gelmedi yatağın kendisidir. `role="img"` ve tam sayıları veren `aria-label`.
+- **Lejant:** 13.5px/600, 10px yuvarlatılmış kare işaretler.
+- **Altlık:** `dark-line` üst ayırıcı, cihaz durumu ve eşitleme süresi, iki küçük düğme ("Elle ekle" beyaz %10 saydam, "Yoklamayı kapat" beyaz).
+
+### Akış ve gelmeyenler
+- **Canlı akış:** 38px avatar; ad 14.5px/700, altında maskeli numara ve yol ("eşleşmiş telefon · 1,9 sn"); sağda saniyeli saat (13px/700, tablo hizalı). Liste aşağıda maskeyle solar. Yeni satır 0.8s `--spring` ile düşer ve 2.4s içinde sönen bir `brand-s` parlaması alır.
+- **Listede yok satırı:** `warn-s` zemin, ad yanında "Listede yok · sınıf · numara", sağda koyu küçük "Derse ekle" hapı; eklenince `ok-s` / `ok-ink` "Eklendi" olur.
+- **Henüz görünmeyen:** iki sütunlu ad listesi (32px avatar). Gelen öğrencinin adı 0.4s'de solarak küçülür ve listeden düşer. Üstte çizgili bilgi şeridi: "3 kayıt cihazda. Adlar eşitlenince listeden düşer."
+
+### Devam matrisi
+26px hücreler, 9px yarıçap: Burda yeşil, Geç düz amber, Gelmedi kırmızı, Bugün `brand-s` zeminde 2px marka halkası, gelecek hafta boş `line-2` halka. Her hücre `role="img"` ile hafta, tarih ve durumu söyler. Ad sütunu yapışkan; satır üzerine gelince `soft`. Son sütunda 800 ağırlıklı yüzde ve gerekiyorsa "Sınırda" çipi. Üstte segmentli süzgeç (Tümü, sınıf, Sınıf dışı, Sınırda).
+
+### Avatar
+Ad soyadın baş harfleri, `tr-TR` büyük harfiyle. Ton, adın karmasıyla altı çiftten seçilir: `brand-s` / `brand-d`, `ok-s` / `ok-ink`, `warn-s` / `warn-ink`, `bad-s` / `bad`, #EEE9FF / #5B3CC4, #E0F4F7 / #0E6A80. Son iki çift yalnızca avatar tonudur, başka yerde kullanılmaz. Boylar 60 / 44 / 38 / 32 / 30px.
+
+## Do's and Don'ts
+
+### Do:
+- **Cihazda bekleyen her kaydı amber çizgiyle göster:** geniş yüzeyde `--stripe`, küçük işarette `--stripe-hot`. Geç için düz `warn` kullan.
+- **Durum kelimelerini aynen kullan:** Burda, Cihazda, Gelmedi, Geç, Listede yok. Çip, karo, lejant, matris ve uygulamada aynı kelime, aynı renk, aynı doku.
+- **Kaydın yerini dürüstçe söyle:** Telefon → Cihaz → Panel yolculuğu, eşitleme süresi, "N kayıt cihazda" şeridi.
+- **Değişen ve hizalanan her rakama `.num` ver** (`font-variant-numeric: tabular-nums`).
+- **Yeşil ve amber dolgunun üstüne `ink` koy;** açık durum zemininde `ok-ink` (#166534), `warn-ink` (#9A4A07) ya da `bad` yaz. Metin kontrastı en az 4.5:1.
+- **Öğrenci numarasını maskele:** `2023•••045` (ilk dört hane, üç nokta, son üç hane). Akışta, listede, öneride ve profilde aynı biçim.
+- **Hareketi tek orkestrasyon tut:** telefon akışı, canlı panel varışları, rakam yuvarlanması. Girişte `--spring`, yerleşmede `--ease`.
+- **Sonsuz animasyonu (nabız, çizgi kayması, radar, dönen adım) yalnızca etkileşimli ve canlı yüzeyde çalıştır;** statik kopyalarda durdur.
+- **`prefers-reduced-motion`'ı destekle:** süreler neredeyse sıfır, döngü bir kez, radar gizli, akış zamanlaması dörtte bir.
+- **İç yarıçapı dış yarıçap eksi boşluk olarak hesapla** (Eş Merkezli Köşe Kuralı).
+- **Kartları kenarsız ve ortam gölgeli kur;** sınır gerekiyorsa içe halka kullan.
+- **İkon ve illüstrasyonu satır içi SVG olarak çiz:** 24px ızgara, 1.9 çizgi, yuvarlak uç.
+- **Durum hücrelerini yalnız renge bırakma:** her hücre ve çubuk `aria-label` ile durumu söylesin.
+- **Tasarımdaki bütün ad, numara ve sayıları sentetik tut** ve sayfada "Tüm veriler sentetik" diye belirt.
+
+### Don't:
+- **`text-transform: uppercase` kullanma;** büyük harf gerekiyorsa `toLocaleUpperCase('tr-TR')`.
+- **Caveat'ı "burda" adı ve "Burda!" anı dışında kullanma.**
+- **Marka mavisini bir yoklama sonucu için kullanma;** mavi eylem, seçim ve "şimdi" demektir.
+- **Cihazda bekleyen kaydı düz renk, gri ya da Gelmedi gibi gösterme;** Gelmedi sayısına katma.
+- **Yeşil (#22C55E) ya da amber (#F59E0B) dolgunun üstüne beyaz yazı koyma.**
+- **Kavramsal metafor kostümü (tabela, imza kâğıdı, çini, donanım paneli taklidi) ya da gri SaaS tablosu kurma.**
+- **Raster görsel, fotoğraf ya da ikon fontu ekleme.**
+- **Kartın dış kenarına çizgi çekme.**
+- **Dinlenen ekrana süs için hareket koyma.**
+- **Tam öğrenci numarasını hiçbir listede gösterme.**
