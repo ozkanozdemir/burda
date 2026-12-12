@@ -185,6 +185,13 @@ class Receipts {
 
   static Future<void> clear() async =>
       (await SharedPreferences.getInstance()).remove(_k);
+
+  /// Gönderilen ya da kesin reddedilen makbuzu çıkarır (nonce makbuzun kimliğidir).
+  static Future<void> remove(String nonce) async {
+    final list = (await all())..removeWhere((r) => r['nonce'] == nonce);
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_k, jsonEncode(list));
+  }
 }
 
 // "SocketException: No route to host (OS Error: No route to host, errno = 65), address = …" → "No route to host (errno 65)"

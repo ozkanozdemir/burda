@@ -1,6 +1,6 @@
 # burda öğrenci uygulaması
 
-Flutter, iOS ve Android. Şu anki kapsam **Faz 1: makbuz alma** (PROJE.md §3.3, K17). Uygulama sınıftaki cihaza bağlanır, telefona bağlı bir makbuz alır ve telefonda saklar. Makbuzu backend'e (`submitCheckin`) gönderme Faz 2'de. Asıl ekranlar Faz 4'te gelecek (`design/index.html`).
+Flutter, iOS ve Android. Şu anki kapsam **Faz 2: makbuz alma ve gönderme** (PROJE.md §3.3, K17). Uygulama sınıftaki cihaza bağlanır, telefona bağlı bir makbuz alır, telefonda saklar ve `submitCheckin`'e gönderir. Backend şimdilik Mac'teki Firebase emulator'ü (`demo-burda`); gerçek proje ayarları (`flutterfire configure`) sonra. Asıl ekranlar Faz 4'te gelecek (`design/index.html`).
 
 ## Ne yapar
 
@@ -11,6 +11,7 @@ Tek ekran var: *Yoklama ver* düğmesi. Cihazın ağ adı ve şifresi *Cihaz* b�
 3. **imza:** `deviceId|eventId|nonce|deviceTime` metni telefonun anahtarıyla imzalanır.
 4. **makbuz:** `POST /api/token` ile makbuz alınır ve telefonda saklanır (en çok 50).
 5. Ağ bırakılır.
+6. **gönder:** Giriş yapılmışsa makbuz `submitCheckin`'e gider. Sonuç *Burda!*, *Listede yoksun* ya da *Zaten kayıtlısın*. Ağ yoksa makbuz telefonda kalır ve kendiliğinden yeniden gönderilir: makbuzdan sonra 1, 2, 3, 5 ve 8 sn, ardından 10 sn'de bir ve uygulama öne geldiğinde. Ağ yokken ilk hatada durur. *Gönder* düğmesi elle dener. Kesin reddedilen makbuz silinir.
 
 Ekranda her adımın süresi, hello deneme sayısı ve cihazın ret sebebi (anahtar yok, saat yok, süre doldu…) görünür. *Telefonda bekleyen makbuz* satırındaki kopyala düğmesi makbuzları telefonun açık anahtarıyla birlikte JSON olarak verir; backend doğrulamasını elle denemek için.
 
@@ -20,13 +21,23 @@ Ekranda her adımın süresi, hello deneme sayısı ve cihazın ret sebebi (anah
 | Anahtar | Android Keystore, P-256, SPKI (91 bayt) | Secure Enclave, P-256, X9.63 (65 bayt). Simülatörde Secure Enclave yok, yazılım anahtarı kullanılır. |
 | Kod | `android/app/src/main/kotlin/app/burda/burda/MainActivity.kt` | `ios/Runner/AppDelegate.swift` |
 
-`phoneKeyId`, ham açık anahtarın (65 baytlık nokta; Android'de SPKI'nin son 65 baytı) SHA-256 özetinin ilk 16 baytıdır. Dart tarafı `lib/device.dart` (protokol ve makbuz saklama) ve `lib/main.dart` (ekran).
+`phoneKeyId`, ham açık anahtarın (65 baytlık nokta; Android'de SPKI'nin son 65 baytı) SHA-256 özetinin ilk 16 baytıdır. Dart tarafı `lib/device.dart` (cihaz protokolü ve makbuz saklama), `lib/backend.dart` (Firebase emulator, giriş, `submitCheckin`; callable protokolü doğrudan HTTP ile çağrılır, çünkü iOS'taki `cloud_functions` istemcisi giriş belirtecini düz HTTP ile telefon dışındaki bir adrese göndermiyor) ve `lib/main.dart` (ekran).
 
 ## Gereksinimler
 
 - Android 10 (API 29) ve üstü.
 - iOS 15 ve üstü (Podfile de 15'e çekilir). *Hotspot Configuration* yetkisi gerekir (`ios/Runner/Runner.entitlements`). Geliştirici ekibi `S4L8X2T3YX`.
 - Cihazın anahtarı ve saati olmalı (`firmware/README.md`, `key new` ve `time`).
+
+## Emulator'le uçtan uca deneme
+
+1. Mac'te emulator'ü başlat (telefon aynı WiFi'den erişir, `firebase.json` `0.0.0.0`'a açar):
+   ```bash
+   cd firebase && npm --prefix functions run build && firebase emulators:start --only auth,firestore,functions --project demo-burda
+   ```
+2. Test verisini yükle: cihazın `key new` çıktısı ve uygulamanın kopyaladığı `pubKey` ile (`firebase/functions/scripts/seed-emulator.mjs`). Etkinlik 4 saat açık kalır.
+3. Uygulamada *Sunucu (emulator)* bölümüne Mac'in adresini yaz, *Bağlan ve giriş yap* (test hesabı alanlarda hazır).
+4. *Yoklama ver*.
 
 ## Çalıştırma
 
