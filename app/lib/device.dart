@@ -13,7 +13,15 @@ const _key = MethodChannel('burda/key');
 const _base = 'http://192.168.4.1';
 
 class CheckinResult {
-  CheckinResult({required this.steps, this.status, this.reason, this.response, this.error});
+  CheckinResult({
+    required this.steps,
+    this.status,
+    this.reason,
+    this.response,
+    this.error,
+    this.helloAttempts = 0,
+    this.helloFirstError,
+  });
 
   /// Adım adı → başından itibaren geçen ms.
   final Map<String, int> steps;
@@ -21,6 +29,12 @@ class CheckinResult {
   final String? reason;
   final Map<String, dynamic>? response;
   final String? error;
+
+  /// hello kaçıncı denemede cevap aldı (başarısızsa toplam deneme) ve ilk başarısız denemenin hatası.
+  /// Hata türü gecikmenin kaynağını ayırır: arayüz hazır değilse bağlantı/yönlendirme hatası,
+  /// yerel ağ izni bekleniyorsa iOS izin verilene dek soketi reddeder.
+  final int helloAttempts;
+  final String? helloFirstError;
 
   bool get ok => status == 'ok' || status == 'already';
   int get totalMs => steps.values.isEmpty ? 0 : steps.values.last;
@@ -43,17 +57,50 @@ Future<CheckinResult> checkin({
   final sw = Stopwatch()..start();
   final steps = <String, int>{};
   void mark(String name) => steps[name] = sw.elapsedMilliseconds;
+  var attempts = 0;
+  String? firstError;
+  CheckinResult result({
+    String? status,
+    String? reason,
+    Map<String, dynamic>? response,
+    String? error,
+  }) => CheckinResult(
+    steps: steps,
+    status: status,
+    reason: reason,
+    response: response,
+    error: error,
+    helloAttempts: attempts,
+    helloFirstError: firstError,
+  );
 
   try {
     try {
-      await _wifi.invokeMethod('connect', {'ssid': ssid, 'pass': pass, 'timeoutMs': 15000});
+      await _wifi.invokeMethod('connect', {
+        'ssid': ssid,
+        'pass': pass,
+        'timeoutMs': 15000,
+      });
     } on PlatformException catch (e) {
       throw CheckinError('ağ', e.message ?? e.code);
     }
     mark('ağ');
 
     // İlk istekte iOS yerel ağ iznini sorar, DHCP de bitmemiş olabilir: kısa aralıklarla dene.
-    final hello = await _retry(const Duration(seconds: 10), () => _get('/api/hello'));
+    Map<String, dynamic>? hello;
+    final end = DateTime.now().add(const Duration(seconds: 10));
+    Object? last;
+    while (hello == null && DateTime.now().isBefore(end)) {
+      attempts++;
+      try {
+        hello = await _get('/api/hello');
+      } catch (e) {
+        last = e;
+        firstError ??= _short(e);
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+    }
+    if (hello == null) throw CheckinError('hello', '$last');
     mark('hello');
 
     final body = <String, dynamic>{
@@ -65,8 +112,11 @@ Future<CheckinResult> checkin({
     if (signed) {
       try {
         final pub = await _key.invokeMethod<Uint8List>('publicKey');
-        final msg = '${hello['deviceId']}|${body['eventId']}|${body['nonce']}|${body['clientTime']}';
-        final sig = await _key.invokeMethod<Uint8List>('sign', {'data': Uint8List.fromList(utf8.encode(msg))});
+        final msg =
+            '${hello['deviceId']}|${body['eventId']}|${body['nonce']}|${body['clientTime']}';
+        final sig = await _key.invokeMethod<Uint8List>('sign', {
+          'data': Uint8List.fromList(utf8.encode(msg)),
+        });
         body['pubKey'] = base64.encode(pub!);
         body['sig'] = base64.encode(sig!);
       } on PlatformException catch (e) {
@@ -77,33 +127,30 @@ Future<CheckinResult> checkin({
 
     final res = await _post('/api/checkin', body);
     mark('checkin');
-    return CheckinResult(steps: steps, status: res['status'], reason: res['reason'], response: res);
-  } on CheckinError catch (e) {
-    return CheckinResult(steps: steps, error: e.toString());
+    return result(status: res['status'], reason: res['reason'], response: res);
   } catch (e) {
-    return CheckinResult(steps: steps, error: e.toString());
+    return result(error: e.toString());
   } finally {
     await _wifi.invokeMethod('release');
   }
 }
 
-Future<Map<String, dynamic>> _retry(Duration limit, Future<Map<String, dynamic>> Function() f) async {
-  final end = DateTime.now().add(limit);
-  Object? last;
-  while (DateTime.now().isBefore(end)) {
-    try {
-      return await f();
-    } catch (e) {
-      last = e;
-      await Future.delayed(const Duration(milliseconds: 300));
-    }
+// "SocketException: No route to host (OS Error: No route to host, errno = 65), address = …" → "No route to host (errno 65)"
+String _short(Object e) {
+  if (e is SocketException) {
+    final os = e.osError;
+    return os != null ? '${os.message} (errno ${os.errorCode})' : e.message;
   }
-  throw CheckinError('hello', '$last');
+  if (e is TimeoutException) return 'zaman aşımı';
+  return e.toString();
 }
 
 Future<Map<String, dynamic>> _get(String path) => _send('GET', path, null);
 
-Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
+Future<Map<String, dynamic>> _post(
+  String path,
+  Map<String, dynamic> body,
+) async {
   try {
     return await _send('POST', path, body);
   } catch (e) {
@@ -111,17 +158,28 @@ Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async
   }
 }
 
-Future<Map<String, dynamic>> _send(String method, String path, Map<String, dynamic>? body) async {
+Future<Map<String, dynamic>> _send(
+  String method,
+  String path,
+  Map<String, dynamic>? body,
+) async {
   // Her istekte yeni istemci: Android'de ağ bağlandıktan sonra açılan soket o ağdan çıkar.
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
   try {
     final req = await client.openUrl(method, Uri.parse('$_base$path'));
     if (body != null) {
+      // Uzunluk açıkça verilmeli: yoksa Dart parçalı (chunked) gönderir,
+      // cihazdaki esp_http_server bunu desteklemez ve gövdeyi boş görür.
+      final bytes = utf8.encode(jsonEncode(body));
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode(body));
+      req.contentLength = bytes.length;
+      req.add(bytes);
     }
     final res = await req.close().timeout(const Duration(seconds: 5));
-    final text = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 5));
+    final text = await res
+        .transform(utf8.decoder)
+        .join()
+        .timeout(const Duration(seconds: 5));
     return jsonDecode(text) as Map<String, dynamic>;
   } finally {
     client.close(force: true);

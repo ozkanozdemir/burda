@@ -16,7 +16,10 @@ class BurdaApp extends StatelessWidget {
     return MaterialApp(
       title: 'burda',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF1F6F5C), useMaterial3: true),
+      theme: ThemeData(
+        colorSchemeSeed: const Color(0xFF1F6F5C),
+        useMaterial3: true,
+      ),
       darkTheme: ThemeData(
         colorSchemeSeed: const Color(0xFF1F6F5C),
         brightness: Brightness.dark,
@@ -44,7 +47,9 @@ class _TestPageState extends State<TestPage> {
 
   Future<void> _run() async {
     if (_student.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Öğrenci numarasını yaz')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Öğrenci numarasını yaz')));
       return;
     }
     setState(() => _busy = true);
@@ -63,14 +68,20 @@ class _TestPageState extends State<TestPage> {
 
   String _line(CheckinResult r) {
     final steps = r.steps.entries.map((e) => '${e.key} ${e.value}').join(', ');
-    final outcome = r.error ?? '${r.status}${r.reason != null ? ' (${r.reason})' : ''}';
+    final outcome =
+        r.error ?? '${r.status}${r.reason != null ? ' (${r.reason})' : ''}';
     final verify = r.response?['verifyMs'];
-    return '$outcome | $steps ms${verify != null ? ' | cihazda doğrulama $verify ms' : ''}';
+    final hello = r.helloAttempts > 0 ? ' | hello ${_attempts(r)}' : '';
+    return '$outcome | $steps ms$hello${verify != null ? ' | cihazda doğrulama $verify ms' : ''}';
   }
 
   void _copy() {
-    Clipboard.setData(ClipboardData(text: _history.reversed.map(_line).join('\n')));
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sonuçlar kopyalandı')));
+    Clipboard.setData(
+      ClipboardData(text: _history.reversed.map(_line).join('\n')),
+    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Sonuçlar kopyalandı')));
   }
 
   @override
@@ -80,7 +91,12 @@ class _TestPageState extends State<TestPage> {
       appBar: AppBar(
         title: const Text('burda · Faz 0'),
         actions: [
-          if (_history.isNotEmpty) IconButton(onPressed: _copy, icon: const Icon(Icons.copy), tooltip: 'Kopyala'),
+          if (_history.isNotEmpty)
+            IconButton(
+              onPressed: _copy,
+              icon: const Icon(Icons.copy),
+              tooltip: 'Kopyala',
+            ),
         ],
       ),
       body: ListView(
@@ -89,15 +105,24 @@ class _TestPageState extends State<TestPage> {
           TextField(
             controller: _student,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Öğrenci numarası', border: OutlineInputBorder()),
+            decoration: const InputDecoration(
+              labelText: 'Öğrenci numarası',
+              border: OutlineInputBorder(),
+            ),
           ),
           const SizedBox(height: 12),
           ExpansionTile(
             title: const Text('Cihaz'),
             tilePadding: EdgeInsets.zero,
             children: [
-              TextField(controller: _ssid, decoration: const InputDecoration(labelText: 'Ağ adı')),
-              TextField(controller: _pass, decoration: const InputDecoration(labelText: 'Şifre')),
+              TextField(
+                controller: _ssid,
+                decoration: const InputDecoration(labelText: 'Ağ adı'),
+              ),
+              TextField(
+                controller: _pass,
+                decoration: const InputDecoration(labelText: 'Şifre'),
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('İmzalı gönder'),
@@ -109,19 +134,33 @@ class _TestPageState extends State<TestPage> {
           const SizedBox(height: 12),
           FilledButton(
             onPressed: _busy ? null : _run,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(64),
+            ),
             child: _busy
-                ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3))
+                ? const SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(strokeWidth: 3),
+                  )
                 : const Text('Yoklama ver', style: TextStyle(fontSize: 20)),
           ),
-          if (last != null) ...[const SizedBox(height: 16), _ResultCard(result: last)],
+          if (last != null) ...[
+            const SizedBox(height: 16),
+            _ResultCard(result: last),
+          ],
           if (_history.length > 1) ...[
             const SizedBox(height: 24),
-            Text('Önceki denemeler', style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              'Önceki denemeler',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             for (final r in _history.skip(1))
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(_line(r), style: Theme.of(context).textTheme.bodySmall),
+                child: Text(
+                  _line(r),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
           ],
         ],
@@ -160,16 +199,43 @@ class _ResultCard extends StatelessWidget {
           children: [
             Text(title, style: Theme.of(context).textTheme.headlineSmall),
             if (detail != null) Text(detail),
-            if (r.response?['recordNo'] != null) Text('Kayıt no ${r.response!['recordNo']}'),
+            if (r.response?['recordNo'] != null)
+              Text('Kayıt no ${r.response!['recordNo']}'),
             const SizedBox(height: 12),
             for (final (name, ms) in deltas)
-              Row(children: [Expanded(child: Text(name)), Text('+$ms ms')]),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name == 'hello' && r.helloAttempts > 1
+                          ? 'hello (${r.helloAttempts} deneme)'
+                          : name,
+                    ),
+                  ),
+                  Text('+$ms ms'),
+                ],
+              ),
+            if (r.helloAttempts > 1)
+              Text(
+                'İlk hello hatası: ${r.helloFirstError}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             const Divider(),
-            Row(children: [const Expanded(child: Text('Toplam')), Text('${r.totalMs} ms')]),
-            if (r.response?['verifyMs'] != null) Text('Cihazda doğrulama ${r.response!['verifyMs']} ms'),
+            Row(
+              children: [
+                const Expanded(child: Text('Toplam')),
+                Text('${r.totalMs} ms'),
+              ],
+            ),
+            if (r.response?['verifyMs'] != null)
+              Text('Cihazda doğrulama ${r.response!['verifyMs']} ms'),
           ],
         ),
       ),
     );
   }
 }
+
+String _attempts(CheckinResult r) => r.helloAttempts == 1
+    ? '1 deneme'
+    : '${r.helloAttempts} deneme, ilk hata: ${r.helloFirstError}';
