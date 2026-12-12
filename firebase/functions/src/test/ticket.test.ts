@@ -78,6 +78,15 @@ describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATO
     await rejects(today(undefined), 'auth');
   });
 
+  it('today: deviceNo ile cihazın ağını verir (listede olmayan öğrenci için)', async () => {
+    const r = await todayCore(db, veli, { inst: INST, deviceNo: 7 }, NOW);
+    assert.deepEqual(r.device, { deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' });
+    assert.equal((await todayCore(db, veli, { inst: INST, deviceNo: 42 }, NOW)).device, null);
+    assert.equal((await todayCore(db, veli, { inst: INST, deviceNo: 9 }, NOW)).device, null); // devre dışı
+    assert.equal((await today(veli)).device, undefined);
+    await rejects(todayCore(db, veli, { inst: INST, deviceNo: 'yedi' }, NOW), 'format:deviceNo');
+  });
+
   it('deviceTicket: numaradaki cihazı oturuma ekler, imzalı bilet verir; öğrenci cihazın ağını öğrenir', async () => {
     const r = await ticket(hoca, 'sabah', 7);
     assert.deepEqual(r.device, { deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' });

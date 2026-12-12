@@ -1,0 +1,59 @@
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
+
+import '../backend.dart' show CallError;
+
+// Backend ve cihazın ret sebeplerinin Türkçesi (details.reason, cihazın "reason"ı).
+const reasons = {
+  // cihaz
+  'key': 'Cihazın anahtarı yok ya da yenilenmiş',
+  'clock': 'Cihazın saati ayarlı değil',
+  'nonce': 'Süre doldu, tekrar dene',
+  'event': 'Cihazda bu ders yok; öğretmen dersi cihaza yüklemeli',
+  'phoneKeyId': 'Telefon anahtarı geçersiz',
+  'phoneSig': 'İmza geçersiz',
+  // backend
+  'auth': 'Giriş yapılmamış',
+  'role': 'Bu hesabın bu işe yetkisi yok',
+  'expired': 'Makbuzun süresi doldu (48 saat)',
+  'device': 'Cihaz bu derste değil ya da devre dışı',
+  'tag': 'Makbuz bu cihazdan değil',
+  'phone': 'Bu telefon artık hesabına bağlı değil',
+  'sig': 'Telefon imzası tutmuyor',
+  'window': 'Yoklama saati dışında',
+  'account': 'Numaran başka bir hesaba bağlandı',
+  // hesap ve telefon
+  'already-linked': 'Bu hesap başka bir öğrenci numarasına bağlı',
+  'format:no': 'Numara geçerli değil',
+  'duplicate': 'Bu numarada iki öğrenci var; bölümüne başvur',
+  'inst': 'Hesap başka bir üniversiteye bağlı',
+  'taken': 'Bu telefon başka bir öğrenciye kayıtlı',
+  'removed': 'Bu telefonun anahtarı kaldırılmış',
+  'student': 'Öğrenci kaydı bulunamadı',
+  // cihaza yükle
+  'ended': 'Ders bitmiş ya da iptal edilmiş',
+  'stale': 'Bilet eskidi ya da daha yenisi yüklenmiş; tekrar dene',
+  'kv': 'Cihazın anahtarı yenilenmiş; cihaz yeniden kurulmalı',
+  'device-no': 'Bu numarada cihaz yok; etiketteki numarayı kontrol et',
+  'format:deviceNo': 'Cihaz numarası 1 ile 999 arasında olmalı',
+};
+
+String reasonText(String r) => reasons[r] ?? r;
+
+const _auth = {
+  'invalid-email': 'E-posta geçersiz',
+  'invalid-credential': 'E-posta ya da şifre yanlış',
+  'wrong-password': 'E-posta ya da şifre yanlış',
+  'user-not-found': 'Bu e-postayla hesap yok; Hesap aç\'ı seç',
+  'email-already-in-use': 'Bu e-postayla hesap var; Giriş yap\'ı seç',
+  'weak-password': 'Şifre en az 6 karakter olmalı',
+  'network-request-failed': 'İnternet yok',
+  'too-many-requests': 'Çok fazla deneme; biraz sonra tekrar dene',
+  'operation-not-allowed': 'Bu giriş yolu kapalı',
+};
+
+/// Her hatayı kullanıcının okuyacağı bir cümleye çevirir.
+String errorText(Object e) => switch (e) {
+  FirebaseAuthException(:final code) => _auth[code] ?? code,
+  CallError(:final reason) => reasonText(reason),
+  _ => '$e',
+};

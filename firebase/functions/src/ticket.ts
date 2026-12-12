@@ -103,8 +103,9 @@ async function nets(instRef: DocumentReference, deviceIds: string[]): Promise<Ma
 const plain = ({ doc: _doc, ...n }: DeviceNet & { doc?: DocumentData }): DeviceNet => n;
 
 /**
- * Bugünün (İstanbul) bitmemiş, iptal edilmemiş oturumları. İstek: { inst }.
- * Cevap: { teach: öğretmenin/yöneticinin cihaza yükleyebileceği oturumlar, attend: öğrencinin listesinde olduğu oturumlar }.
+ * Bugünün (İstanbul) bitmemiş, iptal edilmemiş oturumları. İstek: { inst, deviceNo? }.
+ * Cevap: { teach: öğretmenin/yöneticinin cihaza yükleyebileceği oturumlar, attend: öğrencinin listesinde olduğu oturumlar,
+ *         device?: deviceNo verildiyse o cihazın ağı (listede olmayan öğrenci etiketteki numarayla bağlanır; yoksa null) }.
  * Her oturumda yüklenmiş cihazların ağ adı ve şifresi gelir: öğrencinin telefonu hangi ağa geçeceğini buradan bilir.
  */
 export async function todayCore(
@@ -112,9 +113,14 @@ export async function todayCore(
   caller: Caller | undefined,
   data: unknown,
   now = Date.now(),
-): Promise<{ teach: TodayEvent[]; attend: TodayEvent[] }> {
+): Promise<{ teach: TodayEvent[]; attend: TodayEvent[]; device?: DeviceNet | null }> {
   if (!caller) throw new ApiError('auth', 'unauthenticated');
-  const inst = instOf((data ?? {}) as Record<string, unknown>);
+  const d = (data ?? {}) as Record<string, unknown>;
+  const inst = instOf(d);
+  const deviceNo = d.deviceNo;
+  if (deviceNo !== undefined && (!Number.isInteger(deviceNo) || (deviceNo as number) < 1 || (deviceNo as number) > 999)) {
+    throw new ApiError('format:deviceNo', 'invalid-argument');
+  }
   const staff = isStaff(caller, inst);
   const sid = caller.token.inst === inst && list(caller.token.roles).includes('student') ? caller.token.sid : undefined;
   if (!staff && typeof sid !== 'string') throw new ApiError('role', 'permission-denied');
@@ -151,7 +157,15 @@ export async function todayCore(
     };
   };
   const byStart = (a: TodayEvent, b: TodayEvent) => a.startAt - b.startAt;
-  return { teach: teach.map(shape).sort(byStart), attend: attend.map(shape).sort(byStart) };
+  const out: { teach: TodayEvent[]; attend: TodayEvent[]; device?: DeviceNet | null } = {
+    teach: teach.map(shape).sort(byStart),
+    attend: attend.map(shape).sort(byStart),
+  };
+  if (deviceNo !== undefined) {
+    const dev = (await instRef.collection('devices').where('no', '==', deviceNo).get()).docs.find((x) => x.data().enabled !== false);
+    out.device = dev ? plain((await nets(instRef, [dev.id])).get(dev.id)!) : null;
+  }
+  return out;
 }
 
 /**

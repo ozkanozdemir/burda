@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -41,6 +42,8 @@ Future<void> connect({String? emulatorHost}) async {
   } else {
     await Firebase.initializeApp(options: _demo);
     await FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
+    // Öğretmen ekranları Firestore'u panel gibi doğrudan (kurallardan geçerek) dinler.
+    FirebaseFirestore.instance.useFirestoreEmulator(emulatorHost, 8080);
     _base = 'http://$emulatorHost:5001/${_demo.projectId}/$_region';
     _emulatorHost = emulatorHost;
   }
@@ -74,6 +77,10 @@ Future<void> signUp(String email, String password) async {
 }
 
 Future<void> signOut() => FirebaseAuth.instance.signOut();
+
+/// Şifre sıfırlama e-postası gönderir.
+Future<void> resetPassword(String email) =>
+    FirebaseAuth.instance.sendPasswordResetEmail(email: email);
 
 /// Hesabın claim'leri: { inst, roles, sid } (setClaims yazar). refresh: belirteci sunucudan tazeler.
 Future<Map<String, dynamic>> claims({bool refresh = false}) async {
@@ -200,12 +207,24 @@ Future<SubmitResult> submit(Map<String, dynamic> receipt) async {
 
 /// Bugünün dersleri: { teach: öğretmenin cihaza yükleyebileceği oturumlar, attend: öğrencinin listesinde olduğu oturumlar }.
 /// Her oturum: { id, title, courseId, roomId, kind, startAt, endAt, openAt, devices: [{ deviceId, no, ssid, psk }] }.
-Future<({List<Map<String, dynamic>> teach, List<Map<String, dynamic>> attend})>
-today() async {
-  final r = await _call('today', {'inst': institution});
+/// deviceNo verilirse o cihazın ağı da gelir (device; yoksa null): listede olmayan öğrenci etiketteki numarayla bağlanır.
+Future<
+  ({
+    List<Map<String, dynamic>> teach,
+    List<Map<String, dynamic>> attend,
+    Map<String, dynamic>? device,
+  })
+>
+today({int? deviceNo}) async {
+  final r = await _call('today', {'inst': institution, 'deviceNo': ?deviceNo});
   List<Map<String, dynamic>> l(Object? x) =>
       (x as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-  return (teach: l(r['teach']), attend: l(r['attend']));
+  final d = r['device'];
+  return (
+    teach: l(r['teach']),
+    attend: l(r['attend']),
+    device: d is Map ? Map<String, dynamic>.from(d) : null,
+  );
 }
 
 /// Öğretmenin "Cihaza yükle"si: etiketteki numaradaki cihazı oturuma ekler, imzalı bilet döner.

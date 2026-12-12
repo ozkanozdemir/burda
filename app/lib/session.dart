@@ -1,0 +1,258 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'backend.dart' as backend;
+import 'device.dart';
+
+// Uygulamanın durumu: sunucu, giriş, roller, ilk açılış adımları ve bekleyen makbuzlar.
+// Ekranlar bunu dinler; hangi ekranın açılacağını [stage] söyler.
+//
+// Sunucu (gerçek proje ya da Mac'teki emulator) telefonda saklanır; Firebase bir kez başlatıldığı için
+// değişince uygulama yeniden açılmalıdır (Geliştirici ekranı).
+
+enum Stage { loading, welcome, consent, studentNo, pair, home }
+
+const _kEmulator = 'server.emulator';
+const _kHost = 'server.host';
+
+class Session extends ChangeNotifier with WidgetsBindingObserver {
+  Session._();
+  static final instance = Session._();
+
+  bool ready = false;
+  bool emulator = false;
+  String host = '192.168.1.105';
+  String? error;
+
+  Map<String, dynamic> claims = const {};
+  bool consented = false;
+  bool paired = false;
+  int pending = 0;
+  Timer? _timer;
+  bool _flushing = false;
+
+  List<String> get roles =>
+      (claims['roles'] as List? ?? const []).whereType<String>().toList();
+  String? get sid => claims['sid'] as String?;
+  bool get staff =>
+      roles.any(const {'inst_admin', 'dept_admin', 'instructor'}.contains);
+
+  /// Öğrenci işleri: öğrenciye bağlı hesap ya da henüz numara bağlamamış (öğretmen olmayan) hesap.
+  bool get student => sid != null || !staff;
+  String get email => backend.user?.email ?? '';
+
+  /// Görünen ad: Auth'taki ad, yoksa e-postanın baş kısmı ("elif.yildiz" → "Elif Yildiz").
+  String get name {
+    final d = backend.user?.displayName;
+    if (d != null && d.trim().isNotEmpty) return d.trim();
+    final local = email
+        .split('@')
+        .first
+        .replaceAll(RegExp(r'[._-]+'), ' ')
+        .trim();
+    return local
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1))
+        .join(' ');
+  }
+
+  Stage get stage {
+    if (!ready) return Stage.loading;
+    if (backend.user == null) return Stage.welcome;
+    if (!staff && !consented) return Stage.consent;
+    if (!staff && sid == null) return Stage.studentNo;
+    if (sid != null && !paired) return Stage.pair;
+    return Stage.home;
+  }
+
+  Future<void> start() async {
+    final p = await SharedPreferences.getInstance();
+    emulator = p.getBool(_kEmulator) ?? false;
+    host = p.getString(_kHost) ?? host;
+    try {
+      await backend.connect(emulatorHost: emulator ? host : null);
+      if (backend.user != null) await _load(refresh: false);
+    } catch (e) {
+      error = '$e';
+    }
+    ready = true;
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) => flush());
+    notifyListeners();
+    flush();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkAccount();
+      flush();
+    }
+  }
+
+  /// Sunucu seçimi; uygulama yeniden açılınca geçerli olur.
+  Future<void> saveServer({
+    required bool emulator,
+    required String host,
+  }) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_kEmulator, emulator);
+    await p.setString(_kHost, host.trim());
+  }
+
+  String get serverName => backend.serverName;
+
+  Future<void> _load({bool refresh = true}) async {
+    claims = await backend.claims(refresh: refresh);
+    final p = await SharedPreferences.getInstance();
+    final uid = backend.user?.uid;
+    consented = p.getBool('consent.$uid') ?? false;
+    paired = sid != null && p.getString('paired.$sid') != null;
+    await refreshPending();
+  }
+
+  Future<void> signIn(
+    String email,
+    String password, {
+    bool create = false,
+  }) async {
+    if (backend.user != null) await backend.signOut();
+    claims = const {};
+    if (create) {
+      await backend.signUp(email.trim(), password);
+    } else {
+      await backend.signIn(email.trim(), password);
+    }
+    await _load();
+    notifyListeners();
+  }
+
+  Future<void> resetPassword(String email) =>
+      backend.resetPassword(email.trim());
+
+  Future<void> signOut() async {
+    await backend.signOut();
+    claims = const {};
+    consented = false;
+    paired = false;
+    notifyListeners();
+  }
+
+  Future<void> acceptConsent() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('consent.${backend.user?.uid}', true);
+    consented = true;
+    notifyListeners();
+  }
+
+  /// Öğrenci numarasını bağlar (claimStudentNo). Cevap: linked | created | already.
+  Future<String> claimNo(String no) async {
+    final r = await backend.claimStudentNo(no.trim());
+    await _load();
+    notifyListeners();
+    return r['status'] as String;
+  }
+
+  /// Bu telefonu öğrenciye eşleştirir (registerPhone). Anahtarı kaldırılmışsa yenisini üretir.
+  Future<void> pair() async {
+    Future<Map<String, dynamic>> register() async {
+      final key = await phoneKey();
+      return backend.registerPhone(base64.encode(key.point), 'telefon');
+    }
+
+    Map<String, dynamic> r;
+    try {
+      r = await register();
+    } on backend.CallError catch (e) {
+      if (e.reason != 'removed') rethrow;
+      await resetPhoneKey();
+      r = await register();
+    }
+    final p = await SharedPreferences.getInstance();
+    await p.setString('paired.$sid', r['keyId'] as String);
+    paired = true;
+    notifyListeners();
+  }
+
+  /// Bu telefonu kaldırır; yeniden eşleşmek için yeni anahtar üretilir.
+  Future<void> unpair() async {
+    final key = await phoneKey();
+    await backend.removePhone(key.id);
+    await resetPhoneKey();
+    final p = await SharedPreferences.getInstance();
+    await p.remove('paired.$sid');
+    paired = false;
+    notifyListeners();
+  }
+
+  /// Numarayı bu hesaptan ayırır (yanlış numara). Önce bu telefon eski öğrenciden kaldırılır.
+  Future<void> unlinkNo() async {
+    final s = sid!;
+    try {
+      await backend.removePhone((await phoneKey()).id);
+    } on backend.CallError catch (e) {
+      if (e.reason != 'phone') rethrow;
+    }
+    await resetPhoneKey();
+    await backend.unlinkSelf(s);
+    final p = await SharedPreferences.getInstance();
+    await p.remove('paired.$s');
+    await _load();
+    notifyListeners();
+  }
+
+  /// Numara başka hesaba bağlandıysa (K18) belirteç iptal edilmiştir: oturum kapanır.
+  Future<void> _checkAccount() async {
+    if (backend.user == null) return;
+    try {
+      final c = await backend.claims(refresh: true);
+      if (sid != null && c['sid'] != sid) await kicked();
+    } catch (_) {
+      // ağ yoksa sonra
+    }
+  }
+
+  /// Telefon ya da hesap artık bu öğrenciye bağlı değil.
+  String? kickReason;
+  Future<void> kicked([String reason = 'account']) async {
+    kickReason = reason;
+    await signOut();
+  }
+
+  Future<void> refreshPending() async {
+    pending = (await Receipts.all()).length;
+    notifyListeners();
+  }
+
+  /// Bekleyen makbuzları gönderir. İlk geçici hatada durur, makbuzlar telefonda kalır.
+  Future<void> flush() async {
+    if (_flushing || backend.user == null) return;
+    final list = await Receipts.all();
+    if (list.isEmpty) return;
+    _flushing = true;
+    String? kick;
+    try {
+      for (final rc in list) {
+        final s = await backend.submit(rc);
+        if (s.retry) break;
+        await Receipts.remove(rc['nonce'] as String);
+        if (const {'account', 'phone'}.contains(s.reason)) kick ??= s.reason;
+      }
+    } finally {
+      _flushing = false;
+    }
+    await refreshPending();
+    if (kick != null) await kicked(kick);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+}

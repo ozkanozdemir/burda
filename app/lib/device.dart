@@ -69,13 +69,19 @@ Future<({String id, Uint8List point})> phoneKey() async {
 /// Telefonun anahtarını siler; bir sonraki phoneKey() yenisini üretir.
 Future<void> resetPhoneKey() => _key.invokeMethod('reset');
 
+/// [onStep]: adım bitince adı ve başından beri geçen ms ('ağ', 'hello', 'imza', 'makbuz'); ekran ilerlemeyi gösterir.
 Future<ReceiptResult> getReceipt({
   required String ssid,
   required String pass,
+  void Function(String step, int ms)? onStep,
 }) async {
   final sw = Stopwatch()..start();
   final steps = <String, int>{};
-  void mark(String name) => steps[name] = sw.elapsedMilliseconds;
+  void mark(String name) {
+    steps[name] = sw.elapsedMilliseconds;
+    onStep?.call(name, steps[name]!);
+  }
+
   var attempts = 0;
   String? firstError;
   ReceiptResult result({

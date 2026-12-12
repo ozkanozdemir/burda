@@ -1,13 +1,24 @@
-import 'package:burda/main.dart';
+import 'package:burda/screens/welcome.dart';
+import 'package:burda/ui/theme.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 void main() {
-  testWidgets('test ekranı açılır', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const BurdaApp());
+  setUp(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  testWidgets('karşılama ekranı açılır ve e-postayla girişe geçer', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 860));
+    await tester.pumpWidget(MaterialApp(theme: burdaTheme(), home: const WelcomeScreen()));
+    await tester.pump();
+    expect(find.text('Derse gir, yoklamanı tek dokunuşla ver.'), findsOneWidget);
+    expect(find.text('Kütahya Dumlupınar Üniversitesi'), findsOneWidget);
+
+    await tester.tap(find.text('E-postayla devam et'));
     await tester.pumpAndSettle();
-    expect(find.text('Yoklama ver'), findsOneWidget);
-    expect(find.text('Telefonda bekleyen makbuz: 0'), findsOneWidget);
+    expect(find.text('E-postayla giriş'), findsOneWidget);
+    await tester.tap(find.text('Hesap aç').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Hesap aç'), findsWidgets);
   });
 }
