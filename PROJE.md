@@ -1,6 +1,6 @@
 # burda — ESP32 ile WiFi üzerinden yoklama
 
-> Durum: **taslak / tasarım aşaması** · Son güncelleme: 2026-12-08 · Ürün kararları: `PRODUCT.md` · Arayüz: `design/index.html`, `DESIGN.md`
+> Durum: **Faz 0 başladı** (firmware iskeleti: `firmware/`) · Son güncelleme: 2026-12-12 · Ürün kararları: `PRODUCT.md` · Arayüz: `design/index.html`, `DESIGN.md`
 
 ## 1. Özet
 
@@ -358,7 +358,7 @@ Tetikleyiciler: açılışta, internet varken boşta her ~5 dakikada bir, **etki
 
 | # | Risk | Etki | Önlem |
 |---|---|---|---|
-| R1 | **Eşzamanlı bağlantı sınırı.** SoftAP'nin üst sınırı IDF'e göre 10–15 istemci, pratikte kararlı çalışan ~8–10. | Kalabalık derste kuyruk oluşur. | Kayıttan ~3 sn sonra telefon ağdan düşürülür. Eşleşmiş telefonda hedef akış ~2–5 sn. 10 eşzamanlı bağlantıyla kuramsal sınır dakikada 100'ün üstünde. Gerçek değer **Faz 0'da ölçülecek.** Cihaz sayısı sınıf kapasitesine ve dersin mevcuduna göre önerilir (§3.5). Uygulama dolu cihazda rastgele bekleyip yeniden dener. |
+| R1 | **Eşzamanlı bağlantı sınırı.** SoftAP'nin üst sınırı IDF'e göre 10–15 istemci, pratikte kararlı çalışan ~8–10. | Kalabalık derste kuyruk oluşur. | Kayıttan ~3 sn sonra telefon ağdan düşürülür. Eşleşmiş telefonda hedef akış ~2–5 sn. 10 eşzamanlı bağlantıyla kuramsal sınır dakikada 100'ün üstünde. Gerçek değer **Faz 0'da ölçülecek.** DHCP kira süresi 1 dakikaya indirildi: varsayılan 120 dk ve 100 adreslik havuz kalabalık derste tükenir. **İlk ölçüm (2026-12-12):** ESP32-S3'te (240 MHz, mbedTLS) ECDSA P-256 doğrulaması ~242 ms, imza ~122 ms. HTTP sunucusu istekleri tek görevde işlediği için 10 telefon aynı anda gelirse sonuncusu ~2,4 sn bekler. Kurum imzası önbelleğe alınmazsa süre ikiye katlanır. Cihaz sayısı sınıf kapasitesine ve dersin mevcuduna göre önerilir (§3.5). Uygulama dolu cihazda rastgele bekleyip yeniden dener. |
 | R2 | **Telefonların arka plan trafiği.** Bağlanan telefonlar DNS ve HTTPS istekleri atabilir. | HTTP sunucusunun soketleri dolar. | Android'de ağ sadece uygulamaya açık olduğu için trafik azdır. 443 dinlenmez (anında RST), DNS cevaplanmaz. LRU ile soket boşaltma, kısa zaman aşımı, artırılmış lwIP soket sınırı. |
 | R3 | **İşletim sistemi izinleri ve bağlanma davranışı.** Android'in onay penceresi, iOS'un katılma onayı ve yerel ağ izni sürüme ve üreticiye göre değişir. Sonraki sürümlerde API davranışı değişebilir. | Tek dokunuşluk akış uzar ya da bağlanılamaz. | Faz 0'da test matrisi: iOS ve Android'in güncel iki büyük sürümü, birkaç üretici. İzinler karşılamada önceden istenir. *Bağlanamadı* ekranı sorunu adıyla söyler. Bağlanma kodu platform kanalında tek yerde durur, her büyük sürümde matris tekrarlanır. |
 | R4 | **Uygulaması ya da telefonu olmayan öğrenci** (telefon bozuk, şarj bitmiş, uygulama yüklü değil). | Yoklama veremez. | Öğretim elemanı panelden gerekçeyle ekler (`source: "manual"`). Web yedeği şimdilik yok (K13). |
