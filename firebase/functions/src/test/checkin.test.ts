@@ -79,8 +79,8 @@ describe('submitCheckin (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST y
         status: 'open',
         roster: ['s-ali'],
       }),
-      inst.collection('students').doc('s-ali').set({ no: '2023001', phones: [{ keyId: ali.keyId, pubKey: ali.point.toString('base64') }] }),
-      inst.collection('students').doc('s-ayse').set({ no: '2023002', phones: [{ keyId: ayse.keyId, pubKey: ayse.point.toString('base64') }] }),
+      inst.collection('students').doc('s-ali').set({ no: '2023001', authUids: ['u-s-ali'], phones: [{ keyId: ali.keyId, pubKey: ali.point.toString('base64') }] }),
+      inst.collection('students').doc('s-ayse').set({ no: '2023002', authUids: ['u-s-ayse'], phones: [{ keyId: ayse.keyId, pubKey: ayse.point.toString('base64') }] }),
     ]);
   });
 
@@ -104,6 +104,13 @@ describe('submitCheckin (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST y
     assert.equal((await call(student('s-ayse'), receipt(ayse))).status, 'unlisted');
     const doc = (await db.doc(`institutions/${INST}/events/bm305-2026-12-08/attendance/s-ayse`).get()).data()!;
     assert.deepEqual(doc.flags, ['unlisted']);
+  });
+
+  it('öğrencinin güncel hesabı olmayan hesabı reddeder (K18)', async () => {
+    // Numara yeni hesaba geçti; eski hesabın belirteci henüz süresi dolmamış claim'ler taşıyor.
+    await db.doc(`institutions/${INST}/students/s-ali`).update({ authUids: ['u-yeni'] });
+    await rejects(call(student('s-ali'), receipt(ali)), 'account');
+    assert.equal((await call({ uid: 'u-yeni', token: { inst: INST, sid: 's-ali', roles: ['student'] } }, receipt(ali))).status, 'ok');
   });
 
   it('başka öğrencinin makbuzunu reddeder', async () => {

@@ -9,7 +9,7 @@ import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestor
 
 import { provisionDeviceCore, unlinkStudentAccountCore, type DeviceAuth } from '../admin.js';
 import type { Caller } from '../checkin.js';
-import { parsePhoneKey, registerPhoneCore } from '../phone.js';
+import { parsePhoneKey, registerPhoneCore, removePhoneCore } from '../phone.js';
 import { phoneKeyId } from '../receipt.js';
 import { claimStudentNoCore } from '../student.js';
 
@@ -91,13 +91,18 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       const r1 = await registerPhoneCore(db, ali, { pubKey: a.point, label: '  iPhone 17 Pro  ' });
       assert.equal(r1.status, 'registered');
       assert.equal(r1.keyId, phoneKeyId(Buffer.from(a.point, 'base64')));
+      // İkinci telefon birincinin yerine geçer (K18).
       const r2 = await registerPhoneCore(db, ali, { pubKey: b.spki });
-      assert.deepEqual([r2.status, r2.phones], ['registered', 2]);
+      assert.deepEqual([r2.status, r2.replaced], ['registered', 1]);
       const s = (await db.doc(`${D}/students/s-ali`).get()).data()!;
       assert.deepEqual(s.phoneKeyIds, [r1.keyId, r2.keyId]);
       assert.equal(s.phones[0].label, 'iPhone 17 Pro');
+      assert.ok(s.phones[0].removedAt instanceof Timestamp);
+      assert.equal(s.phones[1].removedAt, undefined);
       assert.equal(s.phones[1].pubKey, b.point); // SPKI'den nokta olarak saklanır
       assert.ok(s.phones[0].pairedAt instanceof Timestamp);
+      // Eski telefon geri dönemez, yeni anahtar üretmesi gerekir.
+      await rejects(registerPhoneCore(db, ali, { pubKey: a.point }), 'removed');
     });
 
     it('aynı anahtarı ikinci kez kaydetmek sorun değil', async () => {
@@ -106,7 +111,7 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       assert.deepEqual(await registerPhoneCore(db, ali, { pubKey: a.point }), {
         status: 'already',
         keyId: phoneKeyId(Buffer.from(a.point, 'base64')),
-        phones: 1,
+        replaced: 0,
       });
     });
 
@@ -126,10 +131,51 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       await rejects(registerPhoneCore(db, veli, { pubKey: a.point }), 'taken');
     });
 
+    it('öğrenciden ayrılmış hesap telefon ekleyemez, kaldıramaz (K18)', async () => {
+      const { keyId } = await registerPhoneCore(db, ali, { pubKey: phone().point });
+      await db.doc(`${D}/students/s-ali`).update({ authUids: ['u-yeni'] }); // numara yeni hesaba geçti
+      await rejects(registerPhoneCore(db, ali, { pubKey: phone().point }), 'account');
+      await rejects(removePhoneCore(db, ali, { keyId }), 'account');
+    });
+
     it('öğrenci olmayanı ve girişsizi reddeder', async () => {
       await rejects(registerPhoneCore(db, kurum, { pubKey: phone().point }), 'role');
       await rejects(registerPhoneCore(db, undefined, { pubKey: phone().point }), 'auth');
       await rejects(registerPhoneCore(db, who('u-x', { inst: 'dpu', roles: ['student'], sid: 's-yok' }), { pubKey: phone().point }), 'student');
+    });
+  });
+
+  describe('removePhone', () => {
+    it('öğrenci kendi telefonunu kaldırır; anahtar geri eklenemez ve başkasına geçmez', async () => {
+      const a = phone();
+      const { keyId } = await registerPhoneCore(db, ali, { pubKey: a.point });
+      assert.deepEqual(await removePhoneCore(db, ali, { keyId }), { status: 'removed', phones: 0 });
+      const s = (await db.doc(`${D}/students/s-ali`).get()).data()!;
+      assert.ok(s.phones[0].removedAt instanceof Timestamp);
+      assert.equal(s.phoneKeyIds.length, 1); // kaldırılan kimlik listede kalır
+      assert.deepEqual(await removePhoneCore(db, ali, { keyId }), { status: 'already', phones: 0 });
+      await rejects(registerPhoneCore(db, ali, { pubKey: a.point }), 'removed');
+      await rejects(registerPhoneCore(db, veli, { pubKey: a.point }), 'taken');
+    });
+
+    it('başkasının telefonunu kaldıramaz', async () => {
+      const { keyId } = await registerPhoneCore(db, ali, { pubKey: phone().point });
+      await rejects(removePhoneCore(db, veli, { keyId }), 'phone'); // kendi listesinde yok
+      await rejects(removePhoneCore(db, veli, { inst: 'dpu', sid: 's-ali', keyId }), 'role');
+      await rejects(removePhoneCore(db, who('u-hoca', { inst: 'dpu', roles: ['instructor'] }), { inst: 'dpu', sid: 's-ali', keyId }), 'role');
+      await rejects(removePhoneCore(db, undefined, { keyId }), 'auth');
+      await rejects(removePhoneCore(db, ali, { keyId: 'kısa' }), 'format:keyId');
+    });
+
+    it('kurum ve öğrencinin bölüm yöneticisi kaybolan telefonu kaldırır', async () => {
+      const { keyId } = await registerPhoneCore(db, ali, { pubKey: phone().point });
+      const ee = who('u-ee', { inst: 'dpu', roles: ['dept_admin'], depts: ['ee'] });
+      await rejects(removePhoneCore(db, ee, { inst: 'dpu', sid: 's-ali', keyId }), 'role');
+      const bm = who('u-bm', { inst: 'dpu', roles: ['dept_admin'], depts: ['bm'] });
+      assert.equal((await removePhoneCore(db, bm, { inst: 'dpu', sid: 's-ali', keyId })).status, 'removed');
+      const k2 = (await registerPhoneCore(db, ali, { pubKey: phone().point })).keyId;
+      assert.equal((await removePhoneCore(db, kurum, { inst: 'dpu', sid: 's-ali', keyId: k2 })).status, 'removed');
+      await rejects(removePhoneCore(db, who('u-dis', { inst: 'baska', roles: ['inst_admin'] }), { inst: 'dpu', sid: 's-ali', keyId: k2 }), 'role');
     });
   });
 
@@ -207,6 +253,14 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       assert.equal(r.status, 'created');
     });
 
+    it('öğrenci kendi hesabını ayırıp başka numaraya geçebilir', async () => {
+      auth.users.get('u-veli')!.claims = { inst: 'dpu', roles: ['student'], sid: 's-veli' };
+      assert.equal((await unlinkStudentAccountCore(db, auth, veli, { inst: 'dpu', sid: 's-veli', uid: 'u-veli' })).status, 'unlinked');
+      assert.equal(auth.users.get('u-veli')?.claims, undefined);
+      const r = await claimStudentNoCore(db, auth, who('u-veli', {}), { inst: 'dpu', no: '202300077' });
+      assert.equal(r.status, 'created');
+    });
+
     it('bağlı değilse bir şey yapmaz', async () => {
       assert.equal((await unlinkStudentAccountCore(db, auth, kurum, { inst: 'dpu', sid: 's-ali', uid: 'u-veli' })).status, 'not-linked');
     });
@@ -216,7 +270,8 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       await rejects(unlinkStudentAccountCore(db, auth, bm, { inst: 'dpu', sid: 's-veli', uid: 'u-veli' }), 'role');
       assert.equal((await unlinkStudentAccountCore(db, auth, bm, { inst: 'dpu', sid: 's-ali', uid: 'u-ali' })).status, 'unlinked');
       await rejects(unlinkStudentAccountCore(db, auth, who('u-hoca', { inst: 'dpu', roles: ['instructor'] }), { inst: 'dpu', sid: 's-veli', uid: 'u-veli' }), 'role');
-      await rejects(unlinkStudentAccountCore(db, auth, ali, { inst: 'dpu', sid: 's-ali', uid: 'u-ali' }), 'role');
+      await rejects(unlinkStudentAccountCore(db, auth, ali, { inst: 'dpu', sid: 's-veli', uid: 'u-veli' }), 'role');
+      await rejects(unlinkStudentAccountCore(db, auth, veli, { inst: 'dpu', sid: 's-ali', uid: 'u-ali' }), 'role');
       await rejects(unlinkStudentAccountCore(db, auth, kurum, { inst: 'dpu', sid: 's-yok', uid: 'u-ali' }), 'student');
     });
   });

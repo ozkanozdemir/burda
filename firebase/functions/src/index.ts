@@ -9,7 +9,7 @@ import { submitCheckinCore } from './checkin.js';
 import { changedUids, refreshClaims } from './claims.js';
 import { CheckinError } from './receipt.js';
 import { claimStudentNoCore } from './student.js';
-import { registerPhoneCore } from './phone.js';
+import { registerPhoneCore, removePhoneCore } from './phone.js';
 import { provisionDeviceCore, unlinkStudentAccountCore } from './admin.js';
 
 initializeApp();
@@ -49,6 +49,12 @@ export const claimStudentNo = callable((c, d) => claimStudentNoCore(getFirestore
  * İstek: { pubKey (65 baytlık nokta ya da 91 baytlık SPKI, base64), label? }. Cevap: { status, keyId, phones }.
  */
 export const registerPhone = callable((c, d) => registerPhoneCore(getFirestore(), c, d));
+
+/**
+ * Telefonu kaldırır; bu andan sonraki makbuzları reddedilir. Öğrenci: { keyId }.
+ * Kurum ya da bölüm yöneticisi: { inst, sid, keyId }. Cevap: { status: "removed" | "already", phones }.
+ */
+export const removePhone = callable((c, d) => removePhoneCore(getFirestore(), c, d));
 
 /**
  * Cihazı kurar ya da anahtarını yeniler (PROJE.md §3.4, §3.5). Kurum yöneticisi çağırır.

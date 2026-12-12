@@ -2,6 +2,8 @@
 //   provisionDevice (PROJE.md §3.4, §3.5 Cihaz ekle, R11): cihazın ürettiği anahtarı deviceSecrets'a yazar,
 //     cihazın Auth hesabını açar ve parolasını bir kez döner. Anahtar yenilemede sürüm artmalıdır.
 //   unlinkStudentAccount: yanlış numara yazan hesabı öğrenciden ayırır; öğrenci ardından claimStudentNo ile doğru numarayı yazar.
+//     Öğrenci kendi hesabını da ayırabilir: numara doğrulanmadığı için (K1) başkasının numarasını almak isteyen
+//     zaten yeni bir hesapla alabiliyor; kendi kendini ayırmak yeni bir açık yaratmaz.
 
 import { randomBytes } from 'node:crypto';
 
@@ -118,7 +120,8 @@ export interface UnlinkResult {
 
 /**
  * Hesabı öğrenciden ayırır (yanlış numara). İstek: { inst, sid, uid }.
- * Kurum yöneticisi ya da öğrencinin bölümünün bölüm yöneticisi çağırır. Hesabın claim'leri hemen düşer, belirteci iptal edilir.
+ * Öğrencinin kendisi (uid = kendi hesabı), kurum yöneticisi ya da öğrencinin bölümünün bölüm yöneticisi çağırır.
+ * Hesabın claim'leri hemen düşer, belirteci iptal edilir.
  */
 export async function unlinkStudentAccountCore(
   db: Firestore,
@@ -139,7 +142,8 @@ export async function unlinkStudentAccountCore(
     const s = snap.data()!;
     const depts = Array.isArray(caller.token.depts) ? caller.token.depts : [];
     const deptAdmin = caller.token.inst === inst && roles(caller).includes('dept_admin') && depts.includes(s.departmentId);
-    if (!instAdmin(caller, inst) && !deptAdmin) throw new ApiError('role', 'permission-denied');
+    const self = caller.uid === uid && caller.token.inst === inst && caller.token.sid === sid;
+    if (!self && !instAdmin(caller, inst) && !deptAdmin) throw new ApiError('role', 'permission-denied');
 
     const uids: string[] = Array.isArray(s.authUids) ? s.authUids : [];
     if (!uids.includes(uid)) return { status: 'not-linked', remainingAccounts: uids.length };

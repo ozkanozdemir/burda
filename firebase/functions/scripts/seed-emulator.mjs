@@ -1,11 +1,10 @@
-// Emulator'e uçtan uca deneme verisi yükler: test öğrencisi (custom claim'li), cihaz, anahtarı, etkinlik.
-// Yalnızca emulator'e yazar; FIREBASE_AUTH_EMULATOR_HOST ve FIRESTORE_EMULATOR_HOST yoksa çalışmaz.
+// Emulator'e uçtan uca deneme verisi yükler: test hesabı (claim'siz), panelden girilmiş gibi bir öğrenci
+// (numarası 2026000, hesabı ve telefonu yok), cihaz, anahtarı ve etkinlik. Uygulama numarayı claimStudentNo ile
+// bağlar, telefonu registerPhone ile eşleştirir. Yalnızca emulator'e yazar; adresleri yoksa çalışmaz.
 //
-//   DEVICE_KEY=<kartın 'key new' çıktısı> PHONE_PUBKEY=<uygulamadan kopyalanan pubKey> \
+//   DEVICE_KEY=<kartın 'key new' çıktısı> \
 //   FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 \
 //   node scripts/seed-emulator.mjs
-import { createHash } from 'node:crypto';
-
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -16,14 +15,14 @@ if (!env.FIREBASE_AUTH_EMULATOR_HOST || !env.FIRESTORE_EMULATOR_HOST) {
   process.exit(1);
 }
 const deviceKey = Buffer.from(env.DEVICE_KEY ?? '', 'base64');
-const point = Buffer.from(env.PHONE_PUBKEY ?? '', 'base64');
-if (deviceKey.length !== 32 || point.length !== 65) {
-  console.error('DEVICE_KEY (32 bayt) ve PHONE_PUBKEY (65 bayt) base64 olarak verilmeli.');
+if (deviceKey.length !== 32) {
+  console.error('DEVICE_KEY (32 bayt) base64 olarak verilmeli.');
   process.exit(1);
 }
 
 const INST = 'dpu';
 const SID = 's-test';
+const NO = '2026000';
 const DEVICE_ID = env.DEVICE_ID ?? 'esp-f640d4';
 const EVENT_ID = env.EVENT_ID ?? 'faz0-test';
 const KV = Number(env.KV ?? 1);
@@ -35,12 +34,11 @@ initializeApp({ projectId: 'demo-burda' });
 const auth = getAuth();
 const db = getFirestore();
 
-const user = await auth.getUserByEmail(EMAIL).catch(() => auth.createUser({ uid: 'u-ogrenci', email: EMAIL, password: PASSWORD }));
-await auth.setCustomUserClaims(user.uid, { inst: INST, sid: SID, roles: ['student'] });
+// Claim'ler numara bağlanınca gelir (claimStudentNo, setClaims).
+await auth.getUserByEmail(EMAIL).catch(() => auth.createUser({ uid: 'u-ogrenci', email: EMAIL, password: PASSWORD }));
 
 const now = Date.now();
 const inst = db.doc(`institutions/${INST}`);
-const keyId = createHash('sha256').update(point).digest('hex').slice(0, 32);
 await Promise.all([
   inst.set({ name: 'Kütahya Dumlupınar Üniversitesi (deneme)' }),
   inst.collection('devices').doc(DEVICE_ID).set({ name: 'burda-TEST', roomId: 'B204', enabled: true, keyVersion: KV }),
@@ -55,11 +53,7 @@ await Promise.all([
     status: 'open',
     roster: [SID],
   }),
-  inst.collection('students').doc(SID).set({
-    no: '2026000',
-    authUids: [user.uid],
-    phones: [{ keyId, pubKey: point.toString('base64'), label: 'deneme telefonu', pairedAt: Timestamp.now() }],
-    phoneKeyIds: [keyId],
-  }),
+  inst.collection('rooms').doc('B204').set({ code: 'B204', capacity: 70, deviceIds: [DEVICE_ID] }),
+  inst.collection('students').doc(SID).set({ no: NO, name: 'Deneme Öğrenci', createdBy: 'panel', authUids: [], phones: [], phoneKeyIds: [] }),
 ]);
-console.log(`hazır: ${EMAIL} → ${SID}, cihaz ${DEVICE_ID} kv${KV}, etkinlik ${EVENT_ID} (${new Date(now + 4 * 3600_000).toLocaleTimeString('tr-TR')}'e kadar), telefon ${keyId}`);
+console.log(`hazır: ${EMAIL} (numara ${NO} → ${SID}), cihaz ${DEVICE_ID} kv${KV}, etkinlik ${EVENT_ID} (${new Date(now + 4 * 3600_000).toLocaleTimeString('tr-TR')}'e kadar)`);

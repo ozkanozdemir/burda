@@ -1,5 +1,6 @@
-// registerPhone (PROJE.md §3.3 adım 4–5, K1, K17): telefonun açık anahtarını öğrencinin phones listesine yazar.
-// Bir öğrencinin birden çok telefonu olabilir; bir telefon anahtarı ise tek öğrenciye bağlıdır.
+// registerPhone (PROJE.md §3.3 adım 4–5, K17, K18): telefonun açık anahtarını öğrencinin phones listesine yazar.
+// Bir öğrencinin tek etkin telefonu olur (K18): yeni telefon eşleşince öncekiler kaldırılır (removedAt) ve
+// submitCheckin onların sonraki makbuzlarını reddeder. Bir telefon anahtarı da tek öğrenciye bağlıdır.
 // Kaldırılan anahtar geri eklenemez: kaybolan telefonun anahtarı yeniden canlanmasın, uygulama yeni anahtar üretir.
 
 import { createPublicKey } from 'node:crypto';
@@ -12,7 +13,8 @@ import { CheckinError as ApiError, phoneKeyId } from './receipt.js';
 export interface RegisterResult {
   status: 'registered' | 'already';
   keyId: string;
-  phones: number; // öğrencinin etkin telefon sayısı
+  /** Bu eşleştirmeyle kaldırılan önceki telefon sayısı. */
+  replaced: number;
 }
 
 const SPKI_P256 = Buffer.from('3059301306072a8648ce3d020106082a8648ce3d030107034200', 'hex');
@@ -30,6 +32,8 @@ export function parsePhoneKey(b64: unknown): Buffer {
   }
   return Buffer.from(point);
 }
+
+const linked = (s: Record<string, unknown> | undefined, uid: string) => Array.isArray(s?.authUids) && s.authUids.includes(uid);
 
 interface Phone {
   keyId: string;
@@ -55,20 +59,83 @@ export async function registerPhoneCore(db: Firestore, caller: Caller | undefine
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new ApiError('student', 'not-found');
+    // Numara başka hesaba geçtiyse eski hesabın belirteci süresi dolana kadar claim taşır; telefon ekleyemez (K18).
+    if (!linked(snap.data(), caller.uid)) throw new ApiError('account', 'permission-denied');
     const phones = (snap.data()?.phones ?? []) as Phone[];
     const active = (ps: Phone[]) => ps.filter((p) => !p.removedAt).length;
 
     const existing = phones.find((p) => p.keyId === keyId);
     if (existing?.removedAt) throw new ApiError('removed', 'failed-precondition');
-    if (existing) return { status: 'already', keyId, phones: active(phones) };
+    if (existing) return { status: 'already', keyId, replaced: 0 };
 
     // Anahtar başka öğrenciye bağlıysa reddet: aynı telefonla iki öğrenci adına makbuz kullanılamaz (§6).
     // phones dizisi nesne tuttuğu için sorgulanamaz; kurumdaki öğrencilerin anahtar kimlikleri phoneKeyIds'te de tutulur.
     const others = await tx.get(students.where('phoneKeyIds', 'array-contains', keyId).limit(2));
     if (others.docs.some((o) => o.id !== sid)) throw new ApiError('taken', 'failed-precondition');
 
-    const next: Phone[] = [...phones, { keyId, pubKey: point.toString('base64'), ...(label ? { label } : {}), pairedAt: Timestamp.now() }];
+    // Tek etkin telefon: öncekiler aynı anda kaldırılır.
+    const now = Timestamp.now();
+    const replaced = active(phones);
+    const next: Phone[] = [
+      ...phones.map((p) => (p.removedAt ? p : { ...p, removedAt: now })),
+      { keyId, pubKey: point.toString('base64'), ...(label ? { label } : {}), pairedAt: now },
+    ];
     tx.update(ref, { phones: next, phoneKeyIds: next.map((p) => p.keyId) });
-    return { status: 'registered', keyId, phones: active(next) };
+    return { status: 'registered', keyId, replaced };
+  });
+}
+
+export interface RemoveResult {
+  status: 'removed' | 'already';
+  phones: number; // kalan etkin telefon sayısı
+}
+
+/**
+ * Telefonu kaldırır (PROJE.md §3.3 adım 5): anahtar silinmez, removedAt alır. submitCheckin bu andan sonraki
+ * makbuzları reddeder; daha önce alınmış makbuzlar 48 saat içinde yine gönderilebilir.
+ * Öğrenci kendi telefonunu kaldırır: { keyId }. Kurum yöneticisi ya da öğrencinin bölüm yöneticisi
+ * (ör. kaybolan telefon, öğrenci giriş yapamıyor): { inst, sid, keyId }.
+ */
+export async function removePhoneCore(db: Firestore, caller: Caller | undefined, data: unknown): Promise<RemoveResult> {
+  if (!caller) throw new ApiError('auth', 'unauthenticated');
+  const d = (data ?? {}) as Record<string, unknown>;
+  const keyId = d.keyId;
+  if (typeof keyId !== 'string' || !/^[0-9a-f]{32}$/.test(keyId)) throw new ApiError('format:keyId', 'invalid-argument');
+  const t = caller.token;
+  const roles = Array.isArray(t.roles) ? (t.roles as unknown[]) : [];
+  const id = /^[A-Za-z0-9_-]{1,100}$/;
+
+  // Öğrenci kendisi için; yönetici başka öğrenci için inst ve sid verir.
+  const self = d.sid === undefined;
+  const inst = self ? t.inst : d.inst;
+  const sid = self ? t.sid : d.sid;
+  if (typeof inst !== 'string' || !id.test(inst) || typeof sid !== 'string' || !id.test(sid)) {
+    throw new ApiError(self ? 'role' : 'format:sid', self ? 'permission-denied' : 'invalid-argument');
+  }
+  if (self && !roles.includes('student')) throw new ApiError('role', 'permission-denied');
+
+  const ref = db.doc(`institutions/${inst}/students/${sid}`);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ApiError('student', 'not-found');
+    const s = snap.data()!;
+    if (self && !linked(s, caller.uid)) throw new ApiError('account', 'permission-denied');
+    if (!self) {
+      const depts = Array.isArray(t.depts) ? t.depts : [];
+      const ok =
+        t.admin === true ||
+        (t.inst === inst && (roles.includes('inst_admin') || (roles.includes('dept_admin') && depts.includes(s.departmentId))));
+      if (!ok) throw new ApiError('role', 'permission-denied');
+    }
+
+    const phones = (s.phones ?? []) as Phone[];
+    const i = phones.findIndex((p) => p.keyId === keyId);
+    if (i < 0) throw new ApiError('phone', 'not-found');
+    const active = (ps: Phone[]) => ps.filter((p) => !p.removedAt).length;
+    if (phones[i].removedAt) return { status: 'already', phones: active(phones) };
+
+    const next = phones.map((p, j) => (j === i ? { ...p, removedAt: Timestamp.now() } : p));
+    tx.update(ref, { phones: next });
+    return { status: 'removed', phones: active(next) };
   });
 }

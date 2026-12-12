@@ -71,6 +71,11 @@ export async function submitCheckinCore(
   const key = Buffer.from(String(secret.key), 'base64');
   if (key.length !== 32 || !tagMatches(key, r)) throw new CheckinError('tag', 'permission-denied');
 
+  // Hesap: öğrencinin güncel hesabı (K18). Yeni hesaba bağlanınca eski hesabın belirteci en çok bir saat
+  // daha geçerli kalır; burada hemen reddedilir.
+  const authUids = studentSnap.data()?.authUids;
+  if (!Array.isArray(authUids) || !authUids.includes(caller.uid)) throw new CheckinError('account', 'permission-denied');
+
   // Telefon: bu öğrencinin, makbuz anında kaldırılmamış telefonu ve imzası tutuyor.
   const phones = (studentSnap.data()?.phones ?? []) as Phone[];
   const phone = phones.find((p) => p.keyId === r.phoneKeyId);

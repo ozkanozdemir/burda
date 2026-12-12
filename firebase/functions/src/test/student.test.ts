@@ -16,13 +16,16 @@ const D = 'institutions/dpu';
 
 class FakeAuth implements AuthLike {
   claims = new Map<string, Record<string, unknown> | undefined>();
+  revoked: string[] = [];
   async getUser(uid: string) {
     return { customClaims: this.claims.get(uid) };
   }
   async setCustomUserClaims(uid: string, c: object | null) {
     this.claims.set(uid, (c ?? undefined) as Record<string, unknown> | undefined);
   }
-  async revokeRefreshTokens() {}
+  async revokeRefreshTokens(uid: string) {
+    this.revoked.push(uid);
+  }
 }
 
 const user = (uid: string, token: Record<string, unknown> = {}): Caller => ({ uid, token: { email: `${uid}@ornek.test`, ...token } });
@@ -51,14 +54,14 @@ describe('claimStudentNo (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST 
   });
 
   it('paneldeki öğrenciye bağlar ve claim yazar', async () => {
-    assert.deepEqual(await claim(user('u-ali'), { inst: 'dpu', no: '202300001' }), { status: 'linked', sid: 's-ali', otherAccounts: 0 });
+    assert.deepEqual(await claim(user('u-ali'), { inst: 'dpu', no: '202300001' }), { status: 'linked', sid: 's-ali', signedOut: 0 });
     assert.deepEqual((await db.doc(`${D}/students/s-ali`).get()).data()?.authUids, ['u-ali']);
     assert.deepEqual(auth.claims.get('u-ali'), { inst: 'dpu', roles: ['student'], sid: 's-ali' });
   });
 
   it('kayıtlı değilse yeni öğrenci açar', async () => {
     const r = await claim(user('u-yeni'), { inst: 'dpu', no: ' 202399999 ', departmentId: 'bm' });
-    assert.deepEqual(r, { status: 'created', sid: 'n-202399999', otherAccounts: 0 });
+    assert.deepEqual(r, { status: 'created', sid: 'n-202399999', signedOut: 0 });
     const s = (await db.doc(`${D}/students/n-202399999`).get()).data()!;
     assert.equal(s.no, '202399999');
     assert.equal(s.createdBy, 'app');
@@ -71,7 +74,7 @@ describe('claimStudentNo (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST 
 
   it('aynı numarayı tekrar yazmak sorun değil', async () => {
     await claim(user('u-ali'), { inst: 'dpu', no: '202300001' });
-    assert.deepEqual(await claim(user('u-ali'), { inst: 'dpu', no: '202300001' }), { status: 'already', sid: 's-ali', otherAccounts: 0 });
+    assert.deepEqual(await claim(user('u-ali'), { inst: 'dpu', no: '202300001' }), { status: 'already', sid: 's-ali', signedOut: 0 });
   });
 
   it('bağlı hesap başka numaraya geçemez', async () => {
@@ -79,10 +82,24 @@ describe('claimStudentNo (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST 
     await rejects(claim(user('u-ali'), { inst: 'dpu', no: '202300002' }), 'already-linked');
   });
 
-  it('numara başka hesaba bağlıysa yine bağlar ve sayısını söyler (K1)', async () => {
+  it('numara yeni hesaba bağlanınca önceki hesap ayrılır ve oturumu kapanır (K18)', async () => {
     await claim(user('u-ali'), { inst: 'dpu', no: '202300001' });
-    assert.deepEqual(await claim(user('u-ali-2'), { inst: 'dpu', no: '202300001' }), { status: 'linked', sid: 's-ali', otherAccounts: 1 });
-    assert.deepEqual((await db.doc(`${D}/students/s-ali`).get()).data()?.authUids, ['u-ali', 'u-ali-2']);
+    assert.equal(auth.claims.get('u-ali')?.sid, 's-ali');
+    assert.deepEqual(await claim(user('u-ali-2'), { inst: 'dpu', no: '202300001' }), { status: 'linked', sid: 's-ali', signedOut: 1 });
+    const s = (await db.doc(`${D}/students/s-ali`).get()).data()!;
+    assert.deepEqual(s.authUids, ['u-ali-2']);
+    assert.ok(s.accountChangedAt); // panel hesap değişimini gösterir
+    assert.equal(auth.claims.get('u-ali'), undefined);
+    assert.deepEqual(auth.revoked, ['u-ali']);
+    assert.equal(auth.claims.get('u-ali-2')?.sid, 's-ali');
+    // Eski hesap geri dönerse yeni hesabı atar: son bağlanan kazanır.
+    assert.equal((await claim(user('u-ali'), { inst: 'dpu', no: '202300001' })).signedOut, 1);
+  });
+
+  it('eski veride birden çok hesap varsa tekrar yazan tek kalır', async () => {
+    await db.doc(`${D}/students/s-ali`).update({ authUids: ['u-ali', 'u-eski'] });
+    assert.deepEqual(await claim(user('u-ali'), { inst: 'dpu', no: '202300001' }), { status: 'already', sid: 's-ali', signedOut: 1 });
+    assert.deepEqual((await db.doc(`${D}/students/s-ali`).get()).data()?.authUids, ['u-ali']);
   });
 
   it('aynı yeni numarayı aynı anda yazan iki hesap tek öğrenci açar', async () => {
@@ -94,7 +111,7 @@ describe('claimStudentNo (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST 
     assert.deepEqual(rs.map((r) => r.status).sort(), ['created', 'linked']);
     const all = await db.collection(`${D}/students`).where('no', '==', '202355555').get();
     assert.equal(all.size, 1);
-    assert.deepEqual([...all.docs[0].data().authUids].sort(), ['u-a', 'u-b']);
+    assert.equal(all.docs[0].data().authUids.length, 1); // son bağlanan kalır
   });
 
   it('kurumun numara biçimine uymayanı ve bozuk istekleri reddeder', async () => {

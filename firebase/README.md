@@ -8,8 +8,8 @@ Proje `burda-yoklama` (Blaze, Firestore `europe-west3`). Şu anki kapsam: **`sub
 |---|---|
 | `functions/src/receipt.ts` | Makbuzun biçimi, etiketi (HMAC-SHA256), telefon anahtarı kimliği ve ECDSA imzası. Firestore'a dokunmaz. |
 | `functions/src/checkin.ts` | `submitCheckinCore`: makbuzu sırayla doğrular, yoklamayı tek kayıt olarak yazar (`ok`, `unlisted`, `already`). |
-| `functions/src/index.ts` | Callable Function'lar (`submitCheckin`, `claimStudentNo`, `registerPhone`, `provisionDevice`, `unlinkStudentAccount`) (`europe-west3`), ret sebebi `HttpsError.details.reason`. `setClaims*` Firestore tetikleyicileri. |
-| `functions/src/phone.ts` | `registerPhone`: telefon anahtarını öğrenciye kaydeder; başka öğrencinin ya da kaldırılmış anahtarı reddeder. |
+| `functions/src/index.ts` | Callable Function'lar (`submitCheckin`, `claimStudentNo`, `registerPhone`, `removePhone`, `provisionDevice`, `unlinkStudentAccount`) (`europe-west3`), ret sebebi `HttpsError.details.reason`. `setClaims*` Firestore tetikleyicileri. |
+| `functions/src/phone.ts` | `registerPhone`: telefon anahtarını öğrenciye kaydeder; başka öğrencinin ya da kaldırılmış anahtarı reddeder. `removePhone`: telefonu kaldırır (`removedAt`). |
 | `functions/src/admin.ts` | `provisionDevice` (cihaz anahtarı, Auth hesabı, parola) ve `unlinkStudentAccount` (yanlış numara). |
 | `functions/src/student.ts` | `claimStudentNo`: öğrenci numarasını hesaba bağlar, yoksa öğrenci açar; claim'leri hemen yazar. |
 | `functions/src/claims.ts` | Custom claim'lerin hesabı: `admins`, `members`, öğrencinin `authUids`'i ve cihazın `enabled`'ı. Rol kaybında belirteçleri iptal eder. |
@@ -23,7 +23,7 @@ Doğrulama sırası ve ret sebepleri PROJE.md §3.3'te. Okunan belgeler: `instit
 cd firebase/functions
 npm install
 npm test                # birim testleri: firmware'le aynı etiket, gerçek iPhone imzası, biçim
-npm run test:emulator   # + Firestore emulator'ünde 13 submitCheckin, 18 kural, 12 setClaims, 11 claimStudentNo ve 14 registerPhone/provisionDevice/unlink senaryosu (77 test)
+npm run test:emulator   # + Firestore emulator'ünde 13 submitCheckin, 18 kural, 12 setClaims, 11 claimStudentNo ve 19 telefon, cihaz kurulumu ve hesap ayırma senaryosu (84 test)
 ```
 
 Etiket testi, firmware'e karşı doğrulanmış Python uygulamasıyla üretilen sabit bir vektör kullanır. İmza testi 2026-12-12'de iPhone 17 Pro'dan alınan gerçek makbuzun açık anahtarını ve imzasını kullanır.
