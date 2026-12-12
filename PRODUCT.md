@@ -26,7 +26,7 @@ web
 
 ## Product Purpose
 
-Sınıftaki ESP32 cihazı (burda), ders saatinde kendi WiFi ağını açar. Öğrencinin telefonu bu ağa birkaç saniyeliğine bağlanır, yoklamasını bırakır ve ayrılır. Kayıt cihazda saklanır, cihaz internete çıktığında Firebase'e gider ve panel canlı gösterir.
+Sınıftaki ESP32 cihazı (burda), ders saatinde kendi WiFi ağını açar. Öğrencinin telefonu bu ağa birkaç saniyeliğine bağlanır, cihazdan o derse ait, telefona bağlı bir makbuz alır ve ayrılır. Uygulama makbuzu internet üzerinden gönderir, backend doğrulayıp yoklamayı yazar ve panel canlı gösterir (PROJE.md K17, 2026-12-12).
 
 Başarı ölçütü: elden ele dolaşan imza kâğıdının ve elle saymanın yerini almak. 200 kişilik amfide bile yoklama birkaç dakikada bitmeli.
 
@@ -43,12 +43,12 @@ burda öncelikle üniversitelere satılmak üzere tasarlanır (kullanıcı karar
 
 ## Positioning
 
-Yoklamanın kanıtı sınıfta olmaktır: telefon, sınıftaki cihazın WiFi menzilinde olmak zorundadır. Ekrana yansıtılan bir QR kodunun fotoğrafı paylaşılarak sınıf dışından yoklama verilemez. Yoklama almak için internet de gerekmez.
+Yoklamanın kanıtı sınıfta olmaktır: telefon, sınıftaki cihazın WiFi menzilinde olmak zorundadır. Ekrana yansıtılan bir QR kodunun fotoğrafı paylaşılarak sınıf dışından yoklama verilemez: makbuz telefona bağlıdır, başkasına aktarılınca işe yaramaz. Yoklama anında internet gerekmez; makbuz telefonda bekler, internet gelince gönderilir.
 
 ## Operating Context
 
 - Yoğunluk anı: ders başlamadan önceki ~10 dakika ve dersin ilk dakikaları. Amfide aynı anda yüzlerce öğrenci olabilir.
-- Cihaz her zaman internete bağlı değil. Kayıtlar cihazda bekleyebilir. Panel ve uygulama, kaydın nerede olduğunu (telefonda, cihazda, bulutta) dürüstçe göstermeli.
+- Cihazın internete çıkması gerekmez. Makbuz telefonda bekleyebilir (en çok 48 saat). Uygulama ve panel, kaydın nerede olduğunu (telefonda, panelde) dürüstçe göstermeli.
 - Etkinlik adı biçimi: "Nesnelerin İnterneti · 2026-12-08". Saat dilimi Europe/Istanbul. Sınıf (derslik) kodları "B204" gibi, ders kodları "BM305" gibi.
 - Panel çoğunlukla kürsüdeki dizüstünden açılır. Öğretmen ders sırasında telefonundan da bakabilir.
 - Uygulama kapıda, ayakta, tek elle ve kalabalıkta kullanılır.
@@ -56,14 +56,14 @@ Yoklamanın kanıtı sınıfta olmaktır: telefon, sınıftaki cihazın WiFi men
 ## Capabilities and Constraints
 
 - Teknik tasarımın tamamı: `PROJE.md`.
-- Cihazın ağına aynı anda ~8–10 telefon bağlanabilir. Bu yüzden telefon bağlanır, kaydı bırakır ve ağdan düşürülür. O derste tekrar bağlanamaz.
+- Cihazın ağına aynı anda ~8–10 telefon bağlanabilir. Bu yüzden telefon bağlanır, makbuzunu alır ve ayrılır. Makbuz almadan bekleyen telefon ağdan düşürülür.
 - Daha önce eşleşmiş telefon birkaç saniyede yoklama verir (hızlı yol).
 - Panel rolleri: admin (sistemin tamamı), kurum yöneticisi, bölüm yöneticisi, öğretmen, danışman. Teknik karşılıkları `admin`, `inst_admin`, `dept_admin`, `instructor`, `advisor`. Bir kişinin birden çok rolü olabilir (PROJE.md §3.5, §4).
 - Öğrenci kimliği telefona bağlıdır, bir öğrencinin birden fazla telefonu olabilir. Şimdilik öğrencinin yazdığı numara doğrulanmadan kabul edilir (PROJE.md K1).
 - Uygulama cihaza WiFi ile bağlanır. Cihazların sınıfı, ağ adı ve şifresi panelden ayarlanır, uygulamada kayıtlıdır (PROJE.md K14).
 - Bir cihaz ~80 kişiye kadar önerilir. Gereken cihaz sayısı sınıfın kapasitesinden ve dersin öğrenci sayısından hesaplanır (ör. Amfi 1'de 142 öğrencili BM101 için 2 cihaz). Ayrıntı: PROJE.md §3.5.
 - Panelin açılış ekranı: bugünkü dersler ve açık olan dersin canlı yoklaması (kullanıcı kararı).
-- KVKK: şimdilik ders projesi olduğu için ertelendi (PROJE.md K11). Yine de sınıftaki cihaz ad ve numara görmez, yalnızca opak öğrenci kimliği bilir.
+- KVKK: şimdilik ders projesi olduğu için ertelendi (PROJE.md K11). Yine de sınıftaki cihaz hiçbir öğrenci verisi görmez: liste, ad ve numara cihaza inmez.
 - Dil: Türkçe birincil. Öğrenci uygulamasında İngilizce de var (uluslararası öğrenciler).
 - Uygulamanın cihaza bağlanması ve yoklama protokolü: PROJE.md §3.3. Captive portal yok.
 - Kararlar ve kalan açık konular: PROJE.md §10. Onay bekleyen öneriler: okul ağı türü (K3), OLED (K4), firmware çatısı (K5), panel çatısı (K6), cihazın sınıfa sabit olması (K7), ölçek (K8), ağ şifresi (K9), uygulamasız web yedeği (K13).
@@ -81,6 +81,6 @@ Yoklamanın kanıtı sınıfta olmaktır: telefon, sınıftaki cihazın WiFi men
 ## Product Principles
 
 1. **Derste olmak yeter.** Öğrenciden istenen adım en aza iner.
-2. **Durum her zaman dürüst.** Kaydın nerede olduğu (telefonda, cihazda, bulutta) her an belli.
+2. **Durum her zaman dürüst.** Kaydın nerede olduğu (telefonda, panelde) her an belli.
 3. **Öğretmenin dikkati derste kalır.** Panel tek bakışta "kaç kişi var, kim yok" der.
 4. **Kişisel veri en az düzeyde tutulur.**
