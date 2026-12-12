@@ -1,6 +1,6 @@
 # burda — ESP32 ile WiFi üzerinden yoklama
 
-> Durum: **Faz 1 başladı** (firmware makbuz protokolü: `firmware/`) · Son güncelleme: 2026-12-12 · Ürün kararları: `PRODUCT.md` · Arayüz: `design/index.html`, `DESIGN.md`
+> Durum: **Faz 1 ve 2 sürüyor** (makbuz: `firmware/`, `app/`; `submitCheckin`: `firebase/`) · Son güncelleme: 2026-12-12 · Ürün kararları: `PRODUCT.md` · Arayüz: `design/index.html`, `DESIGN.md`
 
 ## 1. Özet
 
@@ -120,7 +120,7 @@ Backend'de (internet varken, Firebase Auth ile)
 - **Anahtar cihazdan çıkmaz.** `K_cihaz` yalnızca cihazın NVS'inde ve backend'de (`deviceSecrets`) durur. Telefona verilen, o telefona bağlı bir makbuzdur. Herkese aynı anahtar verilseydi ilk gelen onu paylaşır, sınıf dışından yoklama verilirdi.
 - **Makbuz telefona bağlıdır.** İçindeki `phoneSig`, cihazın nonce'unu ve saatini telefonun gizli anahtarıyla imzalar. Başka bir öğrencinin hesabından gönderilen makbuzu backend reddeder, çünkü imza o öğrencinin telefon anahtarlarından biriyle doğrulanmaz.
 - **Cihaz imza doğrulamaz.** Faz 0'da ESP32-S3'te ECDSA doğrulaması ~242 ms sürdü (R1). Doğrulama backend'e taşındı, cihazın makbuz başına işi bir HMAC'tir.
-- **Backend doğrulama sırası** (`submitCheckin`): makbuz biçimi ve sürümü → cihaz etkin mi, etkinliğin `deviceIds` listesinde mi → makbuzdaki `kv` sürümüyle `K_ders` türetilir, `tag` sabit zamanlı karşılaştırılır → `phoneKeyId` bu öğrencinin kaldırılmamış telefonlarından biri mi → `phoneSig` doğrulanır → `deviceTime` etkinlik penceresinde mi (`startAt − openBeforeMin` ile `endAt`), `timeSource` geçerli mi → makbuz 48 saatten eski değil mi → kayıt yazılır. Biri tutmazsa sebep uygulamaya döner.
+- **Backend doğrulama sırası** (`submitCheckin`): makbuz biçimi ve sürümü → cihaz etkin mi, etkinliğin `deviceIds` listesinde mi → makbuzdaki `kv` sürümüyle `K_ders` türetilir, `tag` sabit zamanlı karşılaştırılır → `phoneKeyId` bu öğrencinin kaldırılmamış telefonlarından biri mi → `phoneSig` doğrulanır → `deviceTime` etkinlik penceresinde mi (`startAt − openBeforeMin` ile `endAt`), `timeSource` geçerli mi → makbuz 48 saatten eski değil mi → kayıt yazılır. Biri tutmazsa sebep uygulamaya döner (`details.reason`): `auth`, `role`, `format:<alan>`, `expired`, `clock` (cihaz saati 5 dk'dan fazla ileride), `device`, `event`, `key`, `tag`, `phone`, `sig`, `window`. Uygulama bunları Türkçeye çevirir.
 - **Sonuç:** öğrenci listede yoksa kayıt yine yazılır, `unlisted` döner, uygulama *Listede yok* ekranını gösterir. Aynı öğrencinin ikinci makbuzu (ikinci deneme ya da iki cihazlı sınıf) `already` alır: *"Zaten kayıtlısın (10:02)"*.
 - **Makbuz 48 saat geçerlidir** (`deviceTime`'dan itibaren). Uygulama bekleyen makbuzu internet gelince kendiliğinden gönderir. Kaydın yolculuğu: **telefonda** (makbuz alındı, gönderilmedi) → **panelde** (backend onayladı). Süresi dolmak üzere olan makbuz için uygulama uyarır.
 - Cihaz dolu (10 bağlantı) ya da bulunamazsa uygulama kısa, rastgele beklemelerle birkaç kez dener. Olmazsa *Bağlanamadı* ekranı sorunu adıyla söyler. *Öğretmene bildir* ekranında öğrenci ne olduğunu seçer (sınıftayım, bağlanamadım; kaydım yanlış görünüyor; mazeretim var) ve isteğe bağlı not yazar. İstek internet gelince panele düşer, öğretim elemanı yoklama listesinden düzeltir. Mazeret seçeneği belge almaz, öğrenciyi bölümüne yönlendirir.
@@ -193,7 +193,8 @@ institutions/{inst}/
   devices/{deviceUid}                   { name: "burda-B204", roomId, ssid, enabled, disabledAt?,
                                           keyVersion, lastSeenAt, lastSyncAt, issued, connected,
                                           rssi, clockOk, fw, targetFw }
-                                          // deviceUid = cihazın Auth uid'i
+                                          // deviceUid = cihazın Auth uid'i = makbuzdaki deviceId
+                                          // (provisionDevice Auth hesabını bu kimlikle açar)
   deviceSecrets/{deviceUid}             { key, version, createdAt }
                                           // K_cihaz. Kurallar her istemciyi reddeder, yalnızca Functions okur
   network/current                       { term, aps: [{ deviceId, ssid, psk, roomId, roomCode }] }
