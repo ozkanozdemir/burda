@@ -415,3 +415,20 @@ Stream<EventView?> watchEventView(String id) {
   );
   return c.stream;
 }
+
+/// Kurumun cihazları (bizim standart: burda-###), numaraya göre. Devre dışı olanlar listelenmez.
+/// Ağ adı ve sabit şifre veritabanındadır; şifreyi bilet (deviceTicket) getirir.
+Stream<List<Doc>> watchDevices() => _inst
+    .collection('devices')
+    .orderBy('no')
+    .snapshots()
+    .map(
+      (s) => s.docs
+          .map(_doc)
+          .where(
+            (d) =>
+                d['enabled'] != false &&
+                RegExp(r'^burda-\d{3}$').hasMatch('${d['ssid']}'),
+          )
+          .toList(),
+    );

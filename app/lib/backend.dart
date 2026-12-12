@@ -235,3 +235,18 @@ Future<Map<String, dynamic>> deviceTicket(String eventId, int deviceNo) =>
       'eventId': eventId,
       'deviceNo': deviceNo,
     });
+
+/// Yükleme onayı: cihazın imzalı onayını (POST /api/event cevabındaki proof) backend'e verir; cihaz ancak bundan
+/// sonra oturuma eklenir ve öğrencinin düğmesi açılır. Cevap: { deviceIds }.
+Future<Map<String, dynamic>> deviceLoaded({
+  required String eventId,
+  required String deviceId,
+  required int issuedAt,
+  required String proof,
+}) => _call('deviceLoaded', {
+  'inst': institution,
+  'eventId': eventId,
+  'deviceId': deviceId,
+  'issuedAt': issuedAt,
+  'proof': proof,
+});

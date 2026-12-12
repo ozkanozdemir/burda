@@ -228,8 +228,57 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Bekleyen makbuzları gönderir. İlk geçici hatada durur, makbuzlar telefonda kalır.
+  /// Cihaza yüklenmiş ama backend'e henüz bildirilmemiş onaylar (öğretmen; internet yokken).
+  static const _kLoads = 'pendingLoads';
+
+  Future<List<Map<String, dynamic>>> pendingLoads() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_kLoads);
+    return raw == null
+        ? []
+        : (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> _saveLoads(List<Map<String, dynamic>> l) async =>
+      (await SharedPreferences.getInstance()).setString(_kLoads, jsonEncode(l));
+
+  /// Onayı backend'e verir (deviceLoaded). Geçici hatada (ağ) telefonda saklar, sonra [flush] gönderir.
+  /// true: kaydedildi; false: bekliyor. Kesin ret (proof, ended…) hata fırlatır.
+  Future<bool> confirmLoad(Map<String, dynamic> load) async {
+    try {
+      await backend.deviceLoaded(
+        eventId: load['eventId'] as String,
+        deviceId: load['deviceId'] as String,
+        issuedAt: load['issuedAt'] as int,
+        proof: load['proof'] as String,
+      );
+      final l = (await pendingLoads())
+        ..removeWhere((x) => x['proof'] == load['proof']);
+      await _saveLoads(l);
+      return true;
+    } on backend.CallError catch (e) {
+      if (!e.retry) {
+        final l = (await pendingLoads())
+          ..removeWhere((x) => x['proof'] == load['proof']);
+        await _saveLoads(l);
+        rethrow;
+      }
+      final l = await pendingLoads();
+      if (!l.any((x) => x['proof'] == load['proof'])) {
+        await _saveLoads([...l, load]);
+      }
+      return false;
+    }
+  }
+
+  /// Bekleyen makbuzları ve yükleme onaylarını gönderir. İlk geçici hatada durur, telefonda kalırlar.
   Future<void> flush() async {
+    for (final load in await pendingLoads()) {
+      try {
+        if (!await confirmLoad(load)) break;
+      } catch (_) {
+        // kesin ret: listeden çıktı
+      }
+    }
     if (_flushing || backend.user == null) return;
     final list = await Receipts.all();
     if (list.isEmpty) return;

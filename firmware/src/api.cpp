@@ -268,6 +268,8 @@ esp_err_t onEvent(httpd_req_t *req) {
   d["eventId"] = settings.eventId;
   d["startAt"] = settings.eventStart;
   d["endAt"] = settings.eventEnd;
+  d["issuedAt"] = settings.ticketAt;
+  d["proof"] = token::loadProof(settings.deviceId, settings.eventId, settings.ticketAt);
   return send(req, "200 OK", d);
 }
 

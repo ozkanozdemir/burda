@@ -2,13 +2,16 @@
 // Cihaz sınıfa bağlı değil: IT her cihaza numara verir (etiket ve ağ adı burda-007). Öğretmen dersten önce bir cihaz
 // alır, açar, uygulamada dersini ve etiketteki numarayı seçer. Cihazın interneti yok; telefon internetteyken
 // deviceTicket'tan imzalı oturum bilgisini (bilet) alır, cihazın ağına geçip POST /api/event ile verir.
-// Cihaz bileti kendi anahtarıyla doğrular. Cihaz oturuma bilet verilirken eklenir (deviceIds; submitCheckin buna bakar).
-//   msg = "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"   (saatler epoch ms)
-//   tag = base64(HMAC-SHA256(K_cihaz, msg))
-// "evt1|" öneki makbuzdaki K_ders türetmesinden ("event|" + eventId) ayrıdır; biri diğerinin yerine geçemez.
+// Cihaz bileti kendi anahtarıyla doğrular ve kabul edince imzalı bir onay (proof) döner. Telefon internete dönünce onayı
+// deviceLoaded'a verir; backend imzayı doğrular ve cihazı ancak o zaman oturuma ekler (deviceIds; submitCheckin buna
+// bakar, öğrencinin düğmesi buna göre açılır). Bilet almak oturuma bir şey yazmaz.
+//   bilet: msg = "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"   (saatler epoch ms)
+//          tag = base64(HMAC-SHA256(K_cihaz, msg))
+//   onay:  proof = base64(HMAC-SHA256(K_cihaz, "ok1|kv|deviceId|eventId|issuedAt"))
+// "evt1|" ve "ok1|" önekleri makbuzdaki K_ders türetmesinden ("event|" + eventId) ve birbirinden ayrıdır.
 // firmware/src/token.cpp aynı tanımı kullanır.
 
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 
@@ -48,6 +51,11 @@ export interface TodayEvent {
   openAt: number;
   /** Bu oturuma yüklenmiş cihazlar. */
   devices: DeviceNet[];
+}
+
+/** Cihazın yükleme onayı: biletin issuedAt'iyle, cihazın güncel anahtarıyla. */
+export function loadProof(deviceKey: Buffer, p: { kv: number; deviceId: string; eventId: string; issuedAt: number }): string {
+  return createHmac('sha256', deviceKey).update(['ok1', p.kv, p.deviceId, p.eventId, p.issuedAt].join('|')).digest('base64');
 }
 
 export function ticketTag(deviceKey: Buffer, t: Omit<Ticket, 'tag' | 'v'>): string {
@@ -170,8 +178,9 @@ export async function todayCore(
 
 /**
  * Öğretmenin "Cihaza yükle"si. İstek: { inst, eventId, deviceNo } (deviceNo: cihazın etiketindeki IT numarası).
- * Cihazı oturuma ekler (deviceIds) ve bilet döner: { eventId, device: { deviceId, no, ssid, psk }, ticket }.
- * Uygulama bileti yüklemeden hemen önce ister; cihaz 15 dakikadan eski bileti kabul etmez.
+ * Bilet döner: { eventId, device: { deviceId, no, ssid, psk }, ticket }. Oturuma bir şey yazmaz; cihaz oturuma
+ * yükleme onaylanınca (deviceLoaded) eklenir. Uygulama bileti yüklemeden hemen önce ister; cihaz 15 dakikadan eski
+ * bileti kabul etmez.
  */
 export async function deviceTicketCore(
   db: Firestore,
@@ -202,10 +211,56 @@ export async function deviceTicketCore(
   const key = Buffer.from(String(secret?.key ?? ''), 'base64');
   if (key.length !== 32 || !Number.isInteger(secret?.version)) throw new ApiError('key', 'failed-precondition');
 
-  // Kalabalık sınıfta öğretmen iki cihaz yükleyebilir: eklenir, öncekinin yerine geçmez.
-  await eventRef.update({ deviceIds: FieldValue.arrayUnion(dev.id), devicesLoadedBy: caller.uid, devicesLoadedAt: Timestamp.fromMillis(now) });
-
   const t = { kv: secret!.version as number, deviceId: dev.id, eventId: eventSnap.id, startAt: ms(e.startAt)!, endAt: ms(e.endAt)!, issuedAt: now };
   const net = (await nets(instRef, [dev.id])).get(dev.id)!;
   return { eventId: eventSnap.id, device: plain(net), ticket: { v: 1, ...t, tag: ticketTag(key, t) } };
+}
+
+/** Onayın en çok bu kadar eski bilete ait olabileceği süre: telefon internete dönemezse onay telefonda bekler. */
+export const PROOF_MAX_AGE_MS = 24 * 3600 * 1000;
+
+/**
+ * Yükleme onayı. İstek: { inst, eventId, deviceId, issuedAt, proof } (proof: cihazın POST /api/event cevabı).
+ * Onay cihazın anahtarıyla tutuyorsa cihazı oturuma ekler: { deviceIds }. Kalabalık sınıfta ikinci cihaz da eklenir.
+ */
+export async function deviceLoadedCore(
+  db: Firestore,
+  caller: Caller | undefined,
+  data: unknown,
+  now = Date.now(),
+): Promise<{ deviceIds: string[] }> {
+  if (!caller) throw new ApiError('auth', 'unauthenticated');
+  const d = (data ?? {}) as Record<string, unknown>;
+  const inst = instOf(d);
+  if (!isStaff(caller, inst)) throw new ApiError('role', 'permission-denied');
+  if (typeof d.eventId !== 'string' || !ID.test(d.eventId)) throw new ApiError('format:eventId', 'invalid-argument');
+  if (typeof d.deviceId !== 'string' || !ID.test(d.deviceId)) throw new ApiError('format:deviceId', 'invalid-argument');
+  if (!Number.isSafeInteger(d.issuedAt)) throw new ApiError('format:issuedAt', 'invalid-argument');
+  if (typeof d.proof !== 'string' || d.proof.length !== 44) throw new ApiError('format:proof', 'invalid-argument');
+  const issuedAt = d.issuedAt as number;
+  if (now - issuedAt > PROOF_MAX_AGE_MS || issuedAt - now > 5 * 60_000) throw new ApiError('expired', 'failed-precondition');
+
+  const instRef = db.doc(`institutions/${inst}`);
+  const eventRef = instRef.collection('events').doc(d.eventId);
+  const [eventSnap, devSnap, secretSnap] = await Promise.all([
+    eventRef.get(),
+    instRef.collection('devices').doc(d.deviceId).get(),
+    instRef.collection('deviceSecrets').doc(d.deviceId).get(),
+  ]);
+  const e = eventSnap.data();
+  if (!e) throw new ApiError('event', 'not-found');
+  if (!canLoad(caller, inst, e)) throw new ApiError('role', 'permission-denied');
+  if (e.status === 'cancelled' || (ms(e.endAt) ?? 0) <= now) throw new ApiError('ended', 'failed-precondition');
+  if (!devSnap.exists || devSnap.data()?.enabled === false) throw new ApiError('device', 'failed-precondition');
+  const secret = secretSnap.data();
+  const key = Buffer.from(String(secret?.key ?? ''), 'base64');
+  if (key.length !== 32 || !Number.isInteger(secret?.version)) throw new ApiError('key', 'failed-precondition');
+
+  const want = Buffer.from(loadProof(key, { kv: secret!.version, deviceId: d.deviceId, eventId: d.eventId, issuedAt }), 'base64');
+  const got = Buffer.from(d.proof, 'base64');
+  if (got.length !== want.length || !timingSafeEqual(got, want)) throw new ApiError('proof', 'permission-denied');
+
+  await eventRef.update({ deviceIds: FieldValue.arrayUnion(d.deviceId), devicesLoadedBy: caller.uid, devicesLoadedAt: Timestamp.fromMillis(now) });
+  const after = (await eventRef.get()).data()?.deviceIds;
+  return { deviceIds: list(after) };
 }

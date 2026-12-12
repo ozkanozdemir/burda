@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../backend.dart' as backend;
 import '../device.dart';
-import '../screens/student_today.dart'
-    show Header, StripeNote, StudentToday, askDeviceNo;
+import '../screens/student_today.dart' show Header, StripeNote, StudentToday;
 import '../session.dart';
 import '../ui/reasons.dart';
 import '../ui/theme.dart';
@@ -53,15 +52,14 @@ class _StaffTodayState extends State<StaffToday> {
       events.where((e) => phase(e, _now) == Phase.live).firstOrNull ??
       events.where((e) => phase(e, _now) == Phase.soon).firstOrNull;
 
-  /// Cihaza yükle: etiketteki numara, taze bilet (cihaz oturuma eklenir), cihazın ağında POST /api/event.
+  /// Cihaza yükle: listeden cihaz (veritabanındaki burda-### cihazları), taze bilet (cihaz oturuma eklenir),
+  /// cihazın ağında POST /api/event. Ağ adı ve şifre veritabanından gelir; öğretmen bir şey yazmaz.
   Future<void> _load(Doc e) async {
     final id = e['id'] as String;
-    final no = await askDeviceNo(
+    final no = await pickDevice(
       context,
-      title: 'Hangi cihaz?',
-      text:
-          'IT\'den aldığın cihazı aç ve yanında dur. Etiketindeki numarayı yaz: burda-007 → 7.',
-      initial: _lastNo,
+      loaded: (e['deviceIds'] as List? ?? const []).cast<String>(),
+      last: _lastNo,
     );
     if (no == null || !mounted) return;
     _lastNo = no;
@@ -77,16 +75,51 @@ class _StaffTodayState extends State<StaffToday> {
         pass: (d['psk'] as String?) ?? '',
         ticket: Map<String, dynamic>.from(t['ticket'] as Map),
       );
-      out = r.ok
-          ? (
+      if (!r.ok) {
+        out = (
+          ok: false,
+          text: '$name: ${r.reason != null ? reasonText(r.reason!) : r.error}',
+        );
+      } else if (r.device?['proof'] is! String) {
+        out = (
+          ok: false,
+          text: '$name onay vermedi; cihazın yazılımı eski olabilir.',
+        );
+      } else {
+        // Cihaz kabul etti. Onay backend'e verilince cihaz oturuma eklenir ve öğrencinin düğmesi açılır.
+        // Telefon cihazın ağından birkaç saniyede döner; olmazsa onay telefonda bekler, internet gelince gider.
+        if (mounted) {
+          setState(
+            () => _loadNote[id] = (
               ok: true,
-              text: '$name cihazına yüklendi. Öğrenciler bu cihaza bağlanacak.',
-            )
-          : (
-              ok: false,
-              text:
-                  '$name: ${r.reason != null ? reasonText(r.reason!) : r.error}',
-            );
+              text: '$name cihazına yüklendi. Kaydediliyor…',
+            ),
+          );
+        }
+        final load = {
+          'eventId': id,
+          'deviceId': r.device!['deviceId'],
+          'issuedAt': r.device!['issuedAt'],
+          'proof': r.device!['proof'],
+        };
+        var saved = false;
+        for (final sec in [1, 2, 3, 5, 8]) {
+          await Future.delayed(Duration(seconds: sec));
+          saved = await Session.instance.confirmLoad(load);
+          if (saved) break;
+        }
+        out = saved
+            ? (
+                ok: true,
+                text:
+                    '$name cihazına yüklendi ve kaydedildi. Ders saati gelince öğrenciler bağlanabilir.',
+              )
+            : (
+                ok: true,
+                text:
+                    '$name cihazına yüklendi. İnternet gelince kaydedilecek; öğrenciler o zaman bağlanabilir.',
+              );
+      }
     } catch (err) {
       out = (ok: false, text: errorText(err));
     }
@@ -449,3 +482,136 @@ class _LiveState extends State<_Live> {
     },
   );
 }
+
+/// Cihaz seçimi: kurumun cihazları listelenir (burda-###); öğretmen yanındaki cihaza dokunur.
+Future<int?> pickDevice(
+  BuildContext context, {
+  List<String> loaded = const [],
+  int? last,
+}) => showModalBottomSheet<int>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: Colors.white,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+  ),
+  builder: (ctx) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.of(ctx).size.height * .75,
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 42,
+              height: 5,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: C.line2,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+          Text('Hangi cihaz?', style: t(22, w: FontWeight.w800, ls: -.025)),
+          const SizedBox(height: 6),
+          Text(
+            'IT\'den aldığın cihazı aç ve yanında dur. Etiketindeki adı listeden seç.',
+            style: t(14, c: C.muted),
+          ),
+          const SizedBox(height: 14),
+          Flexible(
+            child: StreamBuilder<List<Doc>>(
+              stream: watchDevices(),
+              builder: (ctx, snap) {
+                if (snap.hasError) {
+                  return Text(
+                    errorText(snap.error!),
+                    style: t(14, w: FontWeight.w700, c: C.bad),
+                  );
+                }
+                final list = snap.data;
+                if (list == null) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (list.isEmpty) {
+                  return Text(
+                    'Kurumda kurulu cihaz yok. Cihazları IT, panelin Cihazlar sayfasından kurar.',
+                    style: t(14, c: C.muted),
+                  );
+                }
+                return ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final d = list[i];
+                    final no = (d['no'] as num).toInt();
+                    final here = loaded.contains(d['id']);
+                    return GestureDetector(
+                      onTap: () => Navigator.pop(ctx, no),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: shadow,
+                          border: Border.all(
+                            color: no == last ? C.brand : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: C.brandS,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              child: const Center(child: DeviceArt(size: 34)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${d['ssid']}',
+                                    style: t(16, w: FontWeight.w800, num: true),
+                                  ),
+                                  Text(
+                                    here
+                                        ? 'Bu derse yüklü'
+                                        : '${no.toString().padLeft(3, '0')} numaralı cihaz',
+                                    style: t(
+                                      12.5,
+                                      w: FontWeight.w600,
+                                      c: here ? C.okInk : C.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const BIcon('chev', color: C.muted),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
+);

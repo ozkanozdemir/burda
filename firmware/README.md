@@ -54,14 +54,14 @@ POST /api/token   (Content-Type: application/json, Content-Length zorunlu)
 POST /api/event   (öğretmenin "Cihaza yükle"si; bileti backend deviceTicket imzalar)
 { "v": 1, "kv": 1, "deviceId": "esp-a1b2c3", "eventId": "bm305-2026-12-15-1000",
   "startAt": 1797310800000, "endAt": 1797317400000, "issuedAt": 1797309000000, "tag": "<base64>" }
-← 200 { "status": "ok", "deviceId", "eventId", "startAt", "endAt" }
+← 200 { "status": "ok", "deviceId", "eventId", "startAt", "endAt", "issuedAt", "proof": "<base64>" }
 ← 4xx/503 { "status": "error", "reason": "json" | "body" | "format…" | "key" | "clock"
             | "device" | "kv" | "tag" | "ended" | "stale" }
 
 GET /api/stats → sayaçlar ve süreler (ms), "issued": makbuz kaydı sayısı
 ```
 
-- **Bilet** (`POST /api/event`): `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`, saatler epoch ms. Cihaz `deviceId`'nin kendisi, `kv`'nin güncel sürüm olduğuna (`device`, `kv`), etikete (`tag`, sabit zamanlı), dersin bitmediğine (`ended`), biletin 15 dakikadan eski ve 5 dakikadan ileri olmadığına (`stale`, `clock`) ve son kabul edilen biletten yeni olduğuna (`stale`; aynı bilet yeniden kabul edilir) bakar. Kabul edilince oturum, saatleri ve biletin zamanı NVS'e yazılır; oturum değiştiyse nonce'lar silinir. Seri `event <id>` hâlâ çalışır (saatleri bilinmez).
+- **Bilet** (`POST /api/event`): `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`, saatler epoch ms. Cihaz `deviceId`'nin kendisi, `kv`'nin güncel sürüm olduğuna (`device`, `kv`), etikete (`tag`, sabit zamanlı), dersin bitmediğine (`ended`), biletin 15 dakikadan eski ve 5 dakikadan ileri olmadığına (`stale`, `clock`) ve son kabul edilen biletten yeni olduğuna (`stale`; aynı bilet yeniden kabul edilir) bakar. Kabul edilince oturum, saatleri ve biletin zamanı NVS'e yazılır; oturum değiştiyse nonce'lar silinir. Cevaptaki `proof = base64(HMAC-SHA256(K_cihaz, "ok1|kv|deviceId|eventId|issuedAt"))` yükleme onayıdır: telefon backend'e (`deviceLoaded`) iletir, backend cihazı ancak bu onay tutarsa oturuma ekler. Seri `event <id>` hâlâ çalışır (saatleri bilinmez).
 
 - **Nonce** tek kullanımlıktır, 30 sn geçerlidir. Cihaz hello anındaki saati ve kaynağını nonce'la birlikte saklar; makbuzdaki `deviceTime` budur.
 - **phoneKeyId:** ham açık anahtarın (65 baytlık X9.63 noktası; Android'in 91 baytlık SPKI'sinin son 65 baytı) SHA-256 özetinin ilk 16 baytı, küçük harf hex. Cihaz yalnızca biçimi kontrol eder.

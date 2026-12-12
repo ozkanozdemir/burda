@@ -13,7 +13,7 @@ import { claimStudentNoCore } from './student.js';
 import { registerPhoneCore, removePhoneCore } from './phone.js';
 import { provisionDeviceCore, unlinkStudentAccountCore } from './admin.js';
 import * as plan from './plan.js';
-import { deviceTicketCore, todayCore } from './ticket.js';
+import { deviceLoadedCore, deviceTicketCore, todayCore } from './ticket.js';
 import { closeDueEvents, summarizeStudent } from './summarize.js';
 
 initializeApp();
@@ -73,10 +73,16 @@ export const provisionDevice = callable((c, d) => provisionDeviceCore(getFiresto
 export const today = callable((c, d) => todayCore(getFirestore(), c, d));
 
 /**
- * Öğretmenin "Cihaza yükle"si: etiketteki numaradaki cihazı oturuma ekler, imzalı bilet döner (src/ticket.ts).
+ * Öğretmenin "Cihaza yükle"si: numaradaki cihaz için imzalı bilet döner, oturuma yazmaz (src/ticket.ts).
  * İstek: { inst, eventId, deviceNo }. Cevap: { eventId, device: { deviceId, no, ssid, psk }, ticket }.
  */
 export const deviceTicket = callable((c, d) => deviceTicketCore(getFirestore(), c, d));
+
+/**
+ * Yükleme onayı: cihazın imzalı onayını doğrular, cihazı oturuma ekler (src/ticket.ts). Öğrencinin düğmesi ancak bundan
+ * sonra açılır. İstek: { inst, eventId, deviceId, issuedAt, proof }. Cevap: { deviceIds }.
+ */
+export const deviceLoaded = callable((c, d) => deviceLoadedCore(getFirestore(), c, d));
 
 /** Hesabı öğrenciden ayırır (yanlış numara). İstek: { inst, sid, uid }. */
 export const unlinkStudentAccount = callable((c, d) => unlinkStudentAccountCore(getFirestore(), getAuth(), c, d));

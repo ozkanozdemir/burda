@@ -89,4 +89,14 @@ bool ticketValid(uint8_t kv, const String &deviceId, const String &eventId, int6
   return diff == 0;
 }
 
+String loadProof(const String &deviceId, const String &eventId, int64_t issuedAt) {
+  if (!hasKey()) return "";
+  char head[24];
+  snprintf(head, sizeof(head), "ok1|%u|", version);
+  String msg = String(head) + deviceId + "|" + eventId + "|" + String((long long)issuedAt);
+  uint8_t t[32];
+  hmac(key, sizeof(key), msg, t);
+  return b64(t, sizeof(t));
+}
+
 }  // namespace token

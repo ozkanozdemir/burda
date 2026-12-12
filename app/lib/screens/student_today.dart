@@ -1,17 +1,20 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../backend.dart' as backend;
+import '../device.dart' show Receipts;
 import '../session.dart';
+import '../student/data.dart' show watchMyAttendance;
 import '../ui/reasons.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'checkin.dart';
 
 // Öğrencinin Bugün ekranı (design/index.html 2): açık ders en üstte, Yoklama ver tek dokunuş.
-// Dersin cihazı öğretmenin yüklediği cihazdır (today); listede olmayan öğrenci etiketteki numarayı yazar.
+// Dersin cihazı öğretmenin yüklediği cihazdır (today); yüklenmeden yoklama verilmez, yüklenince düğme kendiliğinden
+// açılır (oturum Firestore'dan dinlenir). Listede olmayan öğrenci cihazı kurumun cihaz listesinden seçer.
 
 class StudentToday extends StatefulWidget {
   const StudentToday({super.key, this.embedded = false});
@@ -22,18 +25,30 @@ class StudentToday extends StatefulWidget {
   State<StudentToday> createState() => _StudentTodayState();
 }
 
+/// Bu derste yoklama durumu: Firebase'deki kayıttan ya da telefonda bekleyen makbuzdan.
+typedef Taken = ({int at, bool sent, String label});
+
 class _StudentTodayState extends State<StudentToday>
     with WidgetsBindingObserver {
   List<Map<String, dynamic>>? _lessons;
   String? _error;
-  final _taken = <String, int>{};
+  // Kendi yoklama kayıtları (oturum → kayıt), Firestore'dan anlık; öğretmen düzeltirse de görünür.
+  var _att = <String, Map<String, dynamic>>{};
+  StreamSubscription? _attSub;
+  // Gönderilmemiş makbuzlar (internet yokken alınmış).
+  var _pendingRc = <Map<String, dynamic>>[];
   Timer? _tick;
+  StreamSubscription? _watch;
+  String? _watching;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    _attSub = watchMyAttendance().listen((v) {
+      if (mounted) setState(() => _att = v);
+    }, onError: (_) {});
     _tick = Timer.periodic(
       const Duration(seconds: 60),
       (_) => _load(quiet: true),
@@ -44,6 +59,8 @@ class _StudentTodayState extends State<StudentToday>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
+    _watch?.cancel();
+    _attSub?.cancel();
     super.dispose();
   }
 
@@ -53,21 +70,80 @@ class _StudentTodayState extends State<StudentToday>
   }
 
   Future<void> _load({bool quiet = false}) async {
-    final p = await SharedPreferences.getInstance();
+    _pendingRc = await Receipts.all();
     try {
       final r = await backend.today();
       if (!mounted) return;
       setState(() {
         _lessons = r.attend;
         _error = null;
-        for (final l in r.attend) {
-          final at = p.getInt('taken.${l['id']}');
-          if (at != null) _taken[l['id'] as String] = at;
-        }
       });
+      _follow(_hero);
     } catch (e) {
       if (mounted && !quiet) setState(() => _error = errorText(e));
     }
+  }
+
+  /// Açık dersin oturumunu dinler: öğretmen cihaza yükleyince (deviceIds) liste yenilenir, düğme açılır.
+  void _follow(Map<String, dynamic>? hero) {
+    final id = hero?['id'] as String?;
+    if (id == _watching) return;
+    _watch?.cancel();
+    _watching = id;
+    if (id == null) return;
+    var first = true;
+    _watch = FirebaseFirestore.instance
+        .collection('institutions')
+        .doc(backend.institution)
+        .collection('events')
+        .doc(id)
+        .snapshots()
+        .listen((d) {
+          final now = (d.data()?['deviceIds'] as List? ?? const []).join(',');
+          final had = ((_hero?['devices'] as List?) ?? const [])
+              .map((x) => x['deviceId'])
+              .join(',');
+          if (!first && now != had) _load(quiet: true);
+          first = false;
+        }, onError: (_) {});
+  }
+
+  int _ms(Object? t) =>
+      t is Timestamp ? t.millisecondsSinceEpoch : (t is int ? t : 0);
+
+  /// Kayıt makbuzla geldiyse "alındı"; öğretmen elle Burda/Geç/Mazeretli yaptıysa "öğretmen işaretledi";
+  /// Gelmedi ise yok. Kayıt yoksa ama makbuz telefondaysa "telefonda".
+  Taken? _takenOf(String eventId) {
+    final a = _att[eventId];
+    if (a != null) {
+      final st = a['status'];
+      if (st == 'absent') return null;
+      if (a['deviceTime'] != null) {
+        return (
+          at: _ms(a['deviceTime']),
+          sent: true,
+          label: st == 'late' ? 'Yoklaman alındı (geç)' : 'Yoklaman alındı',
+        );
+      }
+      if (st == 'present' || st == 'late' || st == 'excused') {
+        return (
+          at: _ms(a['editedAt']),
+          sent: true,
+          label: st == 'excused'
+              ? 'Mazeretli işaretlendi'
+              : 'Öğretmen işaretledi',
+        );
+      }
+    }
+    final rc = _pendingRc.where((r) => r['eventId'] == eventId).firstOrNull;
+    if (rc != null) {
+      return (
+        at: rc['deviceTime'] as int,
+        sent: false,
+        label: 'Makbuzun telefonda',
+      );
+    }
+    return null;
   }
 
   Map<String, dynamic>? get _hero {
@@ -86,16 +162,7 @@ class _StudentTodayState extends State<StudentToday>
 
   Future<void> _checkin(Map<String, dynamic> e) async {
     final devices = (e['devices'] as List).cast<Map>();
-    if (devices.isEmpty) {
-      final no = await askDeviceNo(
-        context,
-        title: 'Öğretmen dersi henüz bir cihaza yüklemedi',
-        text:
-            'Cihazın numarasını biliyorsan yaz (etikette yazar: burda-007 → 7).',
-      );
-      if (no == null || !mounted) return;
-      return _byNumber(no, title: _title(e), room: e['roomId'] as String?);
-    }
+    if (devices.isEmpty) return; // öğretmen yükleyene kadar düğme kapalı
     final d = devices.first;
     await _run(
       Target(
@@ -131,11 +198,10 @@ class _StudentTodayState extends State<StudentToday>
   }
 
   Future<void> _run(Target target) async {
-    final r = await showCheckin(context, target);
-    if (r == null || !mounted) return;
-    final p = await SharedPreferences.getInstance();
-    await p.setInt('taken.${r.eventId}', r.at);
-    setState(() => _taken[r.eventId] = r.at);
+    await showCheckin(context, target);
+    // Kayıt Firestore'dan gelir; gönderilemediyse makbuz telefonda bekler.
+    final rc = await Receipts.all();
+    if (mounted) setState(() => _pendingRc = rc);
   }
 
   void _toast(String s) =>
@@ -161,19 +227,14 @@ class _StudentTodayState extends State<StudentToday>
       if (_lessons != null && hero == null)
         _EmptyHero(
           onNumber: () async {
-            final no = await askDeviceNo(
-              context,
-              title: 'Cihaz numarasıyla yoklama ver',
-              text:
-                  'Bugün listende ders yoksa (başka bölümden geldiysen) sınıftaki cihazın numarasını yaz.',
-            );
+            final no = await pickNetwork(context);
             if (no != null) await _byNumber(no);
           },
         ),
       if (hero != null)
         _Hero(
           lesson: hero,
-          taken: _taken[hero['id']],
+          taken: _takenOf(hero['id'] as String),
           onCheckin: () => _checkin(hero),
         ),
       if (s.pending > 0)
@@ -182,18 +243,14 @@ class _StudentTodayState extends State<StudentToday>
         ),
       if (others.isNotEmpty) ...[
         Text('Bugün', style: t(15, w: FontWeight.w800, ls: -.01)),
-        for (final e in others) _LessonRow(lesson: e, taken: _taken[e['id']]),
+        for (final e in others)
+          _LessonRow(lesson: e, taken: _takenOf(e['id'] as String)),
       ],
       if (hero != null)
         Center(
           child: TextButton(
             onPressed: () async {
-              final no = await askDeviceNo(
-                context,
-                title: 'Cihaz numarasıyla yoklama ver',
-                text:
-                    'Listede olmadığın bir derse girdiysen sınıftaki cihazın numarasını yaz.',
-              );
+              final no = await pickNetwork(context);
               if (no != null) await _byNumber(no);
             },
             child: Text(
@@ -277,7 +334,7 @@ class _Hero extends StatelessWidget {
     required this.onCheckin,
   });
   final Map<String, dynamic> lesson;
-  final int? taken;
+  final Taken? taken;
   final VoidCallback onCheckin;
 
   @override
@@ -377,12 +434,22 @@ class _Hero extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const BIcon('wave', size: 18, color: Colors.white),
+                    BIcon(
+                      taken == null
+                          ? 'wave'
+                          : (taken!.sent ? 'cloud' : 'cloudoff'),
+                      size: 18,
+                      color: Colors.white,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        devices.isEmpty
-                            ? 'Öğretmen dersi henüz bir cihaza yüklemedi'
+                        taken != null
+                            ? (taken!.sent
+                                  ? 'Kaydın panelde; öğretmen seni listede görüyor'
+                                  : 'İnternet gelince kendiliğinden gönderilir')
+                            : devices.isEmpty
+                            ? 'Öğretmen dersi cihaza yükleyince açılır'
                             : '${devices.map((d) => d['ssid']).join(', ')} bu derste',
                         style: t(13.5, w: FontWeight.w600, c: Colors.white),
                       ),
@@ -403,15 +470,19 @@ class _Hero extends StatelessWidget {
                         Container(
                           width: 42,
                           height: 42,
-                          decoration: const BoxDecoration(
-                            color: C.ok,
+                          decoration: BoxDecoration(
+                            color: taken!.sent ? C.ok : C.warn,
                             shape: BoxShape.circle,
                           ),
-                          child: const BIcon('check', size: 20, stroke: 2.6),
+                          child: BIcon(
+                            taken!.sent ? 'check' : 'phone',
+                            size: 20,
+                            stroke: 2.6,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          'Yoklaman alındı · ${hm(taken!)}',
+                          '${taken!.label} · ${hm(taken!.at)}',
                           style: t(
                             15,
                             w: FontWeight.w700,
@@ -424,11 +495,34 @@ class _Hero extends StatelessWidget {
                   )
                 else
                   _Cta(
-                    enabled: open,
+                    enabled: open && devices.isNotEmpty,
                     onTap: onCheckin,
                     label: open
-                        ? 'Yoklama ver'
-                        : '${hm(lesson['openAt'] as int)}\'de açılır',
+                        ? Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: 'burda',
+                                  style: script(34, c: C.brandD),
+                                ),
+                                TextSpan(
+                                  text: '!',
+                                  style: script(34, c: C.bad),
+                                ),
+                              ],
+                            ),
+                            semanticsLabel: 'burda! Yoklama ver',
+                          )
+                        : Text(
+                            '${hm(lesson['openAt'] as int)}\'de açılır',
+                            style: t(
+                              17,
+                              w: FontWeight.w800,
+                              c: C.brandD,
+                              ls: -.01,
+                              num: true,
+                            ),
+                          ),
                   ),
               ],
             ),
@@ -458,7 +552,7 @@ class _Cta extends StatelessWidget {
   const _Cta({required this.enabled, required this.onTap, required this.label});
   final bool enabled;
   final VoidCallback onTap;
-  final String label;
+  final Widget label;
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -466,7 +560,7 @@ class _Cta extends StatelessWidget {
     child: GestureDetector(
       onTap: enabled ? onTap : null,
       child: Opacity(
-        opacity: enabled ? 1 : .75,
+        opacity: enabled ? 1 : .55,
         child: Container(
           height: 58,
           padding: const EdgeInsets.fromLTRB(22, 6, 6, 6),
@@ -477,16 +571,7 @@ class _Cta extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  style: t(
-                    17,
-                    w: FontWeight.w800,
-                    c: C.brandD,
-                    ls: -.01,
-                    num: true,
-                  ),
-                ),
+                child: Align(alignment: Alignment.centerLeft, child: label),
               ),
               Container(
                 width: 46,
@@ -527,7 +612,7 @@ class _EmptyHero extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         BButton(
-          'Cihaz numarasıyla yoklama ver',
+          'Sınıftaki cihazı seç',
           kind: BKind.ghost,
           icon: 'device',
           small: true,
@@ -541,7 +626,7 @@ class _EmptyHero extends StatelessWidget {
 class _LessonRow extends StatelessWidget {
   const _LessonRow({required this.lesson, this.taken});
   final Map<String, dynamic> lesson;
-  final int? taken;
+  final Taken? taken;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
@@ -622,68 +707,127 @@ class StripeNote extends StatelessWidget {
   );
 }
 
-/// Cihaz numarası sorar (etiket: burda-007 → 7).
-Future<int?> askDeviceNo(
-  BuildContext context, {
-  required String title,
-  required String text,
-  int? initial,
-}) async {
-  final c = TextEditingController(text: initial?.toString() ?? '');
-  final no = await showModalBottomSheet<int>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+/// Listede olmayan öğrenci için cihaz seçimi: kurumun cihazları (network/current, bizim standart burda-###).
+/// Seçilen cihazın numarası döner; ağ adı ve şifresi veritabanından gelir, öğrenci bir şey yazmaz.
+Future<int?> pickNetwork(BuildContext context) => showModalBottomSheet<int>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: Colors.white,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+  ),
+  builder: (ctx) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.of(ctx).size.height * .75,
     ),
-    builder: (ctx) {
-      void done() => Navigator.pop(ctx, int.tryParse(c.text.trim()));
-      return Padding(
-        padding: EdgeInsets.fromLTRB(
-          22,
-          18,
-          22,
-          22 + MediaQuery.of(ctx).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: t(22, w: FontWeight.w800, ls: -.025)),
-            const SizedBox(height: 6),
-            Text(text, style: t(14, c: C.muted)),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16, right: 8),
-                  child: Text(
-                    'burda-',
-                    style: t(26, w: FontWeight.w800, c: C.muted),
-                  ),
-                ),
-                Expanded(
-                  child: AppField(
-                    label: 'Cihaz numarası',
-                    controller: c,
-                    big: true,
-                    keyboard: TextInputType.number,
-                    onSubmitted: (_) => done(),
-                  ),
-                ),
-              ],
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 42,
+              height: 5,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: C.line2,
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: BButton('Devam', trailing: 'arrow', onPressed: done),
+          ),
+          Text('Sınıftaki cihaz', style: t(22, w: FontWeight.w800, ls: -.025)),
+          const SizedBox(height: 6),
+          Text(
+            'Listende olmadığın bir derse girdiysen sınıftaki cihazı seç. Adı cihazın etiketinde yazar.',
+            style: t(14, c: C.muted),
+          ),
+          const SizedBox(height: 14),
+          Flexible(
+            child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('institutions')
+                  .doc(backend.institution)
+                  .collection('network')
+                  .doc('current')
+                  .snapshots(),
+              builder: (ctx, snap) {
+                if (snap.hasError) {
+                  return Text(
+                    errorText(snap.error!),
+                    style: t(14, w: FontWeight.w700, c: C.bad),
+                  );
+                }
+                if (!snap.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final aps =
+                    ((snap.data!.data()?['aps'] as List?) ?? const [])
+                        .cast<Map>()
+                        .where(
+                          (a) =>
+                              a['no'] is num &&
+                              RegExp(r'^burda-\d{3}$').hasMatch('${a['ssid']}'),
+                        )
+                        .toList()
+                      ..sort(
+                        (a, b) => (a['no'] as num).compareTo(b['no'] as num),
+                      );
+                if (aps.isEmpty) {
+                  return Text(
+                    'Kurumda kurulu cihaz yok.',
+                    style: t(14, c: C.muted),
+                  );
+                }
+                return ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: aps.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final a = aps[i];
+                    return GestureDetector(
+                      onTap: () => Navigator.pop(ctx, (a['no'] as num).toInt()),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: shadow,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: C.brandS,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              child: const Center(child: DeviceArt(size: 34)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                '${a['ssid']}',
+                                style: t(16, w: FontWeight.w800, num: true),
+                              ),
+                            ),
+                            const BIcon('chev', color: C.muted),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
             ),
-          ],
-        ),
-      );
-    },
-  );
-  return no != null && no >= 1 && no <= 999 ? no : null;
-}
+          ),
+        ],
+      ),
+    ),
+  ),
+);

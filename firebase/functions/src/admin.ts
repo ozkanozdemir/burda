@@ -50,7 +50,7 @@ export interface ProvisionResult {
 export const ssidOf = (no: number) => `burda-${String(no).padStart(3, '0')}`;
 
 /**
- * İstek: { inst, deviceId, key (base64, 32 bayt, cihazın `key new` çıktısı), kv, no (IT numarası, 1–999) }.
+ * İstek: { inst, deviceId, key (base64, 32 bayt, cihazın `key new` çıktısı), kv, no (IT numarası, 1–999), psk? (ağ şifresi, sabit) }.
  * Panel anahtarı yalnızca aktarır, saklamaz (PROJE.md §8).
  */
 export async function provisionDeviceCore(
@@ -66,6 +66,8 @@ export async function provisionDeviceCore(
   const deviceId = str(d, 'deviceId', DEVICE_ID);
   const no = d.no;
   if (!Number.isInteger(no) || (no as number) < 1 || (no as number) > 999) throw new ApiError('format:no', 'invalid-argument');
+  // WPA2 şifresi 8–63 yazdırılabilir ASCII karakter.
+  if (d.psk !== undefined && (typeof d.psk !== 'string' || !/^[\x20-\x7E]{8,63}$/.test(d.psk))) throw new ApiError('format:psk', 'invalid-argument');
   const key = typeof d.key === 'string' ? Buffer.from(d.key, 'base64') : Buffer.alloc(0);
   if (key.length !== 32 || key.toString('base64') !== d.key) throw new ApiError('format:key', 'invalid-argument');
   const kv = d.kv;
@@ -97,8 +99,10 @@ export async function provisionDeviceCore(
     status = 'rekeyed';
   }
 
-  // Yoklama ağının şifresi: kurumun kullanıcıları network/current'tan indirir (K14). Yeniden kurulumda yenilenir.
-  const psk = randomBytes(9).toString('base64url');
+  // Yoklama ağının şifresi sabittir ve veritabanında durur (network/current; uygulamalar oradan alır, K14).
+  // İstekte verilirse o, yoksa cihazın kayıtlı şifresi korunur; hiç yoksa bir kez üretilir.
+  const old = ((network.data()?.aps ?? []) as Record<string, unknown>[]).find((a) => a.deviceId === deviceId);
+  const psk = typeof d.psk === 'string' ? d.psk : typeof old?.psk === 'string' ? old.psk : randomBytes(9).toString('base64url');
   const aps = ((network.data()?.aps ?? []) as Record<string, unknown>[]).filter((a) => a.deviceId !== deviceId);
   aps.push({ deviceId, no, ssid, psk });
 

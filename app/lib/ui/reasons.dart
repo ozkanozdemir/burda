@@ -34,6 +34,7 @@ const reasons = {
   'stale': 'Bilet eskidi ya da daha yenisi yüklenmiş; tekrar dene',
   'kv': 'Cihazın anahtarı yenilenmiş; cihaz yeniden kurulmalı',
   'device-no': 'Bu numarada cihaz yok; etiketteki numarayı kontrol et',
+  'proof': 'Cihazın onayı tutmuyor; tekrar yükle',
   'format:deviceNo': 'Cihaz numarası 1 ile 999 arasında olmalı',
 };
 

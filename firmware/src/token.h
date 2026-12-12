@@ -23,4 +23,8 @@ String tag(const String &deviceId, const String &eventId, const String &nonce, i
 bool ticketValid(uint8_t kv, const String &deviceId, const String &eventId, int64_t startAt, int64_t endAt,
                  int64_t issuedAt, const char *tagB64);
 
+// Yükleme onayı: bilet kabul edilince telefona verilir, telefon backend'e (deviceLoaded) iletir; backend cihazı ancak
+// bu onay tutarsa oturuma ekler. proof = base64(HMAC-SHA256(K_cihaz, "ok1|kv|deviceId|eventId|issuedAt")).
+String loadProof(const String &deviceId, const String &eventId, int64_t issuedAt);
+
 }  // namespace token

@@ -1,4 +1,4 @@
-// today ve deviceTicket'ı Firestore emulator'üne karşı dener.   npm run test:emulator
+// today, deviceTicket ve deviceLoaded'ı Firestore emulator'üne karşı dener.   npm run test:emulator
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { before, beforeEach, describe, it } from 'node:test';
@@ -7,7 +7,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 
 import type { Caller } from '../checkin.js';
-import { deviceTicketCore, ticketTag, todayCore } from '../ticket.js';
+import { deviceLoadedCore, deviceTicketCore, loadProof, ticketTag, todayCore } from '../ticket.js';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 const PROJECT = 'demo-ticket';
@@ -87,7 +87,12 @@ describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATO
     await rejects(todayCore(db, veli, { inst: INST, deviceNo: 'yedi' }, NOW), 'format:deviceNo');
   });
 
-  it('deviceTicket: numaradaki cihazı oturuma ekler, imzalı bilet verir; öğrenci cihazın ağını öğrenir', async () => {
+  const loaded = (c: Caller | undefined, eventId: string, over: Record<string, unknown> = {}, now = NOW + 60_000) => {
+    const p = { deviceId: 'esp-7', eventId, issuedAt: NOW };
+    return deviceLoadedCore(db, c, { inst: INST, ...p, proof: loadProof(KEY, { kv: 3, ...p }), ...over }, now);
+  };
+
+  it('deviceTicket bilet verir ama oturuma yazmaz; cihaz onayıyla (deviceLoaded) eklenir, öğrenci ağı öğrenir', async () => {
     const r = await ticket(hoca, 'sabah', 7);
     assert.deepEqual(r.device, { deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' });
     assert.deepEqual(
@@ -95,12 +100,27 @@ describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATO
       { v: 1, kv: 3, deviceId: 'esp-7', eventId: 'sabah', startAt: at(10).toMillis(), endAt: at(11, 50).toMillis(), issuedAt: NOW, tag: undefined },
     );
     assert.equal(r.ticket.tag, ticketTag(KEY, r.ticket));
+    assert.deepEqual((await db.doc(`${D}/events/sabah`).get()).data()!.deviceIds, []); // bilet oturuma yazmaz
+    assert.deepEqual((await today(ali)).attend[0].devices, []); // öğrencinin düğmesi hâlâ kapalı
+
+    // Cihaz bileti kabul etti, onayı döndü; telefon internete dönünce onayı verir.
+    assert.deepEqual(await loaded(hoca, 'sabah'), { deviceIds: ['esp-7'] });
     const ev = (await db.doc(`${D}/events/sabah`).get()).data()!;
     assert.deepEqual([ev.deviceIds, ev.devicesLoadedBy], [['esp-7'], 'u-hoca']);
-    // Öğrencinin telefonu hangi ağa geçeceğini today'den öğrenir.
     assert.deepEqual((await today(ali)).attend[0].devices, [{ deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' }]);
-    await ticket(hoca, 'sabah', 7); // aynı cihazı yeniden yüklemek iki kez eklemez
-    assert.deepEqual((await db.doc(`${D}/events/sabah`).get()).data()!.deviceIds, ['esp-7']);
+    assert.deepEqual(await loaded(hoca, 'sabah'), { deviceIds: ['esp-7'] }); // iki kez eklemez
+  });
+
+  it('deviceLoaded: sahte ya da başka oturumun onayını, eskisini, yetkisizi reddeder', async () => {
+    await rejects(loaded(hoca, 'sabah', { proof: Buffer.alloc(32).toString('base64') }), 'proof');
+    await rejects(loaded(hoca, 'sabah', { eventId: 'baskasi' }), 'role'); // başkasının dersi
+    await rejects(loaded(kurum, 'sabah', { eventId: 'baskasi' }), 'proof'); // onay başka oturumun
+    await rejects(loaded(hoca, 'sabah', {}, at(11, 51).toMillis()), 'ended');
+    await rejects(loaded(hoca, 'sabah', { issuedAt: NOW - 25 * 3600_000 }), 'expired');
+    await rejects(loaded(hoca, 'erken'), 'ended');
+    await rejects(loaded(ali, 'sabah'), 'role');
+    await rejects(loaded(undefined, 'sabah'), 'auth');
+    assert.deepEqual((await db.doc(`${D}/events/sabah`).get()).data()!.deviceIds, []);
   });
 
   it('deviceTicket: yanlış numarayı, anahtarsız ve devre dışı cihazı, başkasının dersini, biteni reddeder', async () => {
