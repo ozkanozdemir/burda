@@ -145,7 +145,10 @@ String _short(Object e) {
   return e.toString();
 }
 
-Future<Map<String, dynamic>> _get(String path) => _send('GET', path, null);
+// hello kısa zaman aşımıyla tekrarlanır: sınıfta bağlantı ~50 ms'de kurulur, iOS'ta arayüz
+// IP alana kadar bekleyen bir deneme 2 sn boşa gidiyordu.
+Future<Map<String, dynamic>> _get(String path) =>
+    _send('GET', path, null, connectTimeout: const Duration(milliseconds: 500));
 
 Future<Map<String, dynamic>> _post(
   String path,
@@ -161,10 +164,11 @@ Future<Map<String, dynamic>> _post(
 Future<Map<String, dynamic>> _send(
   String method,
   String path,
-  Map<String, dynamic>? body,
-) async {
+  Map<String, dynamic>? body, {
+  Duration connectTimeout = const Duration(seconds: 2),
+}) async {
   // Her istekte yeni istemci: Android'de ağ bağlandıktan sonra açılan soket o ağdan çıkar.
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+  final client = HttpClient()..connectionTimeout = connectTimeout;
   try {
     final req = await client.openUrl(method, Uri.parse('$_base$path'));
     if (body != null) {

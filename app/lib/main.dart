@@ -215,6 +215,9 @@ class _ResultCard extends StatelessWidget {
                   Text('+$ms ms'),
                 ],
               ),
+            // hello hiç cevap almadıysa satırı yoktur; deneme sayısı burada görünür.
+            if (r.helloAttempts > 0 && !r.steps.containsKey('hello'))
+              Text('hello: ${r.helloAttempts} denemede cevap gelmedi'),
             if (r.helloAttempts > 1)
               Text(
                 'İlk hello hatası: ${r.helloFirstError}',
