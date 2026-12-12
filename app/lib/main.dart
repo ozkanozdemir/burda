@@ -1,10 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'device.dart';
 
-// Faz 0 test uygulaması: tek dokunuşla cihaza bağlan, imzalı yoklama bırak, süreleri göster.
-// Asıl öğrenci uygulamasının ekranları Faz 4'te (design/index.html).
+// Faz 1 test uygulaması: tek dokunuşla cihaza bağlan, makbuz al, telefonda sakla, süreleri göster.
+// Makbuzu backend'e gönderme Faz 2'de (submitCheckin). Asıl ekranlar Faz 4'te (design/index.html).
 
 void main() => runApp(const BurdaApp());
 
@@ -38,50 +40,68 @@ class TestPage extends StatefulWidget {
 }
 
 class _TestPageState extends State<TestPage> {
-  final _student = TextEditingController();
   final _ssid = TextEditingController(text: 'burda-TEST');
   final _pass = TextEditingController(text: 'burda-faz0');
-  bool _signed = true;
   bool _busy = false;
-  final _history = <CheckinResult>[];
+  int _pending = 0;
+  final _history = <ReceiptResult>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPending();
+  }
+
+  Future<void> _refreshPending() async {
+    final n = (await Receipts.all()).length;
+    if (mounted) setState(() => _pending = n);
+  }
 
   Future<void> _run() async {
-    if (_student.text.trim().isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Öğrenci numarasını yaz')));
-      return;
-    }
     setState(() => _busy = true);
-    final r = await checkin(
-      ssid: _ssid.text.trim(),
-      pass: _pass.text,
-      studentId: _student.text.trim(),
-      signed: _signed,
-    );
+    final r = await getReceipt(ssid: _ssid.text.trim(), pass: _pass.text);
     if (!mounted) return;
     setState(() {
       _busy = false;
       _history.insert(0, r);
     });
+    _refreshPending();
   }
 
-  String _line(CheckinResult r) {
+  String _line(ReceiptResult r) {
     final steps = r.steps.entries.map((e) => '${e.key} ${e.value}').join(', ');
-    final outcome =
-        r.error ?? '${r.status}${r.reason != null ? ' (${r.reason})' : ''}';
-    final verify = r.response?['verifyMs'];
+    final outcome = r.ok
+        ? 'makbuz ${(r.receipt!['tag'] as String).substring(0, 8)}'
+        : (r.error ?? '');
     final hello = r.helloAttempts > 0 ? ' | hello ${_attempts(r)}' : '';
-    return '$outcome | $steps ms$hello${verify != null ? ' | cihazda doğrulama $verify ms' : ''}';
+    return '$outcome | $steps ms$hello';
   }
 
-  void _copy() {
+  void _toast(String s) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+
+  void _copyHistory() {
     Clipboard.setData(
       ClipboardData(text: _history.reversed.map(_line).join('\n')),
     );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Sonuçlar kopyalandı')));
+    _toast('Denemeler kopyalandı');
+  }
+
+  // Makbuzları telefonun açık anahtarıyla birlikte dışa ver: backend doğrulamasını elle denemek için.
+  Future<void> _copyReceipts() async {
+    final key = await phoneKey();
+    final data = {
+      'pubKey': base64.encode(key.point),
+      'phoneKeyId': key.id,
+      'receipts': await Receipts.all(),
+    };
+    await Clipboard.setData(ClipboardData(text: jsonEncode(data)));
+    _toast('Makbuzlar ve açık anahtar kopyalandı');
+  }
+
+  Future<void> _clearReceipts() async {
+    await Receipts.clear();
+    _refreshPending();
   }
 
   @override
@@ -89,28 +109,19 @@ class _TestPageState extends State<TestPage> {
     final last = _history.isEmpty ? null : _history.first;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('burda · Faz 0'),
+        title: const Text('burda · Faz 1'),
         actions: [
           if (_history.isNotEmpty)
             IconButton(
-              onPressed: _copy,
+              onPressed: _copyHistory,
               icon: const Icon(Icons.copy),
-              tooltip: 'Kopyala',
+              tooltip: 'Denemeleri kopyala',
             ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          TextField(
-            controller: _student,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Öğrenci numarası',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
           ExpansionTile(
             title: const Text('Cihaz'),
             tilePadding: EdgeInsets.zero,
@@ -122,12 +133,6 @@ class _TestPageState extends State<TestPage> {
               TextField(
                 controller: _pass,
                 decoration: const InputDecoration(labelText: 'Şifre'),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('İmzalı gönder'),
-                value: _signed,
-                onChanged: (v) => setState(() => _signed = v),
               ),
             ],
           ),
@@ -148,8 +153,32 @@ class _TestPageState extends State<TestPage> {
             const SizedBox(height: 16),
             _ResultCard(result: last),
           ],
+          const SizedBox(height: 16),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.receipt_long),
+            title: Text('Telefonda bekleyen makbuz: $_pending'),
+            subtitle: const Text('Backend\'e gönderme Faz 2\'de'),
+            trailing: _pending == 0
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: _copyReceipts,
+                        icon: const Icon(Icons.copy_all),
+                        tooltip: 'Makbuzları kopyala',
+                      ),
+                      IconButton(
+                        onPressed: _clearReceipts,
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Makbuzları sil',
+                      ),
+                    ],
+                  ),
+          ),
           if (_history.length > 1) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 8),
             Text(
               'Önceki denemeler',
               style: Theme.of(context).textTheme.titleSmall,
@@ -169,20 +198,24 @@ class _TestPageState extends State<TestPage> {
   }
 }
 
+const _reasons = {
+  'key': 'Cihazın anahtarı yok',
+  'clock': 'Cihazın saati ayarlı değil',
+  'nonce': 'Süre doldu, tekrar dene',
+  'event': 'Ders değişti, tekrar dene',
+  'phoneKeyId': 'Telefon anahtarı geçersiz',
+  'phoneSig': 'İmza geçersiz',
+};
+
 class _ResultCard extends StatelessWidget {
   const _ResultCard({required this.result});
-  final CheckinResult result;
+  final ReceiptResult result;
 
   @override
   Widget build(BuildContext context) {
     final r = result;
     final scheme = Theme.of(context).colorScheme;
-    final title = switch (r.status) {
-      'ok' => 'Burda!',
-      'already' => 'Zaten kayıtlısın',
-      _ => 'Bağlanamadı',
-    };
-    final detail = r.error ?? r.reason;
+    final small = Theme.of(context).textTheme.bodySmall;
     // Her adımın kendi süresi.
     final deltas = <(String, int)>[];
     var prev = 0;
@@ -190,6 +223,10 @@ class _ResultCard extends StatelessWidget {
       deltas.add((e.key, e.value - prev));
       prev = e.value;
     }
+    final rc = r.receipt;
+    final at = rc == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(rc['deviceTime'] as int);
     return Card(
       color: r.ok ? scheme.primaryContainer : scheme.errorContainer,
       child: Padding(
@@ -197,10 +234,19 @@ class _ResultCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            if (detail != null) Text(detail),
-            if (r.response?['recordNo'] != null)
-              Text('Kayıt no ${r.response!['recordNo']}'),
+            Text(
+              r.ok ? 'Makbuz alındı' : 'Bağlanamadı',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            if (rc != null) ...[
+              Text('${rc['eventId']} · ${_hm(at!)} · ${rc['timeSource']}'),
+              Text(
+                'Telefonda bekliyor. Etiket ${(rc['tag'] as String).substring(0, 8)}…, anahtar kv${rc['kv']}',
+                style: small,
+              ),
+            ],
+            if (r.reason != null) Text(_reasons[r.reason] ?? r.reason!),
+            if (r.error != null) Text(r.error!, style: small),
             const SizedBox(height: 12),
             for (final (name, ms) in deltas)
               Row(
@@ -219,10 +265,7 @@ class _ResultCard extends StatelessWidget {
             if (r.helloAttempts > 0 && !r.steps.containsKey('hello'))
               Text('hello: ${r.helloAttempts} denemede cevap gelmedi'),
             if (r.helloAttempts > 1)
-              Text(
-                'İlk hello hatası: ${r.helloFirstError}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              Text('İlk hello hatası: ${r.helloFirstError}', style: small),
             const Divider(),
             Row(
               children: [
@@ -230,8 +273,6 @@ class _ResultCard extends StatelessWidget {
                 Text('${r.totalMs} ms'),
               ],
             ),
-            if (r.response?['verifyMs'] != null)
-              Text('Cihazda doğrulama ${r.response!['verifyMs']} ms'),
           ],
         ),
       ),
@@ -239,6 +280,9 @@ class _ResultCard extends StatelessWidget {
   }
 }
 
-String _attempts(CheckinResult r) => r.helloAttempts == 1
+String _hm(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+
+String _attempts(ReceiptResult r) => r.helloAttempts == 1
     ? '1 deneme'
     : '${r.helloAttempts} deneme, ilk hata: ${r.helloFirstError}';

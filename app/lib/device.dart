@@ -2,22 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-// Sınıftaki burda cihazıyla Faz 0 yoklama protokolü (firmware/README.md).
+// Sınıftaki burda cihazından makbuz alma (PROJE.md §3.3, K17; firmware/README.md).
 // Bağlanma ve anahtar platform kanalındadır: Android WifiNetworkSpecifier + Keystore,
-// iOS NEHotspotConfiguration + Secure Enclave.
+// iOS NEHotspotConfiguration + Secure Enclave. Öğrenci numarası cihaza gitmez.
 
 const _wifi = MethodChannel('burda/wifi');
 const _key = MethodChannel('burda/key');
 const _base = 'http://192.168.4.1';
 
-class CheckinResult {
-  CheckinResult({
+class ReceiptResult {
+  ReceiptResult({
     required this.steps,
-    this.status,
+    this.receipt,
     this.reason,
-    this.response,
     this.error,
     this.helloAttempts = 0,
     this.helloFirstError,
@@ -25,50 +26,63 @@ class CheckinResult {
 
   /// Adım adı → başından itibaren geçen ms.
   final Map<String, int> steps;
-  final String? status; // ok | already | error
+  final Map<String, dynamic>? receipt;
+
+  /// Cihazın ret sebebi (key, clock, nonce, event…) ya da bağlantı hatası.
   final String? reason;
-  final Map<String, dynamic>? response;
   final String? error;
 
   /// hello kaçıncı denemede cevap aldı (başarısızsa toplam deneme) ve ilk başarısız denemenin hatası.
-  /// Hata türü gecikmenin kaynağını ayırır: arayüz hazır değilse bağlantı/yönlendirme hatası,
-  /// yerel ağ izni bekleniyorsa iOS izin verilene dek soketi reddeder.
   final int helloAttempts;
   final String? helloFirstError;
 
-  bool get ok => status == 'ok' || status == 'already';
+  bool get ok => receipt != null;
   int get totalMs => steps.values.isEmpty ? 0 : steps.values.last;
 }
 
-class CheckinError implements Exception {
-  CheckinError(this.step, this.message);
+class _Fail implements Exception {
+  _Fail(this.step, this.message, {this.reason});
   final String step;
   final String message;
+  final String? reason;
   @override
   String toString() => '$step: $message';
 }
 
-Future<CheckinResult> checkin({
+/// Telefonun anahtar kimliği: ham açık anahtarın (65 baytlık X9.63 noktası) SHA-256'sının ilk 16 baytı, hex.
+/// Android 91 baytlık SPKI verir; son 65 baytı aynı noktadır.
+Future<({String id, Uint8List point})> phoneKey() async {
+  final pub = await _key.invokeMethod<Uint8List>('publicKey');
+  final point = pub!.length == 91 ? Uint8List.sublistView(pub, 26) : pub;
+  if (point.length != 65 || point[0] != 0x04) {
+    throw StateError('beklenmeyen açık anahtar: ${pub.length} bayt');
+  }
+  final id = sha256
+      .convert(point)
+      .bytes
+      .sublist(0, 16)
+      .map((b) => b.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return (id: id, point: point);
+}
+
+Future<ReceiptResult> getReceipt({
   required String ssid,
   required String pass,
-  required String studentId,
-  bool signed = true,
 }) async {
   final sw = Stopwatch()..start();
   final steps = <String, int>{};
   void mark(String name) => steps[name] = sw.elapsedMilliseconds;
   var attempts = 0;
   String? firstError;
-  CheckinResult result({
-    String? status,
+  ReceiptResult result({
+    Map<String, dynamic>? receipt,
     String? reason,
-    Map<String, dynamic>? response,
     String? error,
-  }) => CheckinResult(
+  }) => ReceiptResult(
     steps: steps,
-    status: status,
+    receipt: receipt,
     reason: reason,
-    response: response,
     error: error,
     helloAttempts: attempts,
     helloFirstError: firstError,
@@ -82,11 +96,11 @@ Future<CheckinResult> checkin({
         'timeoutMs': 15000,
       });
     } on PlatformException catch (e) {
-      throw CheckinError('ağ', e.message ?? e.code);
+      throw _Fail('ağ', e.message ?? e.code);
     }
     mark('ağ');
 
-    // İlk istekte iOS yerel ağ iznini sorar, DHCP de bitmemiş olabilir: kısa aralıklarla dene.
+    // iOS katılmadan sonra arayüze IP'yi ~2 sn'de verir (errno 49): kısa aralıklarla dene.
     Map<String, dynamic>? hello;
     final end = DateTime.now().add(const Duration(seconds: 10));
     Object? last;
@@ -100,39 +114,77 @@ Future<CheckinResult> checkin({
         await Future.delayed(const Duration(milliseconds: 300));
       }
     }
-    if (hello == null) throw CheckinError('hello', '$last');
+    if (hello == null) throw _Fail('hello', '$last');
+    if (hello['status'] == 'error') {
+      throw _Fail('hello', 'cihaz hazır değil', reason: hello['reason']);
+    }
     mark('hello');
 
-    final body = <String, dynamic>{
-      'studentId': studentId,
-      'eventId': hello['eventId'],
-      'nonce': hello['nonce'],
-      'clientTime': DateTime.now().millisecondsSinceEpoch,
-    };
-    if (signed) {
-      try {
-        final pub = await _key.invokeMethod<Uint8List>('publicKey');
-        final msg =
-            '${hello['deviceId']}|${body['eventId']}|${body['nonce']}|${body['clientTime']}';
-        final sig = await _key.invokeMethod<Uint8List>('sign', {
-          'data': Uint8List.fromList(utf8.encode(msg)),
-        });
-        body['pubKey'] = base64.encode(pub!);
-        body['sig'] = base64.encode(sig!);
-      } on PlatformException catch (e) {
-        throw CheckinError('imza', e.message ?? e.code);
-      }
-      mark('imza');
+    final String sig;
+    final String keyId;
+    try {
+      final key = await phoneKey();
+      keyId = key.id;
+      final msg =
+          '${hello['deviceId']}|${hello['eventId']}|${hello['nonce']}|${hello['deviceTime']}';
+      final der = await _key.invokeMethod<Uint8List>('sign', {
+        'data': Uint8List.fromList(utf8.encode(msg)),
+      });
+      sig = base64.encode(der!);
+    } on PlatformException catch (e) {
+      throw _Fail('imza', e.message ?? e.code);
     }
+    mark('imza');
 
-    final res = await _post('/api/checkin', body);
-    mark('checkin');
-    return result(status: res['status'], reason: res['reason'], response: res);
+    final Map<String, dynamic> res;
+    try {
+      res = await _send('POST', '/api/token', {
+        'eventId': hello['eventId'],
+        'nonce': hello['nonce'],
+        'phoneKeyId': keyId,
+        'phoneSig': sig,
+      });
+    } catch (e) {
+      throw _Fail('makbuz', '$e');
+    }
+    if (res['status'] == 'error') {
+      throw _Fail('makbuz', 'cihaz reddetti', reason: res['reason']);
+    }
+    await Receipts.add(res);
+    mark('makbuz');
+    return result(receipt: res);
+  } on _Fail catch (e) {
+    return result(reason: e.reason, error: e.toString());
   } catch (e) {
     return result(error: e.toString());
   } finally {
     await _wifi.invokeMethod('release');
   }
+}
+
+/// Telefonda bekleyen makbuzlar. Faz 2'de internet gelince submitCheckin'e gönderilecek (48 saat geçerli).
+class Receipts {
+  static const _k = 'pendingReceipts';
+
+  static Future<List<Map<String, dynamic>>> all() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString(_k);
+    if (raw == null) return [];
+    return (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+  }
+
+  static Future<void> add(Map<String, dynamic> r) async {
+    final list = await all();
+    list.add(r);
+    final p = await SharedPreferences.getInstance();
+    await p.setString(
+      _k,
+      jsonEncode(list.length > 50 ? list.sublist(list.length - 50) : list),
+    );
+  }
+
+  static Future<void> clear() async =>
+      (await SharedPreferences.getInstance()).remove(_k);
 }
 
 // "SocketException: No route to host (OS Error: No route to host, errno = 65), address = …" → "No route to host (errno 65)"
@@ -149,17 +201,6 @@ String _short(Object e) {
 // IP alana kadar bekleyen bir deneme 2 sn boşa gidiyordu.
 Future<Map<String, dynamic>> _get(String path) =>
     _send('GET', path, null, connectTimeout: const Duration(milliseconds: 500));
-
-Future<Map<String, dynamic>> _post(
-  String path,
-  Map<String, dynamic> body,
-) async {
-  try {
-    return await _send('POST', path, body);
-  } catch (e) {
-    throw CheckinError('checkin', '$e');
-  }
-}
 
 Future<Map<String, dynamic>> _send(
   String method,
