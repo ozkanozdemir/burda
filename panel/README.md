@@ -44,3 +44,11 @@ VITE_FIREBASE_CONFIG={"apiKey":"…","authDomain":"burda-yoklama.firebaseapp.com
 ```
 
 Panele girecek hesabın `institutions/{inst}/members/{uid}` belgesi (`roles`) olmalı; `setClaimsMember` claim'leri yazar.
+
+Yayın: Firebase Hosting, `https://burda-yoklama.web.app` (web uygulaması "burda panel"). `panel/` içinden:
+
+```bash
+firebase deploy --only hosting
+```
+
+`predeploy` önce `npm run build` çalıştırır. Hosting ayarı `panel/firebase.json`'da; Firestore ve fonksiyonlar `firebase/`'den ayrı yayınlanır.
