@@ -303,7 +303,7 @@ components:
 
 burda'nın arayüzü bir sayaçtır ve sayacın tek işi doğruyu söylemektir: kaç kişi geldi, kim yok, kayıt şu an nerede. Zemin yumuşak bir buz mavisi. Üstünde büyük yarıçaplı beyaz kartlar, tek bir canlı marka mavisi ve iri, sıkı, tablo hizalı rakamlar duruyor. Yer yer koyu mürekkep bir kart dikkati tek bir sayıya toplar. Dil, kullanıcının sabitlediği referansların modern ürün dilidir: dokunsal, cömert boşluklu, gösterişsiz.
 
-İki yüzey aynı dünyayı paylaşır. Uygulama kapıda, ayakta, tek elle kullanılır: bir kahraman kart, tek bir "Yoklama ver" hapı, yüzen hap gezinme. Panel kürsüdeki dizüstünde tek bakışta okunur: beyaz kenar çubuğu, koyu canlı kart, üç durum karosu, canlı akış. Yoğunluk uygulamada seyrek, panelde orta. Durumun kelimeleri (Burda, Cihazda, Geç, Gelmedi, Mazeretli, Listede yok) iki yüzeyde de aynı renk ve dokuyla görünür.
+İki yüzey aynı dünyayı paylaşır. Uygulama kapıda, ayakta, tek elle kullanılır: bir kahraman kart, tek bir "Yoklama ver" hapı, yüzen hap gezinme. Panel kürsüdeki dizüstünde tek bakışta okunur: beyaz kenar çubuğu, koyu canlı kart, üç durum karosu, canlı akış. Yoğunluk uygulamada seyrek, panelde orta. Durumun kelimeleri (Burda, Yolda, Geç, Gelmedi, Mazeretli, Listede yok) iki yüzeyde de aynı renk ve dokuyla görünür.
 
 **Alan dili.** Yoklama derse göre alınır. Her dersin bir kodu (BM305), bir adı (Nesnelerin İnterneti), bir öğretmeni, bir sınıfı ve kendi öğrenci listesi vardır. Liste şimdilik panelden elle girilir (yapıştırma ya da CSV), OBS aktarımı sonraki aşamadadır. İki dersin listesi aynı değildir: alttan alan, başka bölümden gelen ve Erasmus öğrencisi listede etiketle görünür. **Sınıf her yerde derslik demektir** (B204, A201, Amfi 1, Lab-3); öğrenci grubu anlamında kullanılmaz. Cihaz sınıfa kurulur, ders sınıfta işlenir. Arayüzde ders hep kodu ve adıyla birlikte yazılır, sınıf hep koduyla.
 
@@ -312,7 +312,7 @@ Hareket süs değil, tek bir orkestrasyondur: alttan yükselen yoklama sayfası,
 **Key Characteristics:**
 - Buz mavisi zemin üstünde kenarsız beyaz kartlar, 24–30px yarıçap, ince ortam gölgesi.
 - Tek marka mavisi eylem, seçim ve "şimdi" içindir; durum renkleri yalnızca yoklama durumunu taşır.
-- Cihazda bekleyen kayıt her zaman amber çapraz çizgiyle görünür.
+- Yolda olan kayıt (makbuz alındı, telefondan henüz gelmedi) her zaman amber çapraz çizgiyle görünür.
 - Rakamlar iri, 800 ağırlıkta, negatif harf aralıklı ve tablo hizalı.
 - Caveat el yazısı yalnızca "burda" adında ve "Burda!" anında. Ad her yerde kırmızı bir ünlemle biter: burda!
 - Bütün ikon ve illüstrasyonlar satır içi SVG; raster görsel yok.
@@ -332,9 +332,9 @@ Durum renkleri ikinci bir vurgu değildir; yalnızca yoklama ve cihaz durumunu t
 - **Burda Yeşili** (`ok`, #22C55E): geldi. Dolgu olarak kullanılır (tik dairesi, yolculuk düğümü, yığılmış çubuk, matris hücresi, hafta çubuğu). Üstündeki ikon ve yazı her zaman `ink`.
 - **Koyu Yaprak** (`ok-ink`, #166534): yeşil durumun yazısı (beyazda 7.13:1, nane zeminde 6.39:1), Burda sayısı, "Eşleşti" etiketi.
 - **Nane Zemin** (`ok-s`, #E4F7EC): Burda çipi, "Bu telefon eşleşti" kartı, tik dairesinin halesi, "Eklendi" düğmesi.
-- **Cihaz Amberi** (`warn`, #F59E0B): koyu kartta düz hâliyle Geç; çizgili hâliyle Cihazda.
+- **Cihaz Amberi** (`warn`, #F59E0B): koyu kartta düz hâliyle Geç; çizgili hâliyle Yolda.
 - **Koyu Dolgu Yeşili ve Amberi** (`ok-fill` #16A34A, `warn-fill` #D97706): beyaz zemindeki durum işaretleri (devam matrisi hücresi, hafta noktaları, ilerleme çubuğu). Beyazda 3.30:1 ve 3.19:1.
-- **Kehribar Mürekkep** (`warn-ink`, #9A4A07): amber zemin ve çizgi üstündeki yazı (krem zeminde 5.68:1, koyu çizgi bandında 4.57:1), Cihazda sayısı, "Bekliyor" eşleşme etiketi.
+- **Kehribar Mürekkep** (`warn-ink`, #9A4A07): amber zemin ve çizgi üstündeki yazı (krem zeminde 5.68:1, koyu çizgi bandında 4.57:1), Yolda sayısı, "Bekliyor" eşleşme etiketi.
 - **Krem Amber** (`warn-s`, #FEF3DC): Geç çipi, panel akışındaki ve yoklama listesindeki "Listede yok" satırı, onay bekleyen kontrol satırı.
 - **Mazeretli** durum rengi taşımaz: nötr çip (`soft` / `ink-2`). Devam oranına katılmaz, Gelmedi sayılmaz.
 - **Gelmedi Kırmızısı** (`bad`, #B91C1C): gelmedi, çevrimdışı, sınırda, bildirim noktası, kenar çubuğu sayaç rozeti, çıkış satırı, "Devre dışı bırak" hapı. Hem yazı hem dolgu (beyazla 6.47:1). Durum dışındaki tek kullanımı adın ünlemidir (bkz. Kırmızı Ünlem Kuralı).
@@ -353,7 +353,7 @@ Durum renkleri ikinci bir vurgu değildir; yalnızca yoklama ve cihaz durumunu t
 - **Koyu Yüzeyde Sis** (`dark-muted`), **Koyu Ayırıcı** (`dark-line`), **Koyu Yüzeyde Yeşil** (`dark-ok`): koyu kartların içindeki meta yazı, ayırıcı ve çubuk yatağı, canlı ve çevrimiçi işaretleri. Derlemede `:root` değişkeni değil, tekrar eden sabit değerlerdir.
 
 ### Named Rules
-**Çizgili Bekleme Kuralı.** Cihazda bekleyen kayıt her zaman amber çapraz çizgidir: geniş yüzeyde `--stripe` (açık, 18px bant), küçük işarette `--stripe-hot` (doygun, 12px bant). Çizgi "kayıt alındı, henüz panele varmadı" demektir; düz amber yalnızca Geç'tir. Etkinlik önizlemesindeki cihaz önerisi düz `warn-s` zemindedir, çizgi değildir. Devamım'daki kırmızı çizgili sınır kartı ayrı bir işarettir (kullanıcının referansındaki kırmızı çizgili kart): kırmızı çizgi "devamsızlık sınırı" demektir, amber çizgiyle karıştırılmaz.
+**Çizgili Bekleme Kuralı.** Yolda olan kayıt her zaman amber çapraz çizgidir: geniş yüzeyde `--stripe` (açık, 18px bant), küçük işarette `--stripe-hot` (doygun, 12px bant). Çizgi "kayıt alındı, henüz panele varmadı" demektir; düz amber yalnızca Geç'tir. Etkinlik önizlemesindeki cihaz önerisi düz `warn-s` zemindedir, çizgi değildir. Devamım'daki kırmızı çizgili sınır kartı ayrı bir işarettir (kullanıcının referansındaki kırmızı çizgili kart): kırmızı çizgi "devamsızlık sınırı" demektir, amber çizgiyle karıştırılmaz.
 
 **Beyazda Koyu Dolgu Kuralı.** Beyaz zemindeki durum işaretleri `ok-fill` / `warn-fill` kullanır, grafik kontrastı en az 3:1 olur. Parlak `ok` / `warn` koyu kartta, çipte ve çizgide kalır.
 
@@ -449,7 +449,7 @@ Dokunsal ve kendinden emin: hap biçimli, kalın yazılı, basınca hafifçe ç�
 
 ### Chips
 - **Style:** 28px hap, 12.5px/700, 11px yan boşluk; başta 7px `currentColor` nokta.
-- **Durum:** ok (`ok-s` / `ok-ink`: Burda, Bitti, Çevrimiçi), wait (`--stripe` zemin, `ink` yazı, noktasız: Cihazda), bad (`bad-s` / `bad`: Gelmedi, Çevrimdışı, Sınırda), late (`warn-s` / `warn-ink`: Geç, Güncelleme var), blue (`brand-s` / `brand-d`: Sırada, Canlı, Yayında, Bugün, ders etiketi), nötr (`soft` / `ink-2`: Mazeretli, Listede yok, Cihazsız, Son gelenler, Yeni kayıt).
+- **Durum:** ok (`ok-s` / `ok-ink`: Burda, Bitti, Çevrimiçi), wait (`--stripe` zemin, `ink` yazı, noktasız: Yolda), bad (`bad-s` / `bad`: Gelmedi, Çevrimdışı, Sınırda), late (`warn-s` / `warn-ink`: Geç, Güncelleme var), blue (`brand-s` / `brand-d`: Sırada, Canlı, Yayında, Bugün, ders etiketi), nötr (`soft` / `ink-2`: Mazeretli, Listede yok, Cihazsız, Son gelenler, Yeni kayıt).
 - **Canlı:** nokta 1.6s nabız atar; yalnızca canlı yüzeylerde (bugünkü canlı ders karosu). Cihaz listesi ve bileşen sayfasında nabız durdurulur.
 - **Koyu ya da mavi zeminde:** koyu kartta yeşil %16 saydam zemin ve `dark-ok` yazı; mavi karoda mürekkep %25 saydam zemin, beyaz yazı, #4ADE80 nokta.
 - **Etiket:** 11.5px/700, 6px yarıçap, `brand-s` zemin, `brand-d` yazı; öğrenci adının yanında listeye nasıl girdiği ("Alttan", "EE", "Erasmus"), takvimde tek seferlik etkinlik ("Telafi · tek sefer").
@@ -462,8 +462,8 @@ Dokunsal ve kendinden emin: hap biçimli, kalın yazılı, basınca hafifçe ç�
 - **Border:** yok.
 - **Internal Padding:** panel kartı 22px (dar ekranda 18px), canlı kart 26/28/24px, uygulama kartı 16px, karo 14px.
 - **Koyu kart:** canlı kart, Devamım kartı, etkinlik önizlemesi. Meta yazı `dark-muted`, ayırıcı `dark-line`, canlı işaretler `dark-ok`; kırmızı çubuk koyu zeminde #F87171.
-- **Durum karoları:** üçlü dikey yığın. Burda beyaz zeminde `ok-ink` sayı; Cihazda `--stripe` zeminde `warn-ink` sayı ve `ink-2` açıklama; Gelmedi beyaz zeminde `bad` sayı. Etiket 14px/800, sayı Numeral, açıklama 12.5px `muted`.
-- **Bilgi şeridi:** 14px yarıçap, `--stripe` zemin, `ink` yazı, 13px/600–700, başta 16px ikon. "3 kayıt cihazda", "12 kayıt cihazda. İnternete çıkınca gönderilecek."
+- **Durum karoları:** üçlü dikey yığın. Burda beyaz zeminde `ok-ink` sayı; Yolda `--stripe` zeminde `warn-ink` sayı ve `ink-2` açıklama; Gelmedi beyaz zeminde `bad` sayı. Etiket 14px/800, sayı Numeral, açıklama 12.5px `muted`.
+- **Bilgi şeridi:** 14px yarıçap, `--stripe` zemin, `ink` yazı, 13px/600–700, başta 16px ikon. "3 öğrenci makbuzunu aldı, telefonundan henüz göndermedi", "Makbuzun telefonda, internet gelince gönderilir."
 - **Cihaz kartı:** 72px buz mavisi gradyanlı resim kutusu (22px), sağ üstte durum çipi, 1px ayırıcı üstünde iki sütunlu değer ızgarası (12px etiket, 15px/800 değer), on parçalı bağlantı göstergesi (dolu parça `brand`), altta sürüm ve bağlantı.
 - **Sunum çerçeveleri:** telefon (56px yarıçap, 10px `ink` çerçeve, kamera noktası, çerçeve gölgesi) ve panel çerçevesi (42px). Tasarım sunumunun parçasıdır; Flutter uygulaması ve web paneli bu çerçeveleri çizmez.
 
@@ -498,19 +498,21 @@ Yoklama akışının sahnesi. Beyaz, 38px yarıçap, ekranın üç kenarından 8
 ### Burda! anı ve kayıt yolculuğu
 Sistemin imzası. 96px yeşil daire, 12px nane hale, içinde `ink` tik; daire 0.7s `--spring` ile büyür, tik 0.25s gecikmeyle çizilir. Altında Caveat 72px "Burda!", ders adı ve "B204 · 8 Aralık, 10:02 · 2,1 sn".
 
-Kayıt yolculuğu `soft` zeminli 26px kutuda üç düğümdür: Telefon → Cihaz → Panel. Düğüm 40px daire; tamamlanan yeşil, bekleyen `--stripe-hot`, henüz ulaşılmayan beyaz ve `muted`. Hatlar 6px; bekleyen hat çizgili ve kayar. Not satırı ("Kaydın cihazda. Cihaz internete çıkınca panele geçer.") saat ikonuyla başlar; ikon bekleyişte `warn-ink`, eşitlenince `ok-ink`. Eşitlenince hat ve Panel düğümü yeşile döner.
+Kayıt yolculuğu `soft` zeminli 26px kutuda üç düğümdür: Cihaz → Telefon → Panel. Cihaz makbuzu verir, telefon saklar ve gönderir, backend panele yazar (PROJE.md K17). Düğüm 40px daire; tamamlanan yeşil, bekleyen `--stripe-hot`, henüz ulaşılmayan beyaz ve `muted`. Hatlar 6px; bekleyen hat çizgili ve kayar. Not satırı ("Makbuzun telefonda, panele gönderiliyor.") saat ikonuyla başlar; ikon bekleyişte `warn-ink`, gönderilince `ok-ink`. Gönderilince hat ve Panel düğümü yeşile döner.
+
+**Makbuz telefonda.** İnternet yokken aynı ekran "Makbuzun alındı" başlığıyla açılır: Cihaz yeşil, Telefon çizgili, Panel boş. Not satırı bulut-yok ikonuyla başlar ve kalan süreyi söyler ("47 sa içinde gönderilmeli"). "Burda!" yazısı ancak backend onaylayınca çıkar.
 
 ### Canlı kart
 Panelin açılış ekranında en geniş sütundaki koyu kart (`ink`, 30px). Başlık 24px/800; meta `dark-muted`, başında 8px yeşil canlı nokta; sağ üstte yoklama penceresinin kalan süresi.
 - **Sayaç:** Display boyutunda geldi sayısı, "/ toplam", "geldi". Sayı artınca 0.7s `--spring` ile aşağıdan yuvarlanır (0.24em, 4px bulanıklık).
-- **Yığılmış çubuk:** 16px hap, yatağı `dark-line`. Burda (yeşil) ve Cihazda (`--stripe-hot`) iki katmandır ve `clip-path: inset()` ile `--a` / `--b` oranlarından kesilir; aralarında 3px boşluk. Çubuk 0.9s `--ease` ile büyür, çizgi kayar. Gelmedi yatağın kendisidir. `role="img"` ve tam sayıları veren `aria-label`.
+- **Yığılmış çubuk:** 16px hap, yatağı `dark-line`. Burda (yeşil) ve Yolda (`--stripe-hot`) iki katmandır ve `clip-path: inset()` ile `--a` / `--b` oranlarından kesilir; aralarında 3px boşluk. Çubuk 0.9s `--ease` ile büyür, çizgi kayar. Gelmedi yatağın kendisidir. `role="img"` ve tam sayıları veren `aria-label`.
 - **Lejant:** 13.5px/600, 10px yuvarlatılmış kare işaretler.
 - **Altlık:** `dark-line` üst ayırıcı, cihaz durumu ve eşitleme süresi, iki küçük düğme ("Elle ekle" beyaz %10 saydam, "Yoklamayı kapat" beyaz).
 
 ### Akış ve gelmeyenler
 - **Canlı akış:** 38px avatar; ad 14.5px/700, altında maskeli numara ve yol ("eşleşmiş telefon · 1,9 sn"); sağda saniyeli saat (13px/700, tablo hizalı). Liste aşağıda maskeyle solar. Yeni satır 0.8s `--spring` ile düşer ve 2.4s içinde sönen bir `brand-s` parlaması alır.
 - **Listede yok satırı:** `warn-s` zemin, ad yanında "Listede yok · bölüm · numara", sağda koyu küçük "Derse ekle" hapı; eklenince `ok-s` / `ok-ink` "Eklendi" olur.
-- **Henüz görünmeyen:** iki sütunlu ad listesi (32px avatar). Gelen öğrencinin adı 0.4s'de solarak küçülür ve listeden düşer. Üstte çizgili bilgi şeridi: "3 kayıt cihazda. Adlar eşitlenince listeden düşer."
+- **Henüz görünmeyen:** iki sütunlu ad listesi (32px avatar). Gelen öğrencinin adı 0.4s'de solarak küçülür ve listeden düşer. Üstte çizgili bilgi şeridi: "3 öğrenci makbuzunu aldı, telefonundan henüz göndermedi. Gelince listeden düşer."
 
 ### Devam matrisi
 26px hücreler, 9px yarıçap: Burda yeşil, Geç düz amber, Gelmedi kırmızı, Bugün `brand-s` zeminde 2px marka halkası, gelecek hafta boş `line-2` halka. Her hücre `role="img"` ile hafta, tarih ve durumu söyler. Ad sütunu yapışkan; satır üzerine gelince `soft`. Son sütunda 800 ağırlıklı yüzde ve gerekiyorsa "Sınırda" çipi. Üstte segmentli süzgeç (Tümü, Sınırda, Alttan alan).
@@ -560,7 +562,7 @@ Tek oturumu değiştirir, dersin haftalık saatine dokunmaz. Düz segmentli seç
 ### Cihaz ekle ve cihaz ayrıntısı
 Cihaz ekle dört adımlı sihirbazdır: USB ile bağla (Chrome ya da Edge, Web Serial), Sınıf ve ağ, Cihaza yaz, Dene. Bağlı cihaz özeti yeşil dolgu dairede. Sınıf seçim kartları kapasiteyi ve cihaz sayısını yazar; ikinci cihaz gereken ya da cihazı olmayan sınıfta "Önerilir" etiketi durur. Ağ adı sınıf kodundan türetilir ("burda-A201-2"), değiştirilemez. Okul ağı ve şifresi yalnızca eşitleme içindir. Koyu önizlemede ağ adı 30px/800.
 
-Cihaz ayrıntısı: başlıkta ağ adı ve durum çipi; cihazda bekleyen kayıt şeridi; dört değer (son görülme, bekleyen kayıt, son sinyal, saat); bugünün olay listesi ve sıradaki etkinlikler; `bad-s` / `bad` "Devre dışı bırak" haplı tehlike kartı. Koyu "Ne yapılmalı" kartında numaralı adımlar (30px `dark-line` daire, 14px/800 başlık, 13px `dark-muted` açıklama). Cihazlar sayfasındaki "Ayrıntı" ve "Sorunu gör" bu ekrana açılır.
+Cihaz ayrıntısı: başlıkta ağ adı ve durum çipi; yoklamaya etkiyi söyleyen şerit ("Cihaz çevrimdışı ama makbuz vermeye devam ediyor"); dört değer (son görülme, yüklü etkinlikler, son sinyal, saat); bugünün olay listesi ve sıradaki etkinlikler; `bad-s` / `bad` haplı iki tehlike kartı: "Devre dışı bırak" ve "Anahtarı yenile". Koyu "Ne yapılmalı" kartında numaralı adımlar (30px `dark-line` daire, 14px/800 başlık, 13px `dark-muted` açıklama). Cihazlar sayfasındaki "Ayrıntı" ve "Sorunu gör" bu ekrana açılır.
 
 ### Avatar
 Ad soyadın baş harfleri, `tr-TR` büyük harfiyle. Ton, adın karmasıyla altı çiftten seçilir: `brand-s` / `brand-d`, `ok-s` / `ok-ink`, `warn-s` / `warn-ink`, `bad-s` / `bad`, #EEE9FF / #5B3CC4, #E0F4F7 / #0E6A80. Son iki çift yalnızca avatar tonudur, başka yerde kullanılmaz. Boylar 60 / 44 / 38 / 32 / 30px.
@@ -568,9 +570,9 @@ Ad soyadın baş harfleri, `tr-TR` büyük harfiyle. Ton, adın karmasıyla alt�
 ## Do's and Don'ts
 
 ### Do:
-- **Cihazda bekleyen her kaydı amber çizgiyle göster:** geniş yüzeyde `--stripe`, küçük işarette `--stripe-hot`. Geç için düz `warn` kullan.
-- **Durum kelimelerini aynen kullan:** Burda, Cihazda, Geç, Gelmedi, Mazeretli, Listede yok. Çip, karo, lejant, matris ve uygulamada aynı kelime, aynı renk, aynı doku.
-- **Kaydın yerini dürüstçe söyle:** Telefon → Cihaz → Panel yolculuğu, eşitleme süresi, "N kayıt cihazda" şeridi.
+- **Yolda olan her kaydı amber çizgiyle göster:** geniş yüzeyde `--stripe`, küçük işarette `--stripe-hot`. Geç için düz `warn` kullan.
+- **Durum kelimelerini aynen kullan:** Burda, Yolda, Geç, Gelmedi, Mazeretli, Listede yok. Çip, karo, lejant, matris ve uygulamada aynı kelime, aynı renk, aynı doku.
+- **Kaydın yerini dürüstçe söyle:** Cihaz → Telefon → Panel yolculuğu, makbuzun telefonda kalan süresi, "N öğrenci yolda" şeridi.
 - **Değişen ve hizalanan her rakama `.num` ver** (`font-variant-numeric: tabular-nums`).
 - **Yeşil ve amber dolgunun üstüne `ink` koy;** açık durum zemininde `ok-ink` (#166534), `warn-ink` (#9A4A07) ya da `bad` yaz. Metin kontrastı en az 4.5:1.
 - **Öğrenci numarasını maskele:** `2023•••045` (ilk dört hane, üç nokta, son üç hane). Akışta, listede, öneride ve profilde aynı biçim.
@@ -591,7 +593,7 @@ Ad soyadın baş harfleri, `tr-TR` büyük harfiyle. Ton, adın karmasıyla alt�
 - **Caveat'ı "burda" adı ve "Burda!" anı dışında kullanma.**
 - **Adın kırmızı ünlemini başka bir şeye taşıma;** kırmızı süs, vurgu ya da marka rengi değildir.
 - **Marka mavisini bir yoklama sonucu için kullanma;** mavi eylem, seçim ve "şimdi" demektir.
-- **Cihazda bekleyen kaydı düz renk, gri ya da Gelmedi gibi gösterme;** Gelmedi sayısına katma.
+- **Yolda olan kaydı düz renk, gri ya da Gelmedi gibi gösterme;** Gelmedi sayısına katma.
 - **Yeşil (#22C55E) ya da amber (#F59E0B) dolgunun üstüne beyaz yazı koyma.**
 - **Kavramsal metafor kostümü (tabela, imza kâğıdı, çini, donanım paneli taklidi) ya da gri SaaS tablosu kurma.**
 - **Raster görsel, fotoğraf ya da ikon fontu ekleme.**
