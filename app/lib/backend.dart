@@ -197,3 +197,22 @@ Future<SubmitResult> submit(Map<String, dynamic> receipt) async {
     return SubmitResult(reason: e.reason, retry: e.retry);
   }
 }
+
+/// Bugünün dersleri: { teach: öğretmenin cihaza yükleyebileceği oturumlar, attend: öğrencinin listesinde olduğu oturumlar }.
+/// Her oturum: { id, title, courseId, roomId, kind, startAt, endAt, openAt, devices: [{ deviceId, no, ssid, psk }] }.
+Future<({List<Map<String, dynamic>> teach, List<Map<String, dynamic>> attend})>
+today() async {
+  final r = await _call('today', {'inst': institution});
+  List<Map<String, dynamic>> l(Object? x) =>
+      (x as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  return (teach: l(r['teach']), attend: l(r['attend']));
+}
+
+/// Öğretmenin "Cihaza yükle"si: etiketteki numaradaki cihazı oturuma ekler, imzalı bilet döner.
+/// Cevap: { eventId, device: { deviceId, no, ssid, psk }, ticket }. Bilet yüklemeden hemen önce istenir (15 dk geçerli).
+Future<Map<String, dynamic>> deviceTicket(String eventId, int deviceNo) =>
+    _call('deviceTicket', {
+      'inst': institution,
+      'eventId': eventId,
+      'deviceNo': deviceNo,
+    });

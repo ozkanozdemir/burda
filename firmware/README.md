@@ -7,7 +7,7 @@ ESP32-S3 N16R8 · PlatformIO · Arduino-ESP32 3.3 (ESP-IDF 5.5). Şu anki kapsam
 | Parça | Dosya | Ne yapar |
 |---|---|---|
 | Yoklama ağı | `src/ap.cpp` | WPA2 SoftAP (`burda-TEST`), en çok 10 telefon. Her telefonun zaman çizelgesini tutar: bağlandı → IP aldı → hello → makbuz → ayrıldı. Makbuzdan `kick` ms (3 sn), makbuz almazsa bağlandıktan `idle` ms (10 sn) sonra düşürür. Art arda iki kez boşta düşürülen telefon 1 dakika boyunca bağlanır bağlanmaz düşürülür (ağı Ayarlar'da kayıtlı telefon, R5). MAC yalnızca RAM'de durur. |
-| HTTP API | `src/api.cpp` | `esp_http_server`, 192.168.4.1:80. `/api/hello`, `/api/token`, `/api/stats`. DNS ve captive portal yok. Soket dolunca en eski bağlantı kapanır (R2). |
+| HTTP API | `src/api.cpp` | `esp_http_server`, 192.168.4.1:80. `/api/hello`, `/api/token`, `/api/event`, `/api/stats`. DNS ve captive portal yok. Soket dolunca en eski bağlantı kapanır (R2). |
 | Makbuz | `src/token.cpp` | Cihaz anahtarı (`K_cihaz`, 32 bayt, NVS), ders anahtarı türetme ve makbuz etiketi (HMAC-SHA256). |
 | Saat | `src/timekeep.cpp` | Saat kaynağı: `ntp` (okul ağı) ya da `manual` (seri/USB). Saat yoksa makbuz verilmez. Yeniden başlatınca saat kaybolur; DS3231 gelince `rtc` eklenecek. |
 | Makbuz kaydı | `src/store.cpp` | LittleFS'te verilen makbuzların yalnızca eklemeli kaydı: `eventId`, `phoneKeyId`, `deviceTime`. Öğrenci verisi yok (PROJE.md §5, yedek). |
@@ -51,8 +51,17 @@ POST /api/token   (Content-Type: application/json, Content-Length zorunlu)
 ← 4xx/503 { "status": "error",
             "reason": "json" | "body" | "event" | "nonce" | "phoneKeyId" | "phoneSig" | "key" | "clock" }
 
+POST /api/event   (öğretmenin "Cihaza yükle"si; bileti backend deviceTicket imzalar)
+{ "v": 1, "kv": 1, "deviceId": "esp-a1b2c3", "eventId": "bm305-2026-12-15-1000",
+  "startAt": 1797310800000, "endAt": 1797317400000, "issuedAt": 1797309000000, "tag": "<base64>" }
+← 200 { "status": "ok", "deviceId", "eventId", "startAt", "endAt" }
+← 4xx/503 { "status": "error", "reason": "json" | "body" | "format…" | "key" | "clock"
+            | "device" | "kv" | "tag" | "ended" | "stale" }
+
 GET /api/stats → sayaçlar ve süreler (ms), "issued": makbuz kaydı sayısı
 ```
+
+- **Bilet** (`POST /api/event`): `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`, saatler epoch ms. Cihaz `deviceId`'nin kendisi, `kv`'nin güncel sürüm olduğuna (`device`, `kv`), etikete (`tag`, sabit zamanlı), dersin bitmediğine (`ended`), biletin 15 dakikadan eski ve 5 dakikadan ileri olmadığına (`stale`, `clock`) ve son kabul edilen biletten yeni olduğuna (`stale`; aynı bilet yeniden kabul edilir) bakar. Kabul edilince oturum, saatleri ve biletin zamanı NVS'e yazılır; oturum değiştiyse nonce'lar silinir. Seri `event <id>` hâlâ çalışır (saatleri bilinmez).
 
 - **Nonce** tek kullanımlıktır, 30 sn geçerlidir. Cihaz hello anındaki saati ve kaynağını nonce'la birlikte saklar; makbuzdaki `deviceTime` budur.
 - **phoneKeyId:** ham açık anahtarın (65 baytlık X9.63 noktası; Android'in 91 baytlık SPKI'sinin son 65 baytı) SHA-256 özetinin ilk 16 baytı, küçük harf hex. Cihaz yalnızca biçimi kontrol eder.

@@ -3,7 +3,7 @@
 //   PROJECT=demo-burda FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
 //     DEVICE_KEY=<32 bayt base64> NOW_EVENT=1 node scripts/seed-dpu.mjs
 //   PROJECT=demo-burda FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node scripts/seed-panel.mjs
-// Giriş: ogretmen@burda.test / burda-test-1234 (Öğretmen · Danışman). Bütün adlar ve numaralar sentetiktir.
+// Giriş: ogretmen@burda.test / 123456 (Öğretmen · Danışman). Bütün adlar ve numaralar sentetiktir.
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -21,7 +21,7 @@ const MIN = 60_000;
 
 // Öğretmen hesabı ve üyeliği: setClaimsMember tetikleyicisi claim'leri yazar.
 const email = 'ogretmen@burda.test';
-const user = await auth.getUserByEmail(email).catch(() => auth.createUser({ email, password: 'burda-test-1234', displayName: 'Dr. Murat Kaya' }));
+const user = await auth.getUserByEmail(email).catch(() => auth.createUser({ email, password: '123456', displayName: 'Dr. Murat Kaya' }));
 await inst.collection('members').doc(user.uid).set({ name: 'Dr. Murat Kaya', email, roles: ['instructor', 'advisor'], departmentIds: ['bm'] });
 await inst.collection('courses').doc('bm305').update({ instructorUids: [user.uid] }); // planEvents oturumlara kopyalar
 
@@ -33,6 +33,7 @@ if (!open) {
 }
 await open.ref.update({ instructorUids: [user.uid] });
 const ev = open.data();
+const deviceId = env.DEVICE_ID ?? 'esp-f640d4'; // deneme kayıtlarının cihazı (oturumun cihazı öğretmen yükleyince eklenir)
 const start = ev.startAt.toMillis();
 
 const students = (await inst.collection('students').where('synthetic', '==', true).get()).docs
@@ -41,7 +42,7 @@ const students = (await inst.collection('students').where('synthetic', '==', tru
 const app = (s, min, extra = {}) => ({
   instId: 'dpu',
   studentId: s.sid,
-  deviceId: ev.deviceIds[0],
+  deviceId,
   deviceTime: Timestamp.fromMillis(start + min * MIN),
   timeSource: 'ntp',
   receivedAt: Timestamp.fromMillis(start + min * MIN + 4000),
@@ -68,7 +69,7 @@ const past = Date.parse('2026-12-08T10:00:00+03:00');
 const pastRef = inst.collection('events').doc('bm305-2026-12-08-1000');
 batch.set(pastRef, {
   courseId: 'bm305', termId: '2026-guz', departmentId: 'bm', instructorUids: [user.uid],
-  title: 'Nesnelerin İnterneti · 2026-12-08', roomId: 'B204', roomOverride: false, deviceIds: ev.deviceIds,
+  title: 'Nesnelerin İnterneti · 2026-12-08', roomId: 'B204', roomOverride: false, deviceIds: [deviceId],
   startAt: Timestamp.fromMillis(past), endAt: Timestamp.fromMillis(past + 110 * MIN),
   kind: 'regular', openBeforeMin: 10, lateAfterMin: 15, roster: students.map((s) => s.sid), rosterAt: Timestamp.fromMillis(past - 86_400_000),
   status: 'closed', closedAt: Timestamp.fromMillis(past + 120 * MIN),
@@ -85,5 +86,5 @@ batch.set(pastRef.collection('attendance').doc(students[21].sid), {
 });
 await batch.commit();
 
-console.log(`öğretmen: ${email} / burda-test-1234 (uid ${user.uid})`);
+console.log(`öğretmen: ${email} / 123456 (uid ${user.uid})`);
 console.log(`açık oturum ${open.id}: 14 kayıt + 1 listede yok; geçen hafta: bm305-2026-12-08-1000 (kapalı)`);

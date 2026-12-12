@@ -1,6 +1,7 @@
 // Kurum yöneticisinin panelden çağırdığı işler.
 //   provisionDevice (PROJE.md §3.4, §3.5 Cihaz ekle, R11): cihazın ürettiği anahtarı deviceSecrets'a yazar,
 //     cihazın Auth hesabını açar ve parolasını bir kez döner. Anahtar yenilemede sürüm artmalıdır.
+//     Cihaz sınıfa bağlı değildir: IT numara verir (etiket ve ağ adı burda-007), öğretmen dersten önce alıp yükler.
 //   unlinkStudentAccount: yanlış numara yazan hesabı öğrenciden ayırır; öğrenci ardından claimStudentNo ile doğru numarayı yazar.
 //     Öğrenci kendi hesabını da ayırabilir: numara doğrulanmadığı için (K1) başkasının numarasını almak isteyen
 //     zaten yeni bir hesapla alabiliyor; kendi kendini ayırmak yeni bir açık yaratmaz.
@@ -35,14 +36,21 @@ const instAdmin = (c: Caller, inst: string) => isAdmin(c) || (c.token.inst === i
 export interface ProvisionResult {
   deviceId: string;
   kv: number;
+  /** IT numarası ve ondan gelen ağ adı; panel ağ adını ve şifresini USB ile cihaza yazar (`ap <ssid> <psk>`). */
+  no: number;
+  ssid: string;
+  psk: string;
   /** Cihazın Auth hesabı: panel USB ile cihaza yazar, bir daha gösterilmez. */
   email: string;
   password: string;
   status: 'created' | 'rekeyed';
 }
 
+/** IT numarasından ağ adı: 7 → "burda-007". Etikete de bu yazılır. */
+export const ssidOf = (no: number) => `burda-${String(no).padStart(3, '0')}`;
+
 /**
- * İstek: { inst, deviceId, key (base64, 32 bayt, cihazın `key new` çıktısı), kv, roomId, name?, ssid? }.
+ * İstek: { inst, deviceId, key (base64, 32 bayt, cihazın `key new` çıktısı), kv, no (IT numarası, 1–999) }.
  * Panel anahtarı yalnızca aktarır, saklamaz (PROJE.md §8).
  */
 export async function provisionDeviceCore(
@@ -56,20 +64,23 @@ export async function provisionDeviceCore(
   const inst = str(d, 'inst', ID);
   if (!instAdmin(caller, inst)) throw new ApiError('role', 'permission-denied');
   const deviceId = str(d, 'deviceId', DEVICE_ID);
-  const roomId = str(d, 'roomId', ID);
+  const no = d.no;
+  if (!Number.isInteger(no) || (no as number) < 1 || (no as number) > 999) throw new ApiError('format:no', 'invalid-argument');
   const key = typeof d.key === 'string' ? Buffer.from(d.key, 'base64') : Buffer.alloc(0);
   if (key.length !== 32 || key.toString('base64') !== d.key) throw new ApiError('format:key', 'invalid-argument');
   const kv = d.kv;
   if (!Number.isInteger(kv) || (kv as number) < 1 || (kv as number) > 255) throw new ApiError('format:kv', 'invalid-argument');
-  const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 60) : `burda-${roomId}`;
-  const ssid = typeof d.ssid === 'string' && d.ssid.trim() ? d.ssid.trim().slice(0, 32) : name;
+  const ssid = ssidOf(no as number);
 
   const instRef = db.doc(`institutions/${inst}`);
-  const [room, secret] = await Promise.all([
-    instRef.collection('rooms').doc(roomId).get(),
+  const networkRef = instRef.collection('network').doc('current');
+  const [secret, sameNo, network] = await Promise.all([
     instRef.collection('deviceSecrets').doc(deviceId).get(),
+    instRef.collection('devices').where('no', '==', no).get(),
+    networkRef.get(),
   ]);
-  if (!room.exists) throw new ApiError('room', 'not-found');
+  // Bir numara tek cihazda: etiket ve ağ adı karışmasın.
+  if (sameNo.docs.some((x) => x.id !== deviceId)) throw new ApiError('no-taken', 'failed-precondition');
   // Eski sürüme dönülmez: çalınan cihazın eski anahtarı yeniden geçerli olmasın.
   const current = secret.data()?.version;
   if (typeof current === 'number' && (kv as number) <= current) throw new ApiError('kv', 'failed-precondition');
@@ -86,7 +97,13 @@ export async function provisionDeviceCore(
     status = 'rekeyed';
   }
 
+  // Yoklama ağının şifresi: kurumun kullanıcıları network/current'tan indirir (K14). Yeniden kurulumda yenilenir.
+  const psk = randomBytes(9).toString('base64url');
+  const aps = ((network.data()?.aps ?? []) as Record<string, unknown>[]).filter((a) => a.deviceId !== deviceId);
+  aps.push({ deviceId, no, ssid, psk });
+
   const batch = db.batch();
+  batch.set(networkRef, { aps }, { merge: true });
   batch.set(instRef.collection('deviceSecrets').doc(deviceId), {
     key: key.toString('base64'),
     version: kv,
@@ -95,9 +112,10 @@ export async function provisionDeviceCore(
   batch.set(
     instRef.collection('devices').doc(deviceId),
     {
-      name,
+      name: ssid,
+      no,
       ssid,
-      roomId,
+      roomId: FieldValue.delete(),
       enabled: true,
       disabledAt: FieldValue.delete(),
       keyVersion: kv,
@@ -106,11 +124,10 @@ export async function provisionDeviceCore(
     },
     { merge: true },
   );
-  batch.set(room.ref, { deviceIds: FieldValue.arrayUnion(deviceId) }, { merge: true });
   await batch.commit();
 
   await refreshClaims(db, auth, deviceId, inst);
-  return { deviceId, kv: kv as number, email, password, status };
+  return { deviceId, kv: kv as number, no: no as number, ssid, psk, email, password, status };
 }
 
 export interface UnlinkResult {

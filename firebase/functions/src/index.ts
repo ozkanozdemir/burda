@@ -13,6 +13,7 @@ import { claimStudentNoCore } from './student.js';
 import { registerPhoneCore, removePhoneCore } from './phone.js';
 import { provisionDeviceCore, unlinkStudentAccountCore } from './admin.js';
 import * as plan from './plan.js';
+import { deviceTicketCore, todayCore } from './ticket.js';
 import { closeDueEvents, summarizeStudent } from './summarize.js';
 
 initializeApp();
@@ -61,9 +62,21 @@ export const removePhone = callable((c, d) => removePhoneCore(getFirestore(), c,
 
 /**
  * Cihazı kurar ya da anahtarını yeniler (PROJE.md §3.4, §3.5). Kurum yöneticisi çağırır.
- * İstek: { inst, deviceId, key, kv, roomId, name?, ssid? }. Cevap: { deviceId, kv, email, password, status }.
+ * İstek: { inst, deviceId, key, kv, no }. Cevap: { deviceId, kv, no, ssid, psk, email, password, status }.
  */
 export const provisionDevice = callable((c, d) => provisionDeviceCore(getFirestore(), getAuth(), c, d));
+
+/**
+ * Bugünün dersleri (src/ticket.ts). İstek: { inst }. Cevap: { teach, attend }: öğretmenin cihaza yükleyebileceği
+ * oturumlar ve öğrencinin listesinde olduğu oturumlar; her birinde yüklenmiş cihazların ağ adı ve şifresi.
+ */
+export const today = callable((c, d) => todayCore(getFirestore(), c, d));
+
+/**
+ * Öğretmenin "Cihaza yükle"si: etiketteki numaradaki cihazı oturuma ekler, imzalı bilet döner (src/ticket.ts).
+ * İstek: { inst, eventId, deviceNo }. Cevap: { eventId, device: { deviceId, no, ssid, psk }, ticket }.
+ */
+export const deviceTicket = callable((c, d) => deviceTicketCore(getFirestore(), c, d));
 
 /** Hesabı öğrenciden ayırır (yanlış numara). İstek: { inst, sid, uid }. */
 export const unlinkStudentAccount = callable((c, d) => unlinkStudentAccountCore(getFirestore(), getAuth(), c, d));
@@ -126,13 +139,6 @@ export const buildRoster = onDocumentWritten({ document: 'institutions/{inst}/co
   if (same(e.data?.before.data()?.status, e.data?.after.data()?.status)) return; // ad, işaret gibi değişiklikler listeyi etkilemez
   const n = await plan.buildRoster(getFirestore(), e.params.inst, e.params.courseId);
   logger.info('buildRoster', { ...e.params, events: n });
-});
-
-/** Sınıfa cihaz eklendi ya da çıkarıldı: gelecekteki oturumların cihazları güncellenir. */
-export const syncRoomDevices = onDocumentWritten({ document: 'institutions/{inst}/rooms/{roomId}', region }, async (e) => {
-  if (same(e.data?.before.data()?.deviceIds, e.data?.after.data()?.deviceIds)) return;
-  const n = await plan.syncRoomDevices(getFirestore(), e.params.inst, e.params.roomId);
-  logger.info('syncRoomDevices', { ...e.params, events: n });
 });
 
 // ---------- summarize (PROJE.md §3.4, §4.1) ----------

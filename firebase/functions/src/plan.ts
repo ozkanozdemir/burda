@@ -161,16 +161,6 @@ export async function planCourse(db: Firestore, inst: string, courseId: string, 
     });
   }
 
-  // Sınıfların cihazları.
-  const roomIds = [...new Set(wanted.map((w) => w.roomId).filter((r): r is string => !!r))];
-  const rooms = new Map<string, string[]>();
-  await Promise.all(
-    roomIds.map(async (r) => {
-      const d = (await instRef.collection('rooms').doc(r).get()).data();
-      rooms.set(r, Array.isArray(d?.deviceIds) ? d.deviceIds : []);
-    }),
-  );
-
   const writes: [string, Record<string, unknown>][] = [];
   const wantedIds = new Set<string>();
   for (const w of wanted) {
@@ -185,7 +175,6 @@ export async function planCourse(db: Firestore, inst: string, courseId: string, 
       title: `${course!.name ?? course!.code ?? courseId} · ${w.date}`,
       roomId: w.roomId,
       roomOverride: false,
-      deviceIds: w.roomId ? (rooms.get(w.roomId) ?? []) : [],
       startAt: Timestamp.fromMillis(w.startAt),
       endAt: Timestamp.fromMillis(w.endAt),
       status: 'planned',
@@ -195,7 +184,9 @@ export async function planCourse(db: Firestore, inst: string, courseId: string, 
       result.unchanged++;
       continue;
     }
-    writes.push([w.id, { ...doc, cancelReason: null, rosterAt: Timestamp.fromMillis(now), updatedAt: Timestamp.fromMillis(now) }]);
+    // Cihaz sınıfa bağlı değil: öğretmen dersten önce IT'den aldığı cihaza yükler (deviceTicket), cihaz o an eklenir.
+    const fresh = old ? {} : { deviceIds: [] };
+    writes.push([w.id, { ...doc, ...fresh, cancelReason: null, rosterAt: Timestamp.fromMillis(now), updatedAt: Timestamp.fromMillis(now) }]);
     if (old) result.updated++;
     else result.created++;
   }
@@ -229,23 +220,6 @@ export async function buildRoster(db: Firestore, inst: string, courseId: string,
     await batch.commit();
   }
   await instRef.collection('courses').doc(courseId).set({ activeCount: roster.length }, { merge: true });
-  return targets.length;
-}
-
-/** Sınıfın cihazları değişince gelecekteki oturumlarının deviceIds'i güncellenir. Elle sınıfı değişenler de. */
-export async function syncRoomDevices(db: Firestore, inst: string, roomId: string, now = Date.now()): Promise<number> {
-  const instRef = db.doc(`institutions/${inst}`);
-  const [room, eventsSnap] = await Promise.all([
-    instRef.collection('rooms').doc(roomId).get(),
-    instRef.collection('events').where('roomId', '==', roomId).where('startAt', '>', Timestamp.fromMillis(now)).get(),
-  ]);
-  const deviceIds: string[] = Array.isArray(room.data()?.deviceIds) ? room.data()!.deviceIds : [];
-  const targets = eventsSnap.docs.filter((e) => e.data().status !== 'cancelled' && !same(e.data().deviceIds, deviceIds));
-  for (let i = 0; i < targets.length; i += 400) {
-    const batch = db.batch();
-    for (const e of targets.slice(i, i + 400)) batch.update(e.ref, { deviceIds });
-    await batch.commit();
-  }
   return targets.length;
 }
 

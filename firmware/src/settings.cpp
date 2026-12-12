@@ -16,6 +16,9 @@ void settingsLoad() {
   settings.apSsid = prefs.getString("apSsid", "burda-TEST");
   settings.apPass = prefs.getString("apPass", "burda-faz0");
   settings.eventId = prefs.getString("eventId", "faz0-test");
+  settings.eventStart = prefs.getLong64("evStart", 0);
+  settings.eventEnd = prefs.getLong64("evEnd", 0);
+  settings.ticketAt = prefs.getLong64("ticketAt", 0);
   settings.maxConn = prefs.getUChar("maxConn", 10);
   settings.kickMs = prefs.getUShort("kickMs", 3000);
   settings.idleMs = prefs.getUShort("idleMs", 10000);
@@ -31,6 +34,9 @@ void settingsSave() {
   prefs.putString("apSsid", settings.apSsid);
   prefs.putString("apPass", settings.apPass);
   prefs.putString("eventId", settings.eventId);
+  prefs.putLong64("evStart", settings.eventStart);
+  prefs.putLong64("evEnd", settings.eventEnd);
+  prefs.putLong64("ticketAt", settings.ticketAt);
   prefs.putUChar("maxConn", settings.maxConn);
   prefs.putUShort("kickMs", settings.kickMs);
   prefs.putUShort("idleMs", settings.idleMs);

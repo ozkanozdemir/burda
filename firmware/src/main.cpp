@@ -25,7 +25,7 @@ const char *kHelp = R"(komutlar:
   issued [n]                  son n makbuz kaydı
   issued clear                makbuz kaydını sil
   selftest                    sahte telefon için makbuz üret
-  event <id>                  etkinliği değiştir
+  event <id>                  etkinliği değiştir (öğretmenin telefonu da yükler: POST /api/event)
   ap <ssid> <şifre>           yoklama ağının adı ve şifresi
   maxconn <1-15>              aynı anda bağlanabilecek telefon
   kick <ms>                   cevaptan sonra düşürme gecikmesi
@@ -63,6 +63,13 @@ std::vector<String> split(const String &line) {
 void printStatus() {
   Serial.printf("burda %s  etkinlik %s  makbuz kaydı %lu\n", settings.deviceId.c_str(), settings.eventId.c_str(),
                 (unsigned long)store::issuedCount());
+  if (settings.eventEnd) {
+    char a[8], b[8];
+    time_t s0 = settings.eventStart / 1000, s1 = settings.eventEnd / 1000;
+    strftime(a, sizeof(a), "%H:%M", localtime(&s0));
+    strftime(b, sizeof(b), "%H:%M", localtime(&s1));
+    Serial.printf("  oturum      %s–%s (telefondan yüklendi)\n", a, b);
+  }
   ap::printStatus(Serial);
   sta::printStatus(Serial);
   timekeep::print(Serial);
@@ -100,6 +107,7 @@ void handle(const String &line) {
   else if (c == "selftest") api::selftest(Serial);
   else if (c == "event" && n == 2) {
     settings.eventId = a[1];
+    settings.eventStart = settings.eventEnd = 0;  // saatleri bilinmiyor; telefonla yüklenince gelir
     settingsSave();
     api::resetEvent();
     Serial.printf("yeni etkinlik: %s\n", settings.eventId.c_str());

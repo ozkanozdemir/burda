@@ -9,7 +9,7 @@ import { session, reload, logout } from '../session.js';
 const route = useRoute();
 const router = useRouter();
 const email = ref(emulator ? 'ogretmen@burda.test' : '');
-const password = ref(emulator ? 'burda-test-1234' : '');
+const password = ref(emulator ? '123456' : '');
 const show = ref(false);
 const busy = ref(false);
 const error = ref('');

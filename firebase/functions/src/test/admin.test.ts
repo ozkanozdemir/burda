@@ -181,9 +181,9 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
 
   describe('provisionDevice', () => {
     const key = (b = randomBytes(32)) => b.toString('base64');
-    const req = (over: Record<string, unknown> = {}) => ({ inst: 'dpu', deviceId: 'burda-B204', key: key(), kv: 1, roomId: 'B204', ...over });
+    const req = (over: Record<string, unknown> = {}) => ({ inst: 'dpu', deviceId: 'burda-B204', key: key(), kv: 1, no: 7, ...over });
 
-    it('cihazı kurar: Auth hesabı, anahtar, belge, sınıf ve claim', async () => {
+    it('cihazı kurar: Auth hesabı, anahtar, numara, ağ ve claim', async () => {
       const k = key();
       const r = await provisionDeviceCore(db, auth, kurum, req({ key: k }));
       assert.equal(r.status, 'created');
@@ -192,8 +192,10 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       assert.equal(auth.users.get('burda-B204')?.password, r.password);
       assert.deepEqual((await db.doc(`${D}/deviceSecrets/burda-B204`).get()).data()?.key, k);
       const dev = (await db.doc(`${D}/devices/burda-B204`).get()).data()!;
-      assert.deepEqual([dev.enabled, dev.keyVersion, dev.roomId, dev.name, dev.ssid], [true, 1, 'B204', 'burda-B204', 'burda-B204']);
-      assert.deepEqual((await db.doc(`${D}/rooms/B204`).get()).data()?.deviceIds, ['burda-B204']);
+      assert.deepEqual([dev.enabled, dev.keyVersion, dev.no, dev.name, dev.ssid, dev.roomId], [true, 1, 7, 'burda-007', 'burda-007', undefined]);
+      assert.deepEqual([r.no, r.ssid], [7, 'burda-007']);
+      assert.ok(r.psk.length >= 12);
+      assert.deepEqual((await db.doc(`${D}/network/current`).get()).data()?.aps, [{ deviceId: 'burda-B204', no: 7, ssid: 'burda-007', psk: r.psk }]);
       assert.deepEqual(auth.users.get('burda-B204')?.claims, { inst: 'dpu', roles: ['device'] });
     });
 
@@ -229,8 +231,18 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       await rejects(provisionDeviceCore(db, auth, kurum, req({ key: key(randomBytes(16)) })), 'format:key');
       await rejects(provisionDeviceCore(db, auth, kurum, req({ deviceId: 'a/b' })), 'format:deviceId');
       await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 0 })), 'format:kv');
-      await rejects(provisionDeviceCore(db, auth, kurum, req({ roomId: 'YOK' })), 'room');
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ no: 0 })), 'format:no');
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ no: 1000 })), 'format:no');
       assert.equal(auth.users.has('burda-B204'), false); // reddedilen istek hesap açmaz
+    });
+
+    it('bir numara tek cihazda; yeniden kurulumda ağ şifresi yenilenir', async () => {
+      const a = await provisionDeviceCore(db, auth, kurum, req());
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ deviceId: 'esp-baska' })), 'no-taken');
+      const b = await provisionDeviceCore(db, auth, kurum, req({ kv: 2, no: 12 })); // numarası değişti
+      assert.notEqual(b.psk, a.psk);
+      assert.deepEqual((await db.doc(`${D}/network/current`).get()).data()?.aps, [{ deviceId: 'burda-B204', no: 12, ssid: 'burda-012', psk: b.psk }]);
+      assert.equal((await provisionDeviceCore(db, auth, kurum, req({ deviceId: 'esp-baska' }))).ssid, 'burda-007'); // 7 boşaldı
     });
 
     it('sistem yöneticisi her kurumda kurabilir', async () => {

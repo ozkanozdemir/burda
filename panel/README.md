@@ -33,7 +33,7 @@ node scripts/seed-panel.mjs
 cd panel && npm install && npm run dev
 ```
 
-`http://localhost:5173`, giriş `ogretmen@burda.test` / `burda-test-1234` (alanlar dolu gelir). Bütün adlar ve numaralar sentetiktir.
+`http://localhost:5173`, giriş `ogretmen@burda.test` / `123456` (alanlar dolu gelir). Bütün adlar ve numaralar sentetiktir.
 
 ## Gerçek proje
 

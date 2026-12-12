@@ -6,7 +6,7 @@ import { before, beforeEach, describe, it } from 'node:test';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 
-import { buildRoster, expandSchedule, planCourse, planFieldsChanged, syncRoomDevices, validSlots, type Term } from '../plan.js';
+import { buildRoster, expandSchedule, planCourse, planFieldsChanged, validSlots, type Term } from '../plan.js';
 
 const TERM: Term = {
   startDate: '2026-09-21',
@@ -99,7 +99,8 @@ describe('planEvents ve buildRoster (emulator)', { skip: !host && 'FIRESTORE_EMU
     assert.deepEqual(await planCourse(db, 'dpu', 'bm305', NOW), { created: 4, updated: 0, cancelled: 0, unchanged: 0 });
     const e = (await ev('bm305-2026-12-15-1000'))!;
     assert.equal(e.title, 'Nesnelerin İnterneti · 2026-12-15');
-    assert.deepEqual([e.roomId, e.deviceIds, e.status, e.kind, e.departmentId], ['B204', ['burda-B204'], 'planned', 'regular', 'bm']);
+    // Cihaz sınıftan gelmez: öğretmen yükleyince eklenir.
+    assert.deepEqual([e.roomId, e.deviceIds, e.status, e.kind, e.departmentId], ['B204', [], 'planned', 'regular', 'bm']);
     assert.deepEqual(e.instructorUids, ['u-murat']);
     assert.deepEqual(e.roster, ['s-ali']); // bırakan öğrenci listede değil
     assert.deepEqual([e.openBeforeMin, e.lateAfterMin], [10, 15]);
@@ -117,7 +118,7 @@ describe('planEvents ve buildRoster (emulator)', { skip: !host && 'FIRESTORE_EMU
     assert.deepEqual(await planCourse(db, 'dpu', 'bm305', NOW), { created: 4, updated: 0, cancelled: 4, unchanged: 0 });
     const old = (await ev('bm305-2026-12-15-1000'))!;
     assert.deepEqual([old.status, old.cancelReason], ['cancelled', 'schedule']);
-    assert.deepEqual((await ev('bm305-2026-12-17-1300'))!.deviceIds, ['burda-A201']);
+    assert.equal((await ev('bm305-2026-12-17-1300'))!.roomId, 'A201');
     await db.doc(`${D}/courses/bm305`).update({ schedule: [TUE, THU] });
     const r = await planCourse(db, 'dpu', 'bm305', NOW);
     assert.deepEqual([r.updated, r.cancelled], [4, 0]); // salılar planlıya döner
@@ -171,10 +172,12 @@ describe('planEvents ve buildRoster (emulator)', { skip: !host && 'FIRESTORE_EMU
     assert.equal(await buildRoster(db, 'dpu', 'bm305', NOW), 0); // değişmediyse yazmaz
   });
 
-  it('sınıfa cihaz eklenince gelecekteki oturumlar o cihazı alır', async () => {
+  it('yeniden planlama yüklenmiş cihazı silmez', async () => {
     await planCourse(db, 'dpu', 'bm305', NOW);
-    await db.doc(`${D}/rooms/B204`).update({ deviceIds: ['burda-B204', 'burda-B204-2'] });
-    assert.equal(await syncRoomDevices(db, 'dpu', 'B204', NOW), 4);
-    for (const e of await future()) assert.deepEqual(e.deviceIds, ['burda-B204', 'burda-B204-2']);
+    await db.doc(`${D}/events/bm305-2026-12-15-1000`).update({ deviceIds: ['esp-7'] }); // öğretmen yükledi
+    await db.doc(`${D}/courses/bm305`).update({ name: 'Nesnelerin İnterneti (yeni ad)' });
+    await planCourse(db, 'dpu', 'bm305', NOW);
+    const e = (await ev('bm305-2026-12-15-1000'))!;
+    assert.deepEqual([e.title, e.deviceIds], ['Nesnelerin İnterneti (yeni ad) · 2026-12-15', ['esp-7']]);
   });
 });

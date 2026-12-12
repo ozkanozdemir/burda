@@ -2,7 +2,10 @@
 // Öğrenci adları ve numaraları sentetiktir (synthetic: true). Tekrar çalıştırmak güvenlidir (aynı belgeleri yazar).
 //
 // Dersin haftalık programından oturumları planEvents, listeleri buildRoster üretir (yayınlanmış tetikleyiciler).
-// NOW_EVENT=1 verilirse şu an açık bir telafi oturumu da yazılır: karta `event <kimlik>` ile verilip hemen denenir.
+// NOW_EVENT=1 verilirse şu an açık bir telafi oturumu da yazılır. Cihazı yoktur: öğretmen uygulamadan yükler
+// (Cihaza yükle, deviceTicket) ya da karta `event <kimlik>` verilir.
+// Cihaz sınıfa bağlı değildir: IT numarası DEVICE_NO (varsayılan 7), ağ adı burda-007, ağ şifresi AP_PSK
+// (network/current'a yazılır; kartta `ap burda-007 <şifre>` ile aynısı olmalı).
 //
 // Gerçek proje (Application Default Credentials; bir kez `gcloud auth application-default login`):
 //   PROJECT=burda-yoklama DEVICE_KEY=<kartın 'key new' çıktısı> NOW_EVENT=1 node scripts/seed-dpu.mjs
@@ -23,6 +26,9 @@ if (deviceKey.length !== 32) {
   process.exit(1);
 }
 const DEVICE_ID = env.DEVICE_ID ?? 'esp-f640d4';
+const DEVICE_NO = Number(env.DEVICE_NO ?? 7);
+const SSID = `burda-${String(DEVICE_NO).padStart(3, '0')}`;
+const AP_PSK = env.AP_PSK ?? null;
 const KV = Number(env.KV ?? 1);
 
 initializeApp({ projectId: PROJECT });
@@ -59,8 +65,9 @@ const writes = [
     endDate: '2027-01-08',
     holidays: ['2026-10-29', { start: '2026-12-31', end: '2027-01-01' }],
   }),
-  inst.collection('rooms').doc('B204').set({ code: 'B204', building: 'Mühendislik Fakültesi', capacity: 70, deviceIds: [DEVICE_ID] }),
-  inst.collection('devices').doc(DEVICE_ID).set({ name: 'burda-TEST', ssid: 'burda-TEST', roomId: 'B204', enabled: true, keyVersion: KV }, { merge: true }),
+  inst.collection('rooms').doc('B204').set({ code: 'B204', building: 'Mühendislik Fakültesi', capacity: 70 }),
+  inst.collection('devices').doc(DEVICE_ID).set({ name: SSID, no: DEVICE_NO, ssid: SSID, enabled: true, keyVersion: KV }),
+  inst.collection('network').doc('current').set({ aps: [{ deviceId: DEVICE_ID, no: DEVICE_NO, ssid: SSID, psk: AP_PSK }] }),
   inst.collection('deviceSecrets').doc(DEVICE_ID).set({ key: deviceKey.toString('base64'), version: KV, createdAt: Timestamp.now() }),
 ];
 for (const s of students) {
@@ -116,7 +123,7 @@ if (env.NOW_EVENT === '1') {
     title: `Nesnelerin İnterneti · telafi`,
     roomId: 'B204',
     roomOverride: false,
-    deviceIds: [DEVICE_ID],
+    deviceIds: [], // öğretmen yükleyince eklenir
     startAt: Timestamp.fromMillis(now - 10 * 60_000),
     endAt: Timestamp.fromMillis(now + 3 * 3600_000),
     kind: 'makeup',
@@ -129,6 +136,6 @@ if (env.NOW_EVENT === '1') {
   });
 }
 
-console.log(`${PROJECT}: DPÜ, bölüm BM, dönem 2026 Güz, sınıf B204, cihaz ${DEVICE_ID} kv${KV}, BM305 Nesnelerin İnterneti, ${students.length} öğrenci`);
+console.log(`${PROJECT}: DPÜ, bölüm BM, dönem 2026 Güz, sınıf B204, cihaz ${DEVICE_ID} (${SSID}) kv${KV}, BM305 Nesnelerin İnterneti, ${students.length} öğrenci`);
 console.log(`öğrenci numaraları: ${students[0].no} … ${students.at(-1).no}`);
 if (nowEvent) console.log(`açık telafi oturumu: ${nowEvent} (karta: event ${nowEvent})`);

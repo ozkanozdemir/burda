@@ -8,7 +8,8 @@ import 'package:flutter/services.dart';
 import 'backend.dart' as backend;
 import 'device.dart';
 
-// Faz 2 test uygulaması: cihazdan makbuz al, telefonda sakla, submitCheckin'e gönder, süreleri göster.
+// Faz 2 test uygulaması: öğrenci cihazdan makbuz alır ve gönderir; öğretmen oturumu cihaza yükler.
+// Aynı uygulama: hesabın rolleri (claim'ler) hangi işlerin görüneceğini belirler.
 // Backend şimdilik Mac'teki Firebase emulator'ü. Asıl ekranlar Faz 4'te (design/index.html).
 
 void main() => runApp(const BurdaApp());
@@ -61,7 +62,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
   // Sunucu: varsayılan gerçek proje. Emulator seçilirse test hesabı alanlara dolar
   // (firebase/functions/scripts/seed-emulator.mjs oluşturur).
   bool _emulator = false;
-  final _host = TextEditingController(text: '192.168.5.102');
+  final _host = TextEditingController(text: '192.168.1.105');
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
@@ -72,6 +73,14 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
   String? _sid;
   String? _accountNote;
   bool _accountBusy = false;
+  // Roller (claim'ler): öğretmen işleri ve öğrenci işleri ayrı görünür; ikisi birden olabilir.
+  List<String> _roles = const [];
+  // Öğretmen: bugünkü dersler ve "Cihaza yükle" (today, deviceTicket + POST /api/event).
+  int? _lastDeviceNo;
+  List<Map<String, dynamic>>? _lessons;
+  String? _lessonsNote;
+  String? _loadingId;
+  final _loaded = <String, ({bool ok, String text})>{};
   final _history = <_Attempt>[];
   Timer? _timer;
   bool _flushing = false;
@@ -106,6 +115,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     try {
       final c = await backend.claims(refresh: true);
       if (_sid != null && c['sid'] != _sid) await _signedOutBy('account');
+      if (mounted) setState(() => _roles = _rolesOf(c));
     } catch (_) {
       await _signedOutBy('account');
     }
@@ -117,6 +127,10 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _sid = null;
+      _roles = const [];
+      _lessons = null;
+      _lessonsNote = null;
+      _loaded.clear();
       _accountNote = null;
       _backendState = 'Oturum kapatıldı: ${_reason(reason)}';
     });
@@ -139,6 +153,14 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     setState(() => _backendState = 'bağlanıyor…');
     try {
       await backend.connect(emulatorHost: _emulator ? _host.text.trim() : null);
+      // Firebase önceki oturumu telefonda saklar ve bağlanınca geri getirir. Yeni giriş onun üstüne yapılır;
+      // giriş başarısız olursa eski hesap rolleri okunmadan açık kalıyor, öğretmen öğrenci gibi görünüyordu.
+      if (backend.user != null) await backend.signOut();
+      setState(() {
+        _sid = null;
+        _roles = const [];
+        _lessons = null;
+      });
       final email = _email.text.trim();
       if (create) {
         await backend.signUp(email, _password.text);
@@ -158,8 +180,165 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     }
     // Hesap bir öğrenciye bağlıysa telefonu eşleştir; değilse numara istenir.
     final c = await backend.claims(refresh: true);
-    setState(() => _sid = c['sid'] as String?);
+    setState(() {
+      _sid = c['sid'] as String?;
+      _roles = _rolesOf(c);
+    });
+    if (_staff) _loadLessons();
     if (_sid != null) await _pair();
+  }
+
+  static List<String> _rolesOf(Map<String, dynamic> c) =>
+      (c['roles'] as List? ?? const []).whereType<String>().toList();
+
+  static const _staffRoles = {'inst_admin', 'dept_admin', 'instructor'};
+
+  /// Öğretmen ya da yönetici: ders işleri görünür.
+  bool get _staff => _roles.any(_staffRoles.contains);
+
+  /// Öğrenci işleri: öğrenciye bağlı hesap ya da henüz numara bağlamamış (öğretmen olmayan) hesap.
+  bool get _student => _sid != null || !_staff;
+
+  Future<void> _loadLessons({bool quiet = false}) async {
+    if (!quiet) setState(() => _lessonsNote = 'dersler yükleniyor…');
+    try {
+      final t = await backend.today();
+      if (!mounted) return;
+      setState(() {
+        _lessons = t.teach;
+        _lessonsNote = null;
+      });
+    } on backend.CallError catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _lessonsNote = quiet
+            ? 'liste yenileniyor…'
+            : 'Dersler alınamadı: ${_reason(e.reason)}',
+      );
+    }
+  }
+
+  /// Etiketteki cihaz numarasını sorar (IT numarası: burda-007 → 7).
+  Future<int?> _askDeviceNo() async {
+    final c = TextEditingController(text: _lastDeviceNo?.toString() ?? '');
+    final no = await showDialog<int>(
+      context: context,
+      builder: (ctx) {
+        void done() => Navigator.pop(ctx, int.tryParse(c.text.trim()));
+        return AlertDialog(
+          title: const Text('Hangi cihaz?'),
+          content: TextField(
+            controller: c,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Cihaz numarası',
+              helperText: 'Cihazın etiketinde yazar: burda-007 → 7',
+              prefixText: 'burda-',
+            ),
+            onSubmitted: (_) => done(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(onPressed: done, child: const Text('Yükle')),
+          ],
+        );
+      },
+    );
+    return no != null && no >= 1 && no <= 999 ? no : null;
+  }
+
+  /// Oturumu yanındaki cihaza kurar: önce internetteyken taze bilet (cihaz oturuma eklenir),
+  /// sonra cihazın ağında POST /api/event.
+  Future<void> _loadToDevice(Map<String, dynamic> lesson) async {
+    final id = lesson['id'] as String;
+    final no = await _askDeviceNo();
+    if (no == null || !mounted) return;
+    _lastDeviceNo = no;
+    setState(() => _loadingId = id);
+    ({bool ok, String text}) out;
+    try {
+      final t = await backend.deviceTicket(id, no);
+      final d = Map<String, dynamic>.from(t['device'] as Map);
+      final name =
+          (d['ssid'] as String?) ?? 'burda-${no.toString().padLeft(3, '0')}';
+      final r = await loadEvent(
+        ssid: name,
+        pass: (d['psk'] as String?) ?? _pass.text,
+        ticket: Map<String, dynamic>.from(t['ticket'] as Map),
+      );
+      out = r.ok
+          ? (
+              ok: true,
+              text:
+                  '$name cihazına yüklendi (${(r.ms / 1000).toStringAsFixed(1)} sn). Öğrenciler bu cihaza bağlanacak.',
+            )
+          : (
+              ok: false,
+              text: '$name: ${r.reason != null ? _reason(r.reason!) : r.error}',
+            );
+    } on backend.CallError catch (e) {
+      out = (ok: false, text: 'Olmadı: ${_reason(e.reason)}');
+    } catch (e) {
+      out = (ok: false, text: '$e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _loadingId = null;
+      _loaded[id] = out;
+    });
+    _refreshAfterHop(); // oturumun cihaz listesi değişti
+  }
+
+  /// Telefon cihazın ağından ev/okul ağına birkaç saniyede döner: listeyi aralıklarla yeniden iste.
+  Future<void> _refreshAfterHop() async {
+    for (final s in [1, 2, 3, 5, 8]) {
+      await Future.delayed(Duration(seconds: s));
+      if (!mounted) return;
+      await _loadLessons(quiet: true);
+      if (_lessonsNote == null) return;
+    }
+    if (!mounted) return;
+    setState(
+      () =>
+          _lessonsNote = 'Liste yenilenemedi; internete dönünce ↻ ile yenile.',
+    );
+  }
+
+  /// Öğrencinin telefonu hangi ağa geçecek: şu an yoklaması açık dersinin cihazı (öğretmen yükledi).
+  /// Ders ya da cihaz yoksa (listede olmayan öğrenci, giriş yok) Cihaz bölümündeki elle ayar kullanılır.
+  Future<({String ssid, String pass, String? note})> _target() async {
+    final manual = (ssid: _ssid.text.trim(), pass: _pass.text, note: null);
+    if (backend.user == null || _sid == null) return manual;
+    try {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final open = (await backend.today()).attend.where(
+        (e) => (e['openAt'] as int) <= now && now < (e['endAt'] as int),
+      );
+      for (final e in open) {
+        for (final d in (e['devices'] as List).cast<Map>()) {
+          if (d['ssid'] == null) continue;
+          return (
+            ssid: d['ssid'] as String,
+            pass: (d['psk'] as String?) ?? _pass.text,
+            note:
+                '${(e['title'] as String?)?.split(' · ').first ?? e['courseId']} · ${d['ssid']}',
+          );
+        }
+      }
+      return (
+        ssid: manual.ssid,
+        pass: manual.pass,
+        note: open.isEmpty
+            ? 'Şu an yoklaması açık dersin yok; elle ayar: ${manual.ssid}'
+            : 'Öğretmen dersi henüz bir cihaza yüklemedi; elle ayar: ${manual.ssid}',
+      );
+    } on backend.CallError {
+      return manual; // internet yok: son çare elle ayar
+    }
   }
 
   Future<void> _account(Future<String?> Function() job) async {
@@ -326,9 +505,9 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
 
   Future<void> _run() async {
     setState(() => _busy = true);
-    final a = _Attempt(
-      await getReceipt(ssid: _ssid.text.trim(), pass: _pass.text),
-    );
+    final target = await _target();
+    if (target.note != null) _autoNote = target.note;
+    final a = _Attempt(await getReceipt(ssid: target.ssid, pass: target.pass));
     if (!mounted) return;
     // Kart göndermeden önce listede olsun: sonradan otomatik gönderilirse o da güncellenir.
     setState(() => _history.insert(0, a));
@@ -405,7 +584,10 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
         padding: const EdgeInsets.all(16),
         children: [
           ExpansionTile(
-            title: const Text('Cihaz'),
+            title: const Text('Cihaz (elle)'),
+            subtitle: const Text(
+              'Normalde ağ, dersin öğretmenin yüklediği cihazından gelir',
+            ),
             tilePadding: EdgeInsets.zero,
             children: [
               TextField(
@@ -489,7 +671,9 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
           if (signedIn) ...[
             const SizedBox(height: 8),
             Text('Hesap', style: Theme.of(context).textTheme.titleSmall),
-            if (_sid == null) ...[
+            if (_roles.isNotEmpty)
+              Text(_roles.map((r) => _roleNames[r] ?? r).join(' · ')),
+            if (_student && _sid == null) ...[
               TextField(
                 onTapOutside: _hideKeyboard,
                 controller: _no,
@@ -503,7 +687,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
                 onPressed: _accountBusy ? null : _claimNo,
                 child: const Text('Numarayı bağla'),
               ),
-            ] else ...[
+            ] else if (_sid != null) ...[
               Text('Öğrenci: $_sid'),
               Wrap(
                 spacing: 8,
@@ -530,75 +714,170 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
               child: const Text('Çıkış yap'),
             ),
           ],
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _busy ? null : _run,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(64),
-            ),
-            child: _busy
-                ? const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 3),
-                  )
-                : const Text('Yoklama ver', style: TextStyle(fontSize: 20)),
-          ),
-          if (last != null) ...[
-            const SizedBox(height: 16),
-            _ResultCard(attempt: last),
-          ],
-          const SizedBox(height: 16),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.receipt_long),
-            title: Text('Telefonda bekleyen makbuz: $_pending'),
-            subtitle: Text(
-              _autoNote ??
-                  'Bağlantı gelince kendiliğinden gönderilir (48 saat geçerli)',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_pending > 0 && signedIn)
-                  IconButton(
-                    onPressed: () => _flush(manual: true),
-                    icon: const Icon(Icons.send),
-                    tooltip: 'Gönder',
-                  ),
-                IconButton(
-                  onPressed: _copyKey,
-                  icon: const Icon(Icons.copy_all),
-                  tooltip: 'Anahtarı ve makbuzları kopyala',
-                ),
-                if (_pending > 0)
-                  IconButton(
-                    onPressed: _clearReceipts,
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Makbuzları sil',
-                  ),
-              ],
-            ),
-          ),
-          if (_history.length > 1) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Önceki denemeler',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            for (final a in _history.skip(1))
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  _line(a),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+          if (signedIn && _staff) ..._teacher(context),
+          if (!signedIn || _student) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy ? null : _run,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(64),
               ),
+              child: _busy
+                  ? const SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    )
+                  : const Text('Yoklama ver', style: TextStyle(fontSize: 20)),
+            ),
+            if (last != null) ...[
+              const SizedBox(height: 16),
+              _ResultCard(attempt: last),
+            ],
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.receipt_long),
+              title: Text('Telefonda bekleyen makbuz: $_pending'),
+              subtitle: Text(
+                _autoNote ??
+                    'Bağlantı gelince kendiliğinden gönderilir (48 saat geçerli)',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_pending > 0 && signedIn)
+                    IconButton(
+                      onPressed: () => _flush(manual: true),
+                      icon: const Icon(Icons.send),
+                      tooltip: 'Gönder',
+                    ),
+                  IconButton(
+                    onPressed: _copyKey,
+                    icon: const Icon(Icons.copy_all),
+                    tooltip: 'Anahtarı ve makbuzları kopyala',
+                  ),
+                  if (_pending > 0)
+                    IconButton(
+                      onPressed: _clearReceipts,
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Makbuzları sil',
+                    ),
+                ],
+              ),
+            ),
+            if (_history.length > 1) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Önceki denemeler',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              for (final a in _history.skip(1))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _line(a),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+            ],
           ],
         ],
       ),
     );
   }
+
+  /// Öğretmen bölümü: bugünkü dersler, her birinde "Cihaza yükle".
+  List<Widget> _teacher(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final lessons = _lessons ?? const [];
+    return [
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(child: Text('Bugünkü derslerim', style: t.titleMedium)),
+          IconButton(
+            onPressed: _loadingId == null ? _loadLessons : null,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Yenile',
+          ),
+        ],
+      ),
+      Text(
+        'Derse girmeden önce IT\'den aldığın cihazı aç, yanındayken dersini ona yükle. '
+        'Telefon birkaç saniyeliğine cihazın ağına geçer.',
+        style: t.bodySmall,
+      ),
+      if (_lessonsNote != null) Text(_lessonsNote!),
+      if (_lessons != null && lessons.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text('Bugün yüklenecek dersin yok.'),
+        ),
+      for (final l in lessons)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${(l['title'] as String?)?.split(' · ').first ?? l['courseId']}'
+                  '${l['kind'] == 'makeup' ? ' · telafi' : ''}',
+                  style: t.titleSmall,
+                ),
+                Text(
+                  '${_hmOf(l['startAt'])}–${_hmOf(l['endAt'])} · ${l['roomId'] ?? ''} · '
+                  '${(l['devices'] as List).map((d) => d['ssid'] ?? d['deviceId']).join(', ').ifEmpty('henüz cihaz yüklenmedi')}',
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  onPressed: _loadingId == null ? () => _loadToDevice(l) : null,
+                  icon: _loadingId == l['id']
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.upload),
+                  label: Text(
+                    _loadingId == l['id'] ? 'Yükleniyor…' : 'Cihaza yükle',
+                  ),
+                ),
+                if (_loaded[l['id']] case final r?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      r.text,
+                      style: t.bodySmall?.copyWith(
+                        color: r.ok
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
 }
+
+String _hmOf(Object? ms) {
+  final t = DateTime.fromMillisecondsSinceEpoch(ms as int);
+  return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+}
+
+extension on String {
+  String ifEmpty(String other) => isEmpty ? other : this;
+}
+
+const _roleNames = {
+  'inst_admin': 'Kurum yöneticisi',
+  'dept_admin': 'Bölüm yöneticisi',
+  'instructor': 'Öğretmen',
+  'advisor': 'Danışman',
+  'student': 'Öğrenci',
+};
 
 const _reasons = {
   // cihaz
@@ -627,6 +906,13 @@ const _reasons = {
   'taken': 'Bu telefon başka bir öğrenciye kayıtlı',
   'removed': 'Bu telefonun anahtarı kaldırılmış',
   'student': 'Öğrenci kaydı bulunamadı',
+  // Cihaza yükle (deviceTicket ve cihazın POST /api/event'i)
+  'device-no': 'Bu numarada cihaz yok; etiketteki numarayı kontrol et',
+  'format:deviceNo': 'Cihaz numarası 1 ile 999 arasında olmalı',
+  'ended': 'Ders bitmiş ya da iptal edilmiş',
+  'stale': 'Bilet eskidi ya da daha yenisi yüklenmiş; tekrar dene',
+  'kv': 'Cihazın anahtarı yenilenmiş; cihaz yeniden kurulmalı',
+  'format:eventId': 'Oturum kimliği geçersiz',
 };
 
 String _reason(String r) => _reasons[r] ?? r;

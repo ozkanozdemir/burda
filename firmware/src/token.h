@@ -17,4 +17,10 @@ void printInfo(Print &out);  // sürüm ve parmak izi, anahtarın kendisi değil
 String tag(const String &deviceId, const String &eventId, const String &nonce, int64_t deviceTime,
            const char *timeSource, const String &phoneKeyId, const String &phoneSig);
 
+// Öğretmenin "Cihaza yükle" bileti (backend eventTickets, firebase/functions/src/ticket.ts):
+//   tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))
+// Etiket bu cihazın güncel anahtarıyla tutuyorsa true (sabit zamanlı karşılaştırma).
+bool ticketValid(uint8_t kv, const String &deviceId, const String &eventId, int64_t startAt, int64_t endAt,
+                 int64_t issuedAt, const char *tagB64);
+
 }  // namespace token

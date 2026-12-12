@@ -73,4 +73,20 @@ String tag(const String &deviceId, const String &eventId, const String &nonce, i
   return b64(t, sizeof(t));
 }
 
+bool ticketValid(uint8_t kv, const String &deviceId, const String &eventId, int64_t startAt, int64_t endAt,
+                 int64_t issuedAt, const char *tagB64) {
+  if (!hasKey() || kv != version || !tagB64) return false;
+  char head[24];
+  snprintf(head, sizeof(head), "evt1|%u|", version);
+  String msg = String(head) + deviceId + "|" + eventId + "|" + String((long long)startAt) + "|" +
+               String((long long)endAt) + "|" + String((long long)issuedAt);
+  uint8_t t[32];
+  hmac(key, sizeof(key), msg, t);
+  String want = b64(t, sizeof(t));
+  if (strlen(tagB64) != want.length()) return false;
+  uint8_t diff = 0;
+  for (size_t i = 0; i < want.length(); i++) diff |= (uint8_t)want[i] ^ (uint8_t)tagB64[i];
+  return diff == 0;
+}
+
 }  // namespace token

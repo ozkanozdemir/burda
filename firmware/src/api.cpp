@@ -157,10 +157,12 @@ esp_err_t onHello(httpd_req_t *req) {
   return send(req, "200 OK", d);
 }
 
-esp_err_t onToken(httpd_req_t *req) {
-  uint32_t ip = clientIp(req);
-  if (req->content_len == 0 || req->content_len > kMaxBody) return fail(req, "413 Payload Too Large", "body");
-
+// İstek gövdesini JSON olarak okur. Hata cevabını kendisi gönderir: ESP_OK dışı ya da "cevap gitti" için -1 döner.
+esp_err_t readJson(httpd_req_t *req, JsonDocument &in) {
+  if (req->content_len == 0 || req->content_len > kMaxBody) {
+    fail(req, "413 Payload Too Large", "body");
+    return -1;
+  }
   char body[kMaxBody + 1];
   size_t got = 0;
   while (got < req->content_len) {
@@ -170,9 +172,17 @@ esp_err_t onToken(httpd_req_t *req) {
     got += r;
   }
   body[got] = 0;
+  if (deserializeJson(in, body)) {
+    fail(req, "400 Bad Request", "json");
+    return -1;
+  }
+  return ESP_OK;
+}
 
+esp_err_t onToken(httpd_req_t *req) {
+  uint32_t ip = clientIp(req);
   JsonDocument in;
-  if (deserializeJson(in, body)) return fail(req, "400 Bad Request", "json");
+  if (esp_err_t e = readJson(req, in)) return e == -1 ? ESP_OK : e;
 
   uint32_t t0 = micros();
   JsonDocument d;
@@ -185,6 +195,79 @@ esp_err_t onToken(httpd_req_t *req) {
   ap::noteToken(ip);
   Serial.printf("[api] makbuz #%lu telefon=%.8s… (%lu µs)\n", (unsigned long)store::issuedCount(),
                 (const char *)d["phoneKeyId"], (unsigned long)(micros() - t0));
+  return send(req, "200 OK", d);
+}
+
+constexpr int64_t kTicketMaxAgeMs = 15 * 60 * 1000;  // telefon bileti yüklemeden hemen önce alır
+constexpr int64_t kClockSkewMs = 5 * 60 * 1000;
+
+bool isId(const char *s) {
+  if (!s) return false;
+  size_t n = strlen(s);
+  if (n < 1 || n > 100) return false;
+  for (const char *p = s; *p; p++)
+    if (!isalnum((unsigned char)*p) && *p != '_' && *p != '-') return false;
+  return true;
+}
+
+// Öğretmenin telefonu oturumu kurar (backend eventTickets'in bileti). Hata varsa sebebi ve HTTP durumu.
+const char *loadTicket(JsonDocument &in, const char **status) {
+  *status = "400 Bad Request";
+  if (in["v"] != 1) return "format:v";
+  const char *deviceId = in["deviceId"];
+  const char *eventId = in["eventId"];
+  const char *tag = in["tag"];
+  if (!isId(eventId)) return "format:eventId";
+  if (!deviceId) return "format:deviceId";
+  if (!in["kv"].is<int>() || !in["startAt"].is<int64_t>() || !in["endAt"].is<int64_t>() || !in["issuedAt"].is<int64_t>())
+    return "format";
+  if (!isBase64(tag, 44, 44)) return "format:tag";
+  int kv = in["kv"];
+  int64_t startAt = in["startAt"], endAt = in["endAt"], issuedAt = in["issuedAt"];
+  if (endAt <= startAt) return "format:endAt";
+
+  *status = "503 Service Unavailable";
+  if (!token::hasKey()) return "key";
+  if (!timekeep::valid()) return "clock";
+
+  *status = "409 Conflict";
+  if (settings.deviceId != deviceId) return "device";  // başka cihazın bileti
+  if (kv != token::keyVersion()) return "kv";          // anahtar yenilenmiş
+  *status = "403 Forbidden";
+  if (!token::ticketValid(kv, deviceId, eventId, startAt, endAt, issuedAt, tag)) return "tag";
+
+  *status = "409 Conflict";
+  int64_t now = timekeep::nowMs();
+  if (endAt <= now) return "ended";
+  if (issuedAt - now > kClockSkewMs) return "clock";       // cihaz saati geride
+  if (now - issuedAt > kTicketMaxAgeMs) return "stale";    // eski bilet (ya da cihaz saati ileride)
+  // Daha yenisi yüklenmişse eski bilet geri oynatılamaz. Aynı bilet (cevabı kaybolan telefonun tekrarı) yeniden kabul edilir.
+  if (issuedAt < settings.ticketAt || (issuedAt == settings.ticketAt && settings.eventId != eventId)) return "stale";
+
+  bool changed = settings.eventId != eventId;
+  settings.eventId = eventId;
+  settings.eventStart = startAt;
+  settings.eventEnd = endAt;
+  settings.ticketAt = issuedAt;
+  settingsSave();
+  if (changed) resetEvent();
+  return nullptr;
+}
+
+esp_err_t onEvent(httpd_req_t *req) {
+  uint32_t ip = clientIp(req);
+  JsonDocument in;
+  if (esp_err_t e = readJson(req, in)) return e == -1 ? ESP_OK : e;
+  const char *status;
+  if (const char *err = loadTicket(in, &status)) return fail(req, status, err);
+  ap::noteToken(ip);  // iş bitti: telefon kickMs sonra düşer
+  Serial.printf("[api] oturum yüklendi: %s\n", settings.eventId.c_str());
+  JsonDocument d;
+  d["status"] = "ok";
+  d["deviceId"] = settings.deviceId;
+  d["eventId"] = settings.eventId;
+  d["startAt"] = settings.eventStart;
+  d["endAt"] = settings.eventEnd;
   return send(req, "200 OK", d);
 }
 
@@ -214,7 +297,9 @@ void begin() {
   httpd_uri_t hello = {.uri = "/api/hello", .method = HTTP_GET, .handler = onHello, .user_ctx = nullptr};
   httpd_uri_t tok = {.uri = "/api/token", .method = HTTP_POST, .handler = onToken, .user_ctx = nullptr};
   httpd_uri_t stats = {.uri = "/api/stats", .method = HTTP_GET, .handler = onStats, .user_ctx = nullptr};
+  httpd_uri_t event = {.uri = "/api/event", .method = HTTP_POST, .handler = onEvent, .user_ctx = nullptr};
   httpd_register_uri_handler(server, &hello);
+  httpd_register_uri_handler(server, &event);
   httpd_register_uri_handler(server, &tok);
   httpd_register_uri_handler(server, &stats);
   Serial.println("[api] http://192.168.4.1/api/hello hazır");

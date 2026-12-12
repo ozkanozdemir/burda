@@ -1,0 +1,111 @@
+// today ve deviceTicket'ı Firestore emulator'üne karşı dener.   npm run test:emulator
+import assert from 'node:assert/strict';
+import { createHmac, randomBytes } from 'node:crypto';
+import { before, beforeEach, describe, it } from 'node:test';
+
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+
+import type { Caller } from '../checkin.js';
+import { deviceTicketCore, ticketTag, todayCore } from '../ticket.js';
+
+const host = process.env.FIRESTORE_EMULATOR_HOST;
+const PROJECT = 'demo-ticket';
+const INST = 'dpu';
+const D = `institutions/${INST}`;
+const NOW = Date.UTC(2026, 11, 8, 6, 45); // 09:45 İstanbul
+const KEY = randomBytes(32);
+const at = (h: number, m = 0) => Timestamp.fromMillis(Date.UTC(2026, 11, 8, h - 3, m));
+
+const who = (uid: string, token: Record<string, unknown>): Caller => ({ uid, token });
+const hoca = who('u-hoca', { inst: INST, roles: ['instructor'] });
+const baska = who('u-baska', { inst: INST, roles: ['instructor'] });
+const bolum = who('u-bolum', { inst: INST, roles: ['dept_admin'], depts: ['bm'] });
+const kurum = who('u-kurum', { inst: INST, roles: ['inst_admin'] });
+const ali = who('u-ali', { inst: INST, roles: ['student'], sid: 's-ali' });
+const veli = who('u-veli', { inst: INST, roles: ['student'], sid: 's-veli' });
+const danisman = who('u-dan', { inst: INST, roles: ['advisor'] });
+
+describe('bilet etiketi', () => {
+  it('firmware ile aynı metni imzalar', () => {
+    const t = { kv: 2, deviceId: 'esp-a1b2c3', eventId: 'bm305-2026-12-08', startAt: 1, endAt: 2, issuedAt: 3 };
+    const want = createHmac('sha256', KEY).update('evt1|2|esp-a1b2c3|bm305-2026-12-08|1|2|3').digest('base64');
+    assert.equal(ticketTag(KEY, t), want);
+  });
+});
+
+describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST yok' }, () => {
+  let db: Firestore;
+  const rejects = (p: Promise<unknown>, reason: string) => assert.rejects(p, { reason });
+  const today = (c: Caller | undefined, now = NOW) => todayCore(db, c, { inst: INST }, now);
+  const ticket = (c: Caller | undefined, eventId: string, deviceNo: unknown = 7, now = NOW) => deviceTicketCore(db, c, { inst: INST, eventId, deviceNo }, now);
+  const ids = (l: { id: string }[]) => l.map((e) => e.id);
+
+  before(() => {
+    initializeApp({ projectId: PROJECT });
+    db = getFirestore();
+  });
+
+  beforeEach(async () => {
+    await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+    const ev = (id: string, o: Record<string, unknown>) =>
+      db.doc(`${D}/events/${id}`).set({ courseId: 'bm305', departmentId: 'bm', instructorUids: ['u-hoca'], roomId: 'B204', deviceIds: [], roster: ['s-ali'], openBeforeMin: 10, status: 'planned', ...o });
+    await Promise.all([
+      db.doc(`${D}/devices/esp-7`).set({ no: 7, ssid: 'burda-007', enabled: true }),
+      db.doc(`${D}/devices/esp-8`).set({ no: 8, ssid: 'burda-008', enabled: true }),
+      db.doc(`${D}/devices/esp-9`).set({ no: 9, ssid: 'burda-009', enabled: false }),
+      db.doc(`${D}/deviceSecrets/esp-7`).set({ key: KEY.toString('base64'), version: 3 }),
+      db.doc(`${D}/deviceSecrets/esp-9`).set({ key: KEY.toString('base64'), version: 1 }),
+      db.doc(`${D}/network/current`).set({ aps: [{ deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' }] }),
+      ev('sabah', { title: 'Nesnelerin İnterneti · 2026-12-08', startAt: at(10), endAt: at(11, 50) }),
+      ev('erken', { startAt: at(8), endAt: at(9, 30) }), // bitti
+      ev('iptal', { startAt: at(13), endAt: at(14), status: 'cancelled' }),
+      ev('baskasi', { startAt: at(15), endAt: at(16), instructorUids: ['u-baska'], departmentId: 'ee', roster: ['s-veli'] }),
+      ev('yarin', { startAt: Timestamp.fromMillis(Date.UTC(2026, 11, 9, 7)), endAt: Timestamp.fromMillis(Date.UTC(2026, 11, 9, 8)) }),
+    ]);
+  });
+
+  it('today: öğretmene yükleyebileceği, öğrenciye listesinde olduğu bugünkü bitmemiş dersleri verir', async () => {
+    assert.deepEqual(await today(hoca).then((r) => [ids(r.teach), ids(r.attend)]), [['sabah'], []]);
+    assert.deepEqual(await today(baska).then((r) => ids(r.teach)), ['baskasi']);
+    assert.deepEqual(await today(bolum).then((r) => ids(r.teach)), ['sabah']);
+    assert.deepEqual(await today(kurum).then((r) => ids(r.teach)), ['sabah', 'baskasi']);
+    assert.deepEqual(await today(ali).then((r) => [ids(r.teach), ids(r.attend)]), [[], ['sabah']]);
+    assert.deepEqual(await today(veli).then((r) => ids(r.attend)), ['baskasi']);
+    const [e] = (await today(hoca)).teach;
+    assert.deepEqual([e.title, e.openAt, e.devices], ['Nesnelerin İnterneti · 2026-12-08', at(9, 50).toMillis(), []]); // henüz cihaz yok
+    await rejects(today(danisman), 'role');
+    await rejects(today(undefined), 'auth');
+  });
+
+  it('deviceTicket: numaradaki cihazı oturuma ekler, imzalı bilet verir; öğrenci cihazın ağını öğrenir', async () => {
+    const r = await ticket(hoca, 'sabah', 7);
+    assert.deepEqual(r.device, { deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' });
+    assert.deepEqual(
+      { ...r.ticket, tag: undefined },
+      { v: 1, kv: 3, deviceId: 'esp-7', eventId: 'sabah', startAt: at(10).toMillis(), endAt: at(11, 50).toMillis(), issuedAt: NOW, tag: undefined },
+    );
+    assert.equal(r.ticket.tag, ticketTag(KEY, r.ticket));
+    const ev = (await db.doc(`${D}/events/sabah`).get()).data()!;
+    assert.deepEqual([ev.deviceIds, ev.devicesLoadedBy], [['esp-7'], 'u-hoca']);
+    // Öğrencinin telefonu hangi ağa geçeceğini today'den öğrenir.
+    assert.deepEqual((await today(ali)).attend[0].devices, [{ deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' }]);
+    await ticket(hoca, 'sabah', 7); // aynı cihazı yeniden yüklemek iki kez eklemez
+    assert.deepEqual((await db.doc(`${D}/events/sabah`).get()).data()!.deviceIds, ['esp-7']);
+  });
+
+  it('deviceTicket: yanlış numarayı, anahtarsız ve devre dışı cihazı, başkasının dersini, biteni reddeder', async () => {
+    await rejects(ticket(hoca, 'sabah', 42), 'device-no');
+    await rejects(ticket(hoca, 'sabah', 8), 'key'); // kurulmamış (anahtarı yok)
+    await rejects(ticket(hoca, 'sabah', 9), 'device'); // devre dışı
+    await rejects(ticket(hoca, 'sabah', 0), 'format:deviceNo');
+    await rejects(ticket(hoca, 'sabah', '7'), 'format:deviceNo');
+    await rejects(ticket(baska, 'sabah'), 'role');
+    await rejects(ticket(hoca, 'erken'), 'ended');
+    await rejects(ticket(hoca, 'iptal'), 'ended');
+    await rejects(ticket(hoca, 'yok'), 'event');
+    await rejects(ticket(ali, 'sabah'), 'role');
+    await rejects(ticket(undefined, 'sabah'), 'auth');
+    assert.deepEqual((await db.doc(`${D}/events/sabah`).get()).data()!.deviceIds, []); // reddedilen istek cihaz eklemez
+  });
+});

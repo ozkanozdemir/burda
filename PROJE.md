@@ -10,7 +10,7 @@ burda üniversiteler için bir yoklama sistemidir. Her üniversite ayrı bir **k
 - **Ders** kodu ve adıyla tanımlanır, ör. *BM305 Nesnelerin İnterneti*. Öğretim elemanı, haftalık saati (*Salı 10:00–11:50*), sınıfı (*B204*) ve **kendi öğrenci listesi** (OBS'deki ders kaydı) vardır. Aynı bölümün aynı yılındaki öğrenciler bile farklı dersler alır, bu yüzden liste her ders için ayrıdır.
 - **Etkinlik** dersin bir oturumudur: *Nesnelerin İnterneti · 2026-12-08*. Dersin haftalık programından üretilir, sınıfını dersten alır.
 
-Her sınıfa bir **ESP32-S3** cihazı konur (kalabalık sınıfa iki). Yoklama penceresinde cihaz kendi WiFi ağını açar (`burda-B204`). Öğrenci telefonundaki **burda uygulamasında** (Flutter, iOS + Android) *Yoklama ver*'e dokunur. Telefon birkaç saniyeliğine cihazın ağına geçer, cihazdan o derse ait **imzalı bir makbuz** alır ve ayrılır. Makbuz, telefonun o saatte cihazın WiFi menzilinde olduğunun kanıtıdır. Uygulama makbuzu, öğrencinin kimliğiyle internet üzerinden **Firebase**'e gönderir. Backend makbuzu doğrular ve yoklamayı yazar (K17). Panel kullanıcıları **web panelinden** dersleri ve öğrenci listelerini yönetir, yoklamayı canlı izler.
+Yoklama için **ESP32-S3** cihazları kullanılır. Cihaz sınıfa sabit değildir (K7): IT her cihaza bir numara verir, etiketinde ve WiFi ağının adında bu numara yazar (`burda-007`). Öğretmen dersten önce IT'den bir cihaz alır (kalabalık sınıf için iki), açar ve uygulamasından dersin bilgisini yanındaki cihaza yükler (*Cihaza yükle*). Cihaz kendi WiFi ağını açar. Öğrenci telefonundaki **burda uygulamasında** (Flutter, iOS + Android) *Yoklama ver*'e dokunur. Telefon birkaç saniyeliğine cihazın ağına geçer, cihazdan o derse ait **imzalı bir makbuz** alır ve ayrılır. Makbuz, telefonun o saatte cihazın WiFi menzilinde olduğunun kanıtıdır. Uygulama makbuzu, öğrencinin kimliğiyle internet üzerinden **Firebase**'e gönderir. Backend makbuzu doğrular ve yoklamayı yazar (K17). Panel kullanıcıları **web panelinden** dersleri ve öğrenci listelerini yönetir, yoklamayı canlı izler.
 
 Temel ilke: **yoklama anında internet gerekmez.** Cihaz makbuzu internetsiz üretir. Makbuz telefonda bekler, telefon internet bulunca (çoğunlukla hemen, mobil veriyle) gönderir. Cihazın yoklama için internete hiç ihtiyacı yoktur. Anahtarını kurulumda USB'den alır, etkinliklerini internet varsa indirir, yoksa panelden USB'yle yüklenir.
 
@@ -25,14 +25,16 @@ sequenceDiagram
     participant E as ESP32 (burda)
     participant A as Öğrenci uygulaması
 
-    P->>E: (kurulumda, USB) sınıf, saat; cihaz anahtarını üretir
+    P->>E: (kurulumda, USB) numara ve ağ (burda-007), saat; cihaz anahtarını üretir
     E-->>P: cihaz anahtarı → Firebase'de saklanır (deviceSecrets)
     A->>F: (bir kez) giriş ve telefon eşleştirme: açık anahtar öğrenciye kaydedilir
     P->>F: Ders, haftalık saat, sınıf ve öğrenci listesi
     F->>F: Function dönemin etkinliklerini üretir
-    E->>F: (internet varsa) dönemin etkinliklerini indir; yoksa panelden USB
-    Note over E: Yoklama penceresi açılınca WiFi ağı açılır
-    A->>E: burda-B204 ağına uygulama içinden bağlan
+    participant O as Öğretmen (aynı uygulama)
+    O->>F: Dersten önce: deviceTicket(ders, etiketteki numara) → imzalı bilet; cihaz oturuma eklenir
+    O->>E: burda-007 ağına geç, POST /api/event (bilet). Cihaz imzayı doğrular, oturuma geçer
+    A->>F: today → dersin cihazı (burda-007) ve ağ şifresi
+    A->>E: burda-007 ağına uygulama içinden bağlan
     E-->>A: Etkinlik, cihaz saati ve tek kullanımlık nonce
     A->>E: Telefon anahtarı kimliği ve nonce imzası
     E-->>A: Makbuz (HMAC, ders anahtarıyla). Uygulama ağdan ayrılır
@@ -92,10 +94,16 @@ sequenceDiagram
 - **Android 10+:** `WifiNetworkSpecifier` + `ConnectivityManager.requestNetwork`. Bu ağ sadece uygulamaya açılan yerel bir ağdır. Mobil veri varsayılan kalır. Uygulama isteği bırakınca telefon ağdan çıkar. Sistem bağlantı için onay penceresi gösterir.
 - **iOS:** `NEHotspotConfiguration` (`joinOnce = true`, *Hotspot Configuration* yetkisi) ve yerel ağ izni (`NSLocalNetworkUsageDescription`). Ağ kalıcı kaydedilmez, uygulama arka plana geçince bırakılır. Sistem katılma onayı sorar.
 - İzin pencerelerinin hangi sürümde ne sıklıkla çıktığı **Faz 0'da gerçek telefonlarda** doğrulanır. Uygulama izinleri karşılamada önceden ister. Kapalı bir izin *Bağlanamadı* ekranında adıyla gösterilir.
-- **Cihaz bilgileri uygulamada kayıtlıdır** (K14). Her cihazın sınıfı, ağ adı ve WPA2 şifresi panelin Cihazlar sayfasından ayarlanır ve uygulamaya iner (`network/current`). QR ya da BLE gerekmez.
-- Derse kayıtlı öğrencinin uygulaması hangi sınıfa bağlanacağını etkinlikten bilir. Listede olmayan öğrenci sınıfı listeden seçer.
+- **Cihaz bilgileri uygulamaya backend'den gelir** (K14). Her cihazın numarası, ağ adı (`burda-007`) ve WPA2 şifresi `network/current`'ta durur; kurulumda `provisionDevice` yazar. QR ya da BLE gerekmez.
+- Derse kayıtlı öğrencinin uygulaması hangi cihaza bağlanacağını `today`'den bilir: öğretmenin o derse yüklediği cihaz(lar). Listede olmayan öğrenci cihaz numarasını yazar (etikette, öğretmen de söyler).
 - Flutter tarafında hazır bir eklenti ya da küçük bir platform kanalı (Kotlin/Swift) kullanılır. Bağlanma davranışı ürünün kalbi olduğu için platform kanalı önerilir.
 - İki cihazlı sınıfta uygulama cihazlardan birini seçer. Cihaz dolu ya da bulunamazsa diğerini dener.
+
+**Cihaza yükle (öğretmen, aynı uygulama):** Uygulama tektir; hesabın rolleri (claim'ler) hangi işlerin görüneceğini belirler. Öğretmen ya da yönetici *Bugünkü derslerim*'i görür, öğrenci *Yoklama ver*'i; ikisi birden olan ikisini de görür. Cihazın interneti yoktur; oturumu cihaza öğretmenin telefonu taşır:
+
+1. Öğretmen dersinin altında *Cihaza yükle*'ye dokunur ve cihazın etiketindeki numarayı yazar (iOS çevredeki WiFi ağlarını taramaya izin vermediği için uygulama cihazı kendisi bulamaz).
+2. Telefon internetteyken `deviceTicket` cihazı oturuma ekler (`deviceIds`) ve imzalı bir **bilet** döner: `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`. `evt1|` öneki makbuzun `event|` türetmesinden ayrıdır. Yalnızca dersin öğretmeni, bölüm ve kurum yöneticisi bilet alır.
+3. Telefon cihazın ağına geçer, bileti `POST /api/event` ile verir ve ayrılır. Cihaz etiketi kendi anahtarıyla doğrular; biletin bu cihaza ait olduğuna, dersin bitmediğine, biletin 15 dakikadan eski olmadığına ve daha yenisinin yüklenmediğine bakar (eski bilet geri oynatılamaz). Tutarsa oturumu kalıcı belleğe yazar ve ona geçer. Öğrenciler ya da yakındaki biri cihaza oturum yükleyemez.
 
 **Yoklama protokolü** (K17):
 
@@ -141,13 +149,15 @@ Backend'de (internet varken, Firebase Auth ile)
   - `registerPhone`: telefonun açık anahtarını (iOS 65 baytlık nokta ya da Android 91 baytlık SPKI; eğri üstünde olduğu doğrulanır) öğrencinin `phones` listesine yazar (§3.3). Öğrencinin önceki telefonlarını aynı anda kaldırır (K18). Anahtar başka öğrenciye bağlıysa reddeder (`taken`); bunun için kimlikler `phoneKeyIds`'te de tutulur. Kaldırılmış anahtar geri eklenmez (`removed`), uygulama yeni anahtar üretir. Öğrenciden ayrılmış hesabın (belirteci henüz geçerli olsa da) isteğini reddeder (`account`).
   - `removePhone`: telefonu kaldırır; anahtar silinmez, `removedAt` alır ve `submitCheckin` bu andan sonraki makbuzlarını reddeder (önce alınmışlar 48 saat içinde yine geçer). Öğrenci kendi telefonunu (`{ keyId }`), kurum ya da öğrencinin bölüm yöneticisi kaybolan telefonu (`{ inst, sid, keyId }`) kaldırır.
   - `submitCheckin`: uygulamanın gönderdiği makbuzu doğrular ve yoklamayı yazar (§3.3). Yoklamayı yalnızca bu Function ve panelden elle düzeltme yazar.
-  - `provisionDevice` (kurum yöneticisi): cihazın `key new` ile ürettiği anahtarı ve sürümünü `deviceSecrets`'a yazar, cihaz belgesini ve sınıfın `deviceIds`'ini günceller, cihazın Auth hesabını (`<cihaz>@devices.burda`, uid = cihaz kimliği) açar ve parolasını bir kez döner; panel USB ile cihaza yazar. Anahtar yenilemede sürüm büyümeli, geri gidemez (R11). Devre dışı cihazı yeniden kurmak onu etkinleştirir.
+  - `provisionDevice` (kurum yöneticisi): cihazın `key new` ile ürettiği anahtarı ve sürümünü `deviceSecrets`'a yazar. İstekte IT numarası (`no`, 1–999) gelir; ağ adı ondan üretilir (`burda-007`), bir numara tek cihazda olur (`no-taken`). Ağ şifresini üretip `network/current`'a yazar ve döner (panel USB ile `ap <ad> <şifre>` yazar). Cihaz sınıfa bağlanmaz. Cihazın Auth hesabını (`<cihaz>@devices.burda`, uid = cihaz kimliği) açar ve parolasını bir kez döner; panel USB ile cihaza yazar. Anahtar yenilemede sürüm büyümeli, geri gidemez (R11). Devre dışı cihazı yeniden kurmak onu etkinleştirir.
   - `unlinkStudentAccount` (öğrencinin kendisi, kurum yöneticisi ya da öğrencinin bölüm yöneticisi): yanlış numara yazan hesabı öğrenciden ayırır. Öğrencinin kendini ayırması yeni bir açık yaratmaz: numara doğrulanmadığı için (K1) başka numarayı almak isteyen yeni hesapla zaten alabilir. Uygulama ayırmadan önce bu telefonu eski öğrenciden kaldırır ve anahtarını sıfırlar; claim'i düşer, belirteci iptal edilir, öğrenci `claimStudentNo` ile doğru numarayı yazar.
   - `setClaims`: `admins/{uid}`, `members/{uid}`, öğrencinin `authUids` alanı ya da cihazın `enabled` alanı değişince o hesabın claim'lerini bütün kaynaklarından baştan hesaplar ve yazar: `{ inst, roles[], admin?, depts?, sid? }`. Roller birleşir (ör. öğretmen + danışman + öğrenci). Bir rol, bölüm, kurum ya da öğrenci bağı kaybedilirse oturum belirteçleri iptal edilir; aksi halde kaldırılan kişi belirteci yenilenene kadar (≤1 sa) eski yetkisini kullanırdı. İki öğrenciye bağlı hesaba öğrenci rolü verilmez. Dört tetikleyici: `setClaimsAdmin`, `setClaimsMember`, `setClaimsStudent`, `setClaimsDevice`.
   - `claimStudentNo`: uygulamada yazılan öğrenci numarasını hesaba bağlar, kayıt yoksa açar (K1). İstek `{ inst, no, departmentId? }`; numara kurumun `studentNoPattern`'ine (yoksa 5–12 hane) uymalı. Kayıtlı numarada `authUids` yalnızca bu hesap olur; önceki hesaplar ayrılır, claim'leri düşer, belirteçleri iptal edilir (K18). Kayıt yoksa `n-<no>` kimlikli öğrenci açılır; aynı yeni numarayı aynı anda yazan iki hesaptan son bağlanan kalır. Bir öğrenciye bağlı hesap başka numaraya geçemez (`already-linked`). Yanlış numara yazan öğrenci hesabını uygulamadaki *Numarayı ayır* ile kendisi ayırır (`unlinkStudentAccount`); kurum ya da bölüm yöneticisi de panelden ayırabilir. Claim'leri hemen yazar, uygulama belirteci tazeler.
   - `planEvents`: dersin haftalık programından ve sınıfından dönemin etkinliklerini üretir. Tatiller düşer. Ders programı, sınıfı ya da dönemi (`planEventsTerm`) değişince **yalnızca gelecekteki ve planlanmış** oturumları günceller; geçmiş ve başlamış oturumlara, telafilere ve panelde elle düzenlenenlere (`edited`, `roomOverride`) dokunmaz. Kimlik `<courseId>-<YYYY-MM-DD>-<HHMM>`, yeniden planlama aynı belgeye yazar. Programdan çıkan oturum silinmez, `cancelReason: "schedule"` ile iptal olur; programa geri dönerse yeniden planlanır. Saat dilimi sabit UTC+3 (Türkiye 2016'dan beri yaz saati uygulamıyor).
   - `buildRoster`: dersin öğrenci listesi değişince (kaydın `status`'u) gelecekteki oturumların katılımcı listesini yeniden üretir; geçmiş listeler değişmez. Dersin `activeCount`'unu yazar.
-  - `syncRoomDevices`: sınıfın cihazları değişince gelecekteki oturumların `deviceIds`'ini günceller.
+  - `today` (her kurum kullanıcısı): bugünün bitmemiş oturumları; öğretmene yükleyebildikleri (`teach`), öğrenciye listesinde olduğu oturumlar (`attend`), her birinde yüklenmiş cihazların ağ adı ve şifresiyle.
+  - `deviceTicket` (dersin öğretmeni, bölüm ya da kurum yöneticisi): *Cihaza yükle*. İstek `{ inst, eventId, deviceNo }`; numaradaki cihazı oturuma ekler, bileti ve cihazın ağını döner (§3.3). Ret sebepleri: `device-no` (numarada cihaz yok), `device` (devre dışı), `key` (kurulmamış), `ended`, `role`.
+  - (`syncRoomDevices` 2026-12-12'de kaldırıldı: cihaz sınıfa bağlı değil, oturumun cihazı yüklemede belli olur.)
   - `closeEvents` (10 dk'da bir, zamanlanmış) ve `summarize`: bitişi geçmiş planlı ya da açık oturumları kapatır; oturumun sayılarını (`counts`) ve listedeki her öğrencinin devam özetini (`students/{sid}/courses/{courseId}`) yazar. Kapandıktan sonra gelen kayıt (makbuz 48 saat geçerli) ya da düzeltme `summarize` tetikleyicisiyle yalnızca o öğrenciyi ve sayıları günceller; açık oturumda özet hesaplanmaz (canlı ekran kendisi sayar). Özet, oturum başına durum haritası (`sessions`) tutar; toplamlar ondan türetilir, düzeltme diğer oturumları okumaz. Devam ve danışman ekranları binlerce kayıt okumaz.
   - `obsImport` (sonraki aşama, K15): OBS'den ders ve ders kaydı aktarımı: eklenen, bırakan ve donduran (pasif) öğrenciler.
 - **Hosting:** web paneli.
@@ -165,7 +175,7 @@ Backend'de (internet varken, Firebase Auth ile)
   - **Öğrenci:** öğrencinin bütün dersleri ve devamı, eşleşmiş telefonları ve bağlı hesapları. Danışman ve yöneticiler görür.
   - **Sınıflar:** kod (*B204*), bina, kapasite, cihazlar, haftalık doluluk (hangi ders ne zaman). **Cihaz önerisi:** bir cihaz ~80 kişiye kadar. Gereken cihaz = ⌈min(dersin aktif öğrenci sayısı, sınıf kapasitesi) / 80⌉. Örnekler: B204'te (70 kişilik) 62 öğrencili BM305 için 1 cihaz yeter. A201'de (120) 112 öğrencili BM303 ve Amfi 1'de (200) 142 öğrencili BM101 için 2 cihaz önerilir. Eksik cihaz Sınıflar ve Dersler sayfalarında uyarı olarak görünür.
   - **Devam:** ders bazında öğrenci × hafta çizelgesi. Oran mazeretliler hariç hesaplanır (§4.1). Filtre: tümü, sınıra yaklaşan. Alttan, Erasmus gibi işaretler satırda görünür. Dışa aktarma.
-  - **Cihazlar** (kurum yöneticisi): durum (yayında, çevrimiçi, çevrimdışı, güncelleme var), bağlı telefon, verilen makbuz, son eşitleme, sinyal, saat, firmware. *Cihaz ekle*: USB ile bağla (Web Serial, Chrome/Edge), sınıfı seç, ağ adı kendiliğinden verilir (`burda-B204`, ikinci cihaz `burda-B204-2`). Cihaz anahtarını üretir, panel onu `provisionDevice`'a iletir ve saklamaz. Saat ve dönemin etkinlikleri de bu sırada yazılır; internete çıkmayan cihazın etkinlikleri sonra da USB ile güncellenir. Cihazın sınıfı, ağ adı ve şifresi burada ayarlanır ve uygulamalara iner (K14). Güncelleme dersten sonra kurulur. *Cihaz ayrıntısı*: son görülme, verilen makbuz, sinyal, saat, günün olayları (çevrimdışı kalma, eşitleme), sıradaki etkinlikler, ne yapılmalı adımları ve kaybolan cihaz için *Devre dışı bırak* ile *Anahtarı yenile*.
+  - **Cihazlar** (kurum yöneticisi): durum (yayında, çevrimiçi, çevrimdışı, güncelleme var), bağlı telefon, verilen makbuz, son eşitleme, sinyal, saat, firmware. *Cihaz ekle*: USB ile bağla (Web Serial, Chrome/Edge), IT numarasını yaz; ağ adı ondan verilir (`burda-007`), etikete de bu yazılır. Cihaz sınıfa bağlanmaz (K7). Cihaz anahtarını üretir, panel onu `provisionDevice`'a iletir ve saklamaz. Saat de bu sırada yazılır. Oturumu cihaza öğretmen dersten önce kendi telefonundan yükler (*Cihaza yükle*, §3.3). Ağ şifresi kurulumda üretilir ve uygulamalara iner (K14). Güncelleme dersten sonra kurulur. *Cihaz ayrıntısı*: son görülme, verilen makbuz, sinyal, saat, günün olayları (çevrimdışı kalma, eşitleme), sıradaki etkinlikler, ne yapılmalı adımları ve kaybolan cihaz için *Devre dışı bırak* ile *Anahtarı yenile*.
   - **Ayarlar:** kurum (giriş yöntemi, varsayılan yoklama penceresi ve geç sayılma süresi, devamsızlık sınırı, sınır uyarısı, öğretim elemanının geriye dönük düzeltme süresi, saklama süresi), bölümler, dönemler ve tatiller, kullanıcılar ve roller.
   - **Kurumlar** (yalnızca admin): kurum açma, kurum yöneticisi atama, bütün sistemin durumu.
 - **Roller** (K16). Bir kişinin birden çok rolü olabilir, ör. öğretmen ve danışman.
@@ -192,17 +202,17 @@ institutions/{inst}/
   departments/{deptId}                  { code: "BM", name: "Bilgisayar Mühendisliği" }
   terms/{termId}                        { name: "2026 Güz", startDate: "2026-09-21", endDate: "2027-01-08",
                                           holidays: ["2026-10-29" | { start, end }] }   // yerel takvim günleri
-  rooms/{roomId}                        { code: "B204", building, capacity: 70, deviceIds[] }
+  rooms/{roomId}                        { code: "B204", building, capacity: 70 }
                                           // arayüzde "sınıf"
-  devices/{deviceUid}                   { name: "burda-B204", roomId, ssid, enabled, disabledAt?,
+  devices/{deviceUid}                   { no: 7, name: "burda-007", ssid: "burda-007", enabled, disabledAt?,
                                           keyVersion, lastSeenAt, lastSyncAt, issued, connected,
                                           rssi, clockOk, fw, targetFw }
                                           // deviceUid = cihazın Auth uid'i = makbuzdaki deviceId
                                           // (provisionDevice Auth hesabını bu kimlikle açar)
   deviceSecrets/{deviceUid}             { key, version, createdAt }
                                           // K_cihaz. Kurallar her istemciyi reddeder, yalnızca Functions okur
-  network/current                       { term, aps: [{ deviceId, ssid, psk, roomId, roomCode }] }
-                                          // panelden ayarlanır, uygulama indirir (K14)
+  network/current                       { aps: [{ deviceId, no, ssid, psk }] }
+                                          // provisionDevice yazar; uygulama today/deviceTicket ile alır (K14)
   students/{studentId}                  { no, name, email, departmentId, status, advisorUid?,
                                           authUids[], createdBy: "panel" | "app",
                                           phones: [{ keyId, pubKey, label, pairedAt, removedAt? }],
@@ -223,6 +233,8 @@ institutions/{inst}/
                                           source: "obs" | "manual", addedBy?, updatedAt }
   events/{eventId}                      { courseId, departmentId, instructorUids[], title,
                                           roomId, roomOverride, deviceIds[], startAt, endAt,
+                                          // deviceIds: öğretmenin yüklediği cihazlar (deviceTicket), plan boş açar
+                                          devicesLoadedBy?, devicesLoadedAt?,
                                           kind: "regular" | "makeup", openBeforeMin, lateAfterMin,
                                           roster: [studentId], rosterAt, termId,
                                           status: "planned" | "open" | "closed" | "cancelled",
@@ -244,7 +256,7 @@ institutions/{inst}/
 - **Sınıf odadır.** Arayüzde "sınıf" *B204* gibi bir odadır (derslik), kodda `rooms`. Öğrenci grubu diye bir kavram yok. Cihaz sınıfa bağlıdır.
 - **Ders.** `courses` bir dönemlik derstir: kod, ad, öğretim elemanları, haftalık saatler, sınıf. Öğrenci listesi dersin `enrollments` alt koleksiyonudur. Belge kimliği `studentId` olduğu için aynı öğrenci bir derste iki kez olamaz.
 - **Ders kaydı (`enrollments`)** şimdilik panelden elle girilir (`source: "manual"`, K15). OBS aktarımı gelince oradan gelenler `source: "obs"` olur ve aktarım elle girilen kayıtlara dokunmaz. Dersi bırakan öğrenci `dropped`, kaydını donduran `frozen` olur. Kayıt silinmez, eski yoklamaları yerinde kalır. Alttan, Erasmus gibi işaretler (`kind`) ve öğrencinin bölümü kaydın üzerindedir. Ad ve numara panelde listeyi tek okumayla göstermek için kayda kopyalanır.
-- **Etkinlik.** `planEvents` dersin haftalık programından dönemin etkinliklerini üretir. `title` ders adı ve tarihten üretilir: *Nesnelerin İnterneti · 2026-12-08*. Etkinlik sınıfı dersten alır. Tek oturumluk değişiklikte (ör. telafi) `roomId` değişir ve `roomOverride: true` olur. Cihazlar (`deviceIds`) etkinliğin sınıfından gelir. Saatler UTC tutulur, panelde Europe/Istanbul olarak gösterilir.
+- **Etkinlik.** `planEvents` dersin haftalık programından dönemin etkinliklerini üretir. `title` ders adı ve tarihten üretilir: *Nesnelerin İnterneti · 2026-12-08*. Etkinlik sınıfı dersten alır. Tek oturumluk değişiklikte (ör. telafi) `roomId` değişir ve `roomOverride: true` olur. Cihazlar (`deviceIds`) sınıftan gelmez; öğretmen dersten önce cihaza yükleyince eklenir, yeniden planlama onlara dokunmaz. Saatler UTC tutulur, panelde Europe/Istanbul olarak gösterilir.
 - **Katılımcı listesi (`roster`)** dersin `active` kayıtlarının opak `studentId` listesidir. Listeyi `buildRoster` üretir. Liste cihaza inmez: öğrencinin listede olup olmadığına `submitCheckin` bakar. Uygulama kendi etkinliklerini `roster array-contains <studentId>` sorgusuyla, kayıtlı olduğu dersleri `enrollments` collection group sorgusuyla bulur.
 - **Derse ekle.** Panel *Listede yok* kaydındaki öğrenciyi dersin `enrollments` listesine ekler (`source: "manual"`) ve kayıtta `listed: true` yapar. Sonraki etkinliklerin listesi yeniden üretilir.
 - **Kayıt kimliği `studentId`'dir.** Bir öğrencinin bir etkinlikte tek kaydı olur. Aynı öğrencinin ikinci makbuzu (tekrar deneme ya da iki cihazlı sınıf) `already` alır, kopya oluşmaz.
@@ -401,14 +413,14 @@ Ayrıntı: `PRODUCT.md`.
 | K4 | Cihazda ekran (OLED) ve DS3231 olacak mı? | **DS3231 zorunlu** (K17: makbuzun saati cihazdan gelir). OLED isteğe bağlı: sayaç ve durum için yararlı. |
 | K5 | Firmware: Arduino (PlatformIO) mu, ESP-IDF mi? | Arduino-ESP32 3.x / PlatformIO, gerektiğinde IDF API'leri. |
 | K6 | Panel: Vue 3 uygun mu? Panel girişi nasıl olacak? | Vue 3. Giriş öğrencilerle aynı: Google ya da e-posta/şifre (Firebase Auth). |
-| K7 | Bir cihaz bir sınıfa mı sabit, yoksa öğretim elemanı cihazı yanında mı taşıyacak? | Sınıfa sabit (`burda-B204`). Kalabalık sınıfta ikinci cihaz (`burda-B204-2`). Telafi başka sınıfta yapılırsa o sınıfın cihazı kullanılır. |
+| K7 | Bir cihaz bir sınıfa mı sabit, yoksa öğretim elemanı cihazı yanında mı taşıyacak? | **Karar verildi (2026-12-12):** öğretmen taşır. IT cihazları numaralar (etiket ve ağ adı `burda-007`). Öğretmen dersten önce bir cihaz alır, açar ve uygulamadan dersi ona yükler (*Cihaza yükle*, `deviceTicket`); oturum ile cihaz o an eşleşir. Kalabalık sınıfta iki cihaz yüklenir. |
 | K8 | Ölçek: kaç sınıf ve cihaz, sınıf kapasiteleri, en kalabalık ders? | İlk kurumdan alınacak. Cihaz önerisi (§3.5) ve R1 ölçümü bu sayılarla yorumlanacak. |
 | K9 | Yoklama ağı açık mı olsun, şifreli mi? | WPA2 şifreli. Şifre uygulamaya kurum verisiyle iner, QR gerekmez. Dönem başında değişir. |
 | K10 | Firebase planı: Spark mı, Blaze mı? | **Karar verildi:** Blaze + bütçe uyarısı. Proje `burda-yoklama` kuruldu ve Blaze'de (2026-12-08). Firestore `europe-west3`'te oluşturuldu, Auth'ta Google ve e-posta/şifre açıldı. Kalan: bütçe uyarısı. |
 | K11 | Veri nerede duracak? KVKK açısından yurt dışında barındırma mümkün mü? | **Ertelendi:** şimdilik ders projesi. Ticari kullanımdan önce hukuki görüş alınır (R13). |
 | K12 | Öğrenci uygulamaya nasıl giriş yapar? | **Karar verildi:** Google ile ya da e-posta/şifreyle, Firebase Auth. Kurum SSO'su (SAML/OIDC) sonra. |
 | K13 | Uygulaması olmayan öğrenci için web yedeği olacak mı? | v1'de yok. Öğretim elemanı panelden gerekçeyle ekler. Talep gelirse pilottan sonra. |
-| K14 | Uygulama hangi cihaza bağlanacağını nasıl bilir? | **Karar verildi:** uygulama cihaza WiFi ile bağlanır. Cihazların sınıfı, ağ adı ve şifresi panelden ayarlanır ve uygulamada kayıtlıdır. BLE yok. Derse kayıtlı öğrenci sınıfı etkinlikten bilir, listede olmayan öğrenci sınıfı listeden seçer. |
+| K14 | Uygulama hangi cihaza bağlanacağını nasıl bilir? | **Karar verildi:** uygulama cihaza WiFi ile bağlanır, BLE yok. Cihazların numarası, ağ adı ve şifresi backend'de (`network/current`). Derse kayıtlı öğrenci, öğretmenin o derse yüklediği cihazı `today`'den bilir; listede olmayan öğrenci etiketteki numarayı yazar. |
 | K15 | Ders bilgileri ve listeler OBS'den mi gelecek? | **Karar verildi:** şimdilik panelden elle girilir (yapıştırma ve CSV dahil). OBS aktarımı sonraki aşamada. |
 | K16 | Hangi roller olacak? | **Karar verildi:** admin (sistemin tamamı), kurum yöneticisi, bölüm yöneticisi, öğretmen, danışman. Bir kişinin birden çok rolü olabilir. Danışman, öğrencilerinin bütün derslerindeki devamı, telefonlarını ve hesaplarını görür, yoklama düzeltmez. Öğrenciye danışman panelden atanır. |
 | K17 | Yoklamayı kim yazar: cihaz mı, backend mi? | **Karar verildi (2026-12-12):** backend. Cihaz, telefona bağlı ve HMAC'li bir varlık makbuzu verir; ders anahtarı cihaz anahtarından türetilir (`K_ders = HMAC(K_cihaz, eventId)`), anahtar cihazdan çıkmaz. Uygulama makbuzu Firebase Auth ile `submitCheckin`'e gönderir, backend doğrular ve yazar. Makbuz 48 saat geçerli. DS3231 zorunlu. Gerekçe: cihazda ECDSA doğrulaması ~242 ms (R1), okul ağı riski (R8), cihazda öğrenci verisi tutmamak. Bedel: öğrencinin 48 saat içinde internete çıkması gerekir (R15). |

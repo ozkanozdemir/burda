@@ -8,11 +8,12 @@ Proje `burda-yoklama` (Blaze, Firestore `europe-west3`). Şu anki kapsam: **`sub
 |---|---|
 | `functions/src/receipt.ts` | Makbuzun biçimi, etiketi (HMAC-SHA256), telefon anahtarı kimliği ve ECDSA imzası. Firestore'a dokunmaz. |
 | `functions/src/checkin.ts` | `submitCheckinCore`: makbuzu sırayla doğrular, yoklamayı tek kayıt olarak yazar (`ok`, `unlisted`, `already`). Öğrencinin numarası ve adı kayda kopyalanır: öğretmen `students`'ı okuyamaz, panel *Listede yok* satırını ve *Derse ekle*'yi bununla gösterir. |
-| `functions/src/index.ts` | Callable Function'lar (`submitCheckin`, `claimStudentNo`, `registerPhone`, `removePhone`, `provisionDevice`, `unlinkStudentAccount`) (`europe-west3`), ret sebebi `HttpsError.details.reason`. `setClaims*` Firestore tetikleyicileri. |
+| `functions/src/index.ts` | Callable Function'lar (`submitCheckin`, `claimStudentNo`, `registerPhone`, `removePhone`, `provisionDevice`, `unlinkStudentAccount`, `today`, `deviceTicket`) (`europe-west3`), ret sebebi `HttpsError.details.reason`. `setClaims*` Firestore tetikleyicileri. |
 | `functions/src/phone.ts` | `registerPhone`: telefon anahtarını öğrenciye kaydeder; başka öğrencinin ya da kaldırılmış anahtarı reddeder. `removePhone`: telefonu kaldırır (`removedAt`). |
-| `functions/src/admin.ts` | `provisionDevice` (cihaz anahtarı, Auth hesabı, parola) ve `unlinkStudentAccount` (yanlış numara). |
+| `functions/src/admin.ts` | `provisionDevice` (cihaz anahtarı, IT numarası ve ağ adı `burda-007`, ağ şifresi, Auth hesabı, parola) ve `unlinkStudentAccount` (yanlış numara). |
+| `functions/src/ticket.ts` | `today` (bugünün dersleri ve yüklenmiş cihazların ağı) ve `deviceTicket` (öğretmenin *Cihaza yükle*'si: numaradaki cihazı oturuma ekler, cihaz anahtarıyla imzalı bilet). |
 | `functions/src/student.ts` | `claimStudentNo`: öğrenci numarasını hesaba bağlar, yoksa öğrenci açar; claim'leri hemen yazar. |
-| `functions/src/plan.ts` | `planEvents`, `planEventsTerm`, `buildRoster`, `syncRoomDevices`: haftalık programdan dönemin oturumlarını, katılımcı listelerini ve cihazlarını üretir; yalnızca gelecekteki, elle düzenlenmemiş oturumlara dokunur. |
+| `functions/src/plan.ts` | `planEvents`, `planEventsTerm`, `buildRoster`: haftalık programdan dönemin oturumlarını ve katılımcı listelerini üretir (cihazsız; cihazı öğretmen yükler); yalnızca gelecekteki, elle düzenlenmemiş oturumlara dokunur. |
 | `functions/src/summarize.ts` | `closeEvents` (zamanlanmış) ve `summarize`: oturumları kapatır, sayıları ve öğrencilerin devam özetlerini yazar; kapanıştan sonra gelen kayıt ya da düzeltme yalnızca o öğrenciyi günceller. |
 | `firestore.indexes.json` | Oturum sorguları (ders, sınıf ve öğrenci + başlangıç) ve öğrencinin kendi kayıtları için indeksler. |
 | `functions/src/claims.ts` | Custom claim'lerin hesabı: `admins`, `members`, öğrencinin `authUids`'i ve cihazın `enabled`'ı. Rol kaybında belirteçleri iptal eder. |
@@ -35,7 +36,7 @@ Etiket testi, firmware'e karşı doğrulanmış Python uygulamasıyla üretilen 
 
 ## Uygulamayla uçtan uca (emulator)
 
-`firebase.json` emulator'leri `0.0.0.0`'a açar; aynı WiFi'deki telefon Mac'in adresinden bağlanır. Proje kimliği `demo-burda` olduğu için gerçek projeye hiçbir şey gitmez. `scripts/seed-panel.mjs` panel için öğretmen hesabı ve yoklamalar yazar (`panel/README.md`). `scripts/seed-emulator.mjs` test öğrencisini (custom claim'leriyle), cihazı, anahtarını ve 4 saatlik bir etkinliği yazar; emulator adresleri yoksa çalışmaz. Adımlar: `app/README.md`.
+`firebase.json` emulator'leri `0.0.0.0`'a açar; aynı WiFi'deki telefon Mac'in adresinden bağlanır. Proje kimliği `demo-burda` olduğu için gerçek projeye hiçbir şey gitmez. `scripts/seed-panel.mjs` panel ve *Cihaza yükle* için öğretmen hesabı (`ogretmen@burda.test` / `123456`) ve yoklamalar yazar (`panel/README.md`). `scripts/seed-emulator.mjs` test öğrencisini (custom claim'leriyle), cihazı, anahtarını ve 4 saatlik bir etkinliği yazar; emulator adresleri yoksa çalışmaz. Adımlar: `app/README.md`.
 
 `firebase-functions` 6'da tutuluyor: 7, kurulu Firebase CLI 14.4'ün emulator'ünde yüklenemiyor ("functions.config() has been removed").
 

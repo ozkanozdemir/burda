@@ -1,0 +1,197 @@
+// Cihaza yükleme ve bugünün dersleri (PROJE.md §3.3 "Cihaza yükle").
+// Cihaz sınıfa bağlı değil: IT her cihaza numara verir (etiket ve ağ adı burda-007). Öğretmen dersten önce bir cihaz
+// alır, açar, uygulamada dersini ve etiketteki numarayı seçer. Cihazın interneti yok; telefon internetteyken
+// deviceTicket'tan imzalı oturum bilgisini (bilet) alır, cihazın ağına geçip POST /api/event ile verir.
+// Cihaz bileti kendi anahtarıyla doğrular. Cihaz oturuma bilet verilirken eklenir (deviceIds; submitCheckin buna bakar).
+//   msg = "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"   (saatler epoch ms)
+//   tag = base64(HMAC-SHA256(K_cihaz, msg))
+// "evt1|" öneki makbuzdaki K_ders türetmesinden ("event|" + eventId) ayrıdır; biri diğerinin yerine geçemez.
+// firmware/src/token.cpp aynı tanımı kullanır.
+
+import { createHmac } from 'node:crypto';
+
+import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+
+import type { Caller } from './checkin.js';
+import { DEFAULT_OPEN_BEFORE_MIN } from './checkin.js';
+import { TZ_OFFSET_MIN } from './plan.js';
+import { CheckinError as ApiError } from './receipt.js';
+
+export interface Ticket {
+  v: 1;
+  kv: number;
+  deviceId: string;
+  eventId: string;
+  startAt: number;
+  endAt: number;
+  issuedAt: number;
+  tag: string;
+}
+
+/** Cihazın yoklama ağı. Şifre network/current'ta yoksa null (uygulama kendi ayarını kullanır). */
+export interface DeviceNet {
+  deviceId: string;
+  no: number | null;
+  ssid: string | null;
+  psk: string | null;
+}
+
+export interface TodayEvent {
+  id: string;
+  title: string | null;
+  courseId: string | null;
+  roomId: string | null;
+  kind: string | null;
+  startAt: number;
+  endAt: number;
+  /** Yoklama bu andan itibaren verilebilir (startAt − openBeforeMin). */
+  openAt: number;
+  /** Bu oturuma yüklenmiş cihazlar. */
+  devices: DeviceNet[];
+}
+
+export function ticketTag(deviceKey: Buffer, t: Omit<Ticket, 'tag' | 'v'>): string {
+  const msg = ['evt1', t.kv, t.deviceId, t.eventId, t.startAt, t.endAt, t.issuedAt].join('|');
+  return createHmac('sha256', deviceKey).update(msg).digest('base64');
+}
+
+const ID = /^[A-Za-z0-9_-]{1,100}$/;
+const DAY = 86_400_000;
+const STAFF = new Set(['inst_admin', 'dept_admin', 'instructor']);
+const ms = (t: unknown): number | undefined => (t instanceof Timestamp ? t.toMillis() : undefined);
+const list = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
+
+function instOf(d: Record<string, unknown>): string {
+  if (typeof d.inst !== 'string' || !ID.test(d.inst)) throw new ApiError('format:inst', 'invalid-argument');
+  return d.inst;
+}
+
+const isStaff = (c: Caller, inst: string) => c.token.admin === true || (c.token.inst === inst && list(c.token.roles).some((r) => STAFF.has(r)));
+
+/** Bu hesap bu oturumu cihaza yükleyebilir mi: dersin öğretmeni, bölümün ya da kurumun yöneticisi. */
+export function canLoad(c: Caller, inst: string, e: DocumentData): boolean {
+  if (c.token.admin === true) return true;
+  if (c.token.inst !== inst) return false;
+  const roles = list(c.token.roles);
+  if (roles.includes('inst_admin')) return true;
+  if (roles.includes('dept_admin') && list(c.token.depts).includes(String(e.departmentId))) return true;
+  return roles.includes('instructor') && list(e.instructorUids).includes(c.uid);
+}
+
+/** Cihazların ağ adı ve şifresi: network/current (panel ve provisionDevice yazar), yoksa cihaz belgesi. */
+async function nets(instRef: DocumentReference, deviceIds: string[]): Promise<Map<string, DeviceNet & { doc?: DocumentData }>> {
+  const [devices, network] = await Promise.all([
+    Promise.all(deviceIds.map((id) => instRef.collection('devices').doc(id).get())),
+    instRef.collection('network').doc('current').get(),
+  ]);
+  const aps = (Array.isArray(network.data()?.aps) ? network.data()!.aps : []) as { deviceId?: string; ssid?: string; psk?: string }[];
+  const out = new Map<string, DeviceNet & { doc?: DocumentData }>();
+  deviceIds.forEach((id, i) => {
+    const doc = devices[i].data();
+    const ap = aps.find((a) => a.deviceId === id);
+    out.set(id, {
+      deviceId: id,
+      no: typeof doc?.no === 'number' ? doc.no : null,
+      ssid: ap?.ssid ?? (typeof doc?.ssid === 'string' ? doc.ssid : null),
+      psk: ap?.psk ?? null,
+      doc,
+    });
+  });
+  return out;
+}
+
+const plain = ({ doc: _doc, ...n }: DeviceNet & { doc?: DocumentData }): DeviceNet => n;
+
+/**
+ * Bugünün (İstanbul) bitmemiş, iptal edilmemiş oturumları. İstek: { inst }.
+ * Cevap: { teach: öğretmenin/yöneticinin cihaza yükleyebileceği oturumlar, attend: öğrencinin listesinde olduğu oturumlar }.
+ * Her oturumda yüklenmiş cihazların ağ adı ve şifresi gelir: öğrencinin telefonu hangi ağa geçeceğini buradan bilir.
+ */
+export async function todayCore(
+  db: Firestore,
+  caller: Caller | undefined,
+  data: unknown,
+  now = Date.now(),
+): Promise<{ teach: TodayEvent[]; attend: TodayEvent[] }> {
+  if (!caller) throw new ApiError('auth', 'unauthenticated');
+  const inst = instOf((data ?? {}) as Record<string, unknown>);
+  const staff = isStaff(caller, inst);
+  const sid = caller.token.inst === inst && list(caller.token.roles).includes('student') ? caller.token.sid : undefined;
+  if (!staff && typeof sid !== 'string') throw new ApiError('role', 'permission-denied');
+
+  const instRef = db.doc(`institutions/${inst}`);
+  const off = TZ_OFFSET_MIN * 60_000;
+  const dayStart = Math.floor((now + off) / DAY) * DAY - off;
+  const snap = await instRef
+    .collection('events')
+    .where('startAt', '>=', Timestamp.fromMillis(dayStart))
+    .where('startAt', '<', Timestamp.fromMillis(dayStart + DAY))
+    .get();
+  const live = snap.docs.filter((x) => x.data().status !== 'cancelled' && (ms(x.data().endAt) ?? 0) > now);
+  const teach = staff ? live.filter((x) => canLoad(caller, inst, x.data())) : [];
+  const attend = typeof sid === 'string' ? live.filter((x) => list(x.data().roster).includes(sid)) : [];
+
+  const ids = [...new Set([...teach, ...attend].flatMap((x) => list(x.data().deviceIds)))];
+  const net = await nets(instRef, ids);
+  const shape = (x: (typeof live)[number]): TodayEvent => {
+    const e = x.data();
+    const startAt = ms(e.startAt)!;
+    return {
+      id: x.id,
+      title: typeof e.title === 'string' ? e.title : null,
+      courseId: typeof e.courseId === 'string' ? e.courseId : null,
+      roomId: typeof e.roomId === 'string' ? e.roomId : null,
+      kind: typeof e.kind === 'string' ? e.kind : null,
+      startAt,
+      endAt: ms(e.endAt)!,
+      openAt: startAt - (typeof e.openBeforeMin === 'number' ? e.openBeforeMin : DEFAULT_OPEN_BEFORE_MIN) * 60_000,
+      devices: list(e.deviceIds)
+        .filter((id) => net.has(id) && net.get(id)!.doc?.enabled !== false)
+        .map((id) => plain(net.get(id)!)),
+    };
+  };
+  const byStart = (a: TodayEvent, b: TodayEvent) => a.startAt - b.startAt;
+  return { teach: teach.map(shape).sort(byStart), attend: attend.map(shape).sort(byStart) };
+}
+
+/**
+ * Öğretmenin "Cihaza yükle"si. İstek: { inst, eventId, deviceNo } (deviceNo: cihazın etiketindeki IT numarası).
+ * Cihazı oturuma ekler (deviceIds) ve bilet döner: { eventId, device: { deviceId, no, ssid, psk }, ticket }.
+ * Uygulama bileti yüklemeden hemen önce ister; cihaz 15 dakikadan eski bileti kabul etmez.
+ */
+export async function deviceTicketCore(
+  db: Firestore,
+  caller: Caller | undefined,
+  data: unknown,
+  now = Date.now(),
+): Promise<{ eventId: string; device: DeviceNet; ticket: Ticket }> {
+  if (!caller) throw new ApiError('auth', 'unauthenticated');
+  const d = (data ?? {}) as Record<string, unknown>;
+  const inst = instOf(d);
+  if (!isStaff(caller, inst)) throw new ApiError('role', 'permission-denied');
+  if (typeof d.eventId !== 'string' || !ID.test(d.eventId)) throw new ApiError('format:eventId', 'invalid-argument');
+  const no = d.deviceNo;
+  if (!Number.isInteger(no) || (no as number) < 1 || (no as number) > 999) throw new ApiError('format:deviceNo', 'invalid-argument');
+
+  const instRef = db.doc(`institutions/${inst}`);
+  const eventRef = instRef.collection('events').doc(d.eventId);
+  const [eventSnap, devSnap] = await Promise.all([eventRef.get(), instRef.collection('devices').where('no', '==', no).get()]);
+  const e = eventSnap.data();
+  if (!e) throw new ApiError('event', 'not-found');
+  if (!canLoad(caller, inst, e)) throw new ApiError('role', 'permission-denied');
+  if (e.status === 'cancelled' || (ms(e.endAt) ?? 0) <= now) throw new ApiError('ended', 'failed-precondition');
+
+  const dev = devSnap.docs[0];
+  if (!dev) throw new ApiError('device-no', 'not-found'); // bu numarada cihaz yok
+  if (dev.data().enabled === false) throw new ApiError('device', 'failed-precondition');
+  const secret = (await instRef.collection('deviceSecrets').doc(dev.id).get()).data();
+  const key = Buffer.from(String(secret?.key ?? ''), 'base64');
+  if (key.length !== 32 || !Number.isInteger(secret?.version)) throw new ApiError('key', 'failed-precondition');
+
+  // Kalabalık sınıfta öğretmen iki cihaz yükleyebilir: eklenir, öncekinin yerine geçmez.
+  await eventRef.update({ deviceIds: FieldValue.arrayUnion(dev.id), devicesLoadedBy: caller.uid, devicesLoadedAt: Timestamp.fromMillis(now) });
+
+  const t = { kv: secret!.version as number, deviceId: dev.id, eventId: eventSnap.id, startAt: ms(e.startAt)!, endAt: ms(e.endAt)!, issuedAt: now };
+  const net = (await nets(instRef, [dev.id])).get(dev.id)!;
+  return { eventId: eventSnap.id, device: plain(net), ticket: { v: 1, ...t, tag: ticketTag(key, t) } };
+}

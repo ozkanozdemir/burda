@@ -165,6 +165,72 @@ Future<ReceiptResult> getReceipt({
   }
 }
 
+class LoadResult {
+  LoadResult({this.device, this.reason, this.error, this.ms = 0});
+
+  /// Cihazın cevabı: { deviceId, eventId, startAt, endAt }.
+  final Map<String, dynamic>? device;
+
+  /// Cihazın ret sebebi (tag, stale, ended, device, kv, clock, key…).
+  final String? reason;
+  final String? error;
+  final int ms;
+  bool get ok => device != null;
+}
+
+/// Öğretmenin "Cihaza yükle"si: cihazın ağına geçer, backend'in imzaladığı bileti POST /api/event ile verir.
+/// Bilet internetteyken alınmış olmalı (backend.eventTickets); cihaz onu kendi anahtarıyla doğrular.
+Future<LoadResult> loadEvent({
+  required String ssid,
+  required String pass,
+  required Map<String, dynamic> ticket,
+}) async {
+  final sw = Stopwatch()..start();
+  try {
+    try {
+      await _wifi.invokeMethod('connect', {
+        'ssid': ssid,
+        'pass': pass,
+        'timeoutMs': 15000,
+      });
+    } on PlatformException catch (e) {
+      return LoadResult(
+        error: 'ağ: ${e.message ?? e.code}',
+        ms: sw.elapsedMilliseconds,
+      );
+    }
+    // iOS arayüze IP'yi katılmadan ~2 sn sonra verir: hello'daki gibi kısa aralıklarla dene.
+    Map<String, dynamic>? res;
+    Object? last;
+    final end = DateTime.now().add(const Duration(seconds: 10));
+    while (res == null && DateTime.now().isBefore(end)) {
+      try {
+        res = await _send(
+          'POST',
+          '/api/event',
+          ticket,
+          connectTimeout: const Duration(milliseconds: 500),
+        );
+      } catch (e) {
+        last = e;
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+    }
+    if (res == null) {
+      return LoadResult(
+        error: 'cihaz cevap vermedi: ${_short(last ?? 'zaman aşımı')}',
+        ms: sw.elapsedMilliseconds,
+      );
+    }
+    if (res['status'] != 'ok') {
+      return LoadResult(reason: '${res['reason']}', ms: sw.elapsedMilliseconds);
+    }
+    return LoadResult(device: res, ms: sw.elapsedMilliseconds);
+  } finally {
+    await _wifi.invokeMethod('release');
+  }
+}
+
 /// Telefonda bekleyen makbuzlar. Faz 2'de internet gelince submitCheckin'e gönderilecek (48 saat geçerli).
 class Receipts {
   static const _k = 'pendingReceipts';
