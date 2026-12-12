@@ -26,6 +26,12 @@ Etiket testi, firmware'e karşı doğrulanmış Python uygulamasıyla üretilen 
 
 `npm install` iki paketin (`protobufjs`, `@firebase/util`) kurulum betiğini engelleyebilir; ikisi de gerekmez.
 
+## Uygulamayla uçtan uca (emulator)
+
+`firebase.json` emulator'leri `0.0.0.0`'a açar; aynı WiFi'deki telefon Mac'in adresinden bağlanır. Proje kimliği `demo-burda` olduğu için gerçek projeye hiçbir şey gitmez. `scripts/seed-emulator.mjs` test öğrencisini (custom claim'leriyle), cihazı, anahtarını ve 4 saatlik bir etkinliği yazar; emulator adresleri yoksa çalışmaz. Adımlar: `app/README.md`.
+
+`firebase-functions` 6'da tutuluyor: 7, kurulu Firebase CLI 14.4'ün emulator'ünde yüklenemiyor ("functions.config() has been removed").
+
 ## Yayın
 
 Henüz yayınlanmadı. Yayın `firebase deploy --only functions` ile yapılır ve gerçek projeyi değiştirir.
