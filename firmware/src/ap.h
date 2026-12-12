@@ -2,7 +2,8 @@
 #include <Arduino.h>
 
 // Yoklama ağı (SoftAP), bağlı telefonların zaman çizelgesi ve telefonu ağdan düşürme.
-// MAC adresleri yalnızca RAM'de, etkinlik boyunca tutulur (PROJE.md §6).
+// Telefon kayıttan kickMs, kayıt bırakmazsa bağlandıktan idleMs sonra düşürülür (PROJE.md §6).
+// MAC adresi yalnızca telefon bağlıyken RAM'de durur.
 namespace ap {
 
 void begin();
@@ -11,9 +12,7 @@ void loop();     // zamanı gelen telefonları düşürür
 
 // HTTP tarafından çağrılır. ip ağ bayt sırasında (esp_ip4_addr_t.addr).
 void noteHello(uint32_t ip);
-void noteCheckin(uint32_t ip);  // telefonu hatırla, kickMs sonra düşür
-
-void resetEvent();  // kaydı olan telefonların listesini sil
+void noteCheckin(uint32_t ip);  // kickMs sonra düşür
 void resetStats();
 
 void printStatus(Print &out);

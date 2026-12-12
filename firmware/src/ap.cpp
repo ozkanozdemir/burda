@@ -5,7 +5,6 @@
 #include <esp_wifi.h>
 #include <dhcpserver/dhcpserver.h>
 
-#include <array>
 #include <vector>
 
 #include "settings.h"
@@ -13,7 +12,24 @@
 namespace ap {
 namespace {
 
-enum class Kick : uint8_t { None, AfterCheckin, Reconnect };
+// Her telefonun bir düşürülme zamanı vardır: bağlanınca idleMs, kayıt bırakınca kickMs sonrası.
+// Engellenen telefon bağlanır bağlanmaz düşürülür.
+enum class Kick : uint8_t { Idle, AfterCheckin, Blocked };
+
+// Ağı Ayarlar'da kayıtlı bir telefon düşürülünce hemen geri gelir ve bir yeri sürekli tutar (R5).
+// Art arda kIdleStreak kez boşta düşürülen telefon kBlockMs boyunca hemen düşürülür.
+// hello gönderen telefonun sayacı sıfırlanır: uygulamayla gelen öğrenci engellenmez.
+constexpr uint8_t kIdleStreak = 2;
+constexpr uint32_t kBlockMs = 60000;
+constexpr uint32_t kRepeatForgetMs = 120000;
+
+struct Repeat {
+  bool used;
+  uint8_t mac[6];
+  uint8_t streak;
+  uint32_t lastAt;
+  uint32_t blockUntil;
+};
 
 struct Station {
   bool active;
@@ -39,14 +55,14 @@ struct Acc {
 };
 
 struct Stats {
-  uint32_t connects, ipAssigned, hellos, checkins, kickAfterCheckin, kickOnReconnect;
+  uint32_t connects, ipAssigned, hellos, checkins, kickAfterCheckin, kickIdle, kickBlocked;
   uint8_t peak;
   Acc connToIp, connToCheckin, connToGone;
 };
 
 constexpr int kSlots = 16;
 Station stations[kSlots];
-std::vector<std::array<uint8_t, 6>> checkedIn;
+Repeat repeats[kSlots];  // MAC yalnızca burada ve en çok kRepeatForgetMs kadar kalır
 Stats st;
 SemaphoreHandle_t mtx;
 
@@ -73,10 +89,24 @@ Station *freeSlot() {
   return nullptr;
 }
 
-bool isCheckedIn(const uint8_t *mac) {
-  for (auto &m : checkedIn)
-    if (memcmp(m.data(), mac, 6) == 0) return true;
-  return false;
+Repeat *repeatFor(const uint8_t *mac, uint32_t now, bool create) {
+  Repeat *free = nullptr;
+  for (auto &r : repeats) {
+    if (r.used && (int32_t)(now - r.blockUntil) >= 0 && now - r.lastAt > kRepeatForgetMs) r.used = false;
+    if (r.used && memcmp(r.mac, mac, 6) == 0) return &r;
+    if (!r.used && !free) free = &r;
+  }
+  if (!create || !free) return nullptr;
+  *free = {};
+  free->used = true;
+  memcpy(free->mac, mac, 6);
+  free->blockUntil = now;
+  return free;
+}
+
+bool isBlocked(const uint8_t *mac, uint32_t now) {
+  Repeat *r = repeatFor(mac, now, false);
+  return r && (int32_t)(r->blockUntil - now) > 0;
 }
 
 uint8_t activeCount() {
@@ -99,30 +129,30 @@ void onEvent(arduino_event_id_t e, arduino_event_info_t info) {
   switch (e) {
     case ARDUINO_EVENT_WIFI_AP_STACONNECTED: {
       auto &c = info.wifi_ap_staconnected;
-      bool again;
       uint8_t n;
+      bool blocked;
       {
         Lock l;
+        blocked = isBlocked(c.mac, now);
         Station *s = byMac(c.mac);
         if (!s) s = freeSlot();
-        again = isCheckedIn(c.mac);
         if (s) {
           *s = {};
           s->active = true;
           memcpy(s->mac, c.mac, 6);
           s->aid = c.aid;
           s->tConn = now;
-          if (again) {
-            s->kick = Kick::Reconnect;
-            s->kickAt = now;
-          }
+          // Kayıt bırakmayan telefon yer kaplamasın (R2, R5). Kaydı olan telefon da
+          // bu sürede "already" cevabını alabilir.
+          s->kick = blocked ? Kick::Blocked : Kick::Idle;
+          s->kickAt = blocked ? now : now + settings.idleMs;
         }
         st.connects++;
         n = activeCount();
         if (n > st.peak) st.peak = n;
       }
       Serial.printf("[ap] + %s aid=%u bağlı=%u%s\n", shortMac(c.mac).c_str(), c.aid, n,
-                    again ? " (kaydı var, düşürülecek)" : "");
+                    blocked ? " (engelli, düşürülecek)" : "");
       break;
     }
     case ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED: {
@@ -139,7 +169,7 @@ void onEvent(arduino_event_id_t e, arduino_event_info_t info) {
     case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED: {
       auto &c = info.wifi_ap_stadisconnected;
       Station s{};
-      bool found = false;
+      bool found = false, nowBlocked = false;
       {
         Lock l;
         if (Station *p = byMac(c.mac)) {
@@ -147,15 +177,28 @@ void onEvent(arduino_event_id_t e, arduino_event_info_t info) {
           p->active = false;
           found = true;
           st.connToGone.add(now - s.tConn);
+          if (s.kickSent && s.kick == Kick::Idle) {
+            if (Repeat *r = repeatFor(c.mac, now, true)) {
+              r->lastAt = now;
+              if (++r->streak >= kIdleStreak) {
+                r->blockUntil = now + kBlockMs;
+                nowBlocked = true;
+              }
+            }
+          }
         }
       }
       if (!found) break;
-      const char *why = s.kick == Kick::AfterCheckin ? "düşürüldü"
-                        : s.kick == Kick::Reconnect  ? "tekrar geldi, düşürüldü"
-                                                     : "kendi ayrıldı";
+      const char *why = !s.kickSent                   ? "kendi ayrıldı"
+                        : s.kick == Kick::AfterCheckin ? "kayıttan sonra düşürüldü"
+                        : s.kick == Kick::Blocked      ? "engelli, düşürüldü"
+                                                       : "boşta kaldı, düşürüldü";
       Serial.printf("[ap] - %s ip:%ldms hello:%ldms checkin:%ldms toplam:%lums %s (sebep %u)\n",
                     shortMac(s.mac).c_str(), since(s.tConn, s.tIp), since(s.tConn, s.tHello),
                     since(s.tConn, s.tCheckin), (unsigned long)(now - s.tConn), why, c.reason);
+      if (nowBlocked)
+        Serial.printf("[ap] %s art arda boşta kaldı, %lu sn engellendi\n", shortMac(s.mac).c_str(),
+                      (unsigned long)(kBlockMs / 1000));
       break;
     }
     default:
@@ -225,11 +268,12 @@ void loop() {
   {
     Lock l;
     for (auto &s : stations) {
-      if (s.active && s.kick != Kick::None && !s.kickSent && (int32_t)(now - s.kickAt) >= 0) {
+      if (s.active && !s.kickSent && (int32_t)(now - s.kickAt) >= 0) {
         s.kickSent = true;
         due[n++] = s.aid;
         if (s.kick == Kick::AfterCheckin) st.kickAfterCheckin++;
-        else st.kickOnReconnect++;
+        else if (s.kick == Kick::Blocked) st.kickBlocked++;
+        else st.kickIdle++;
       }
     }
   }
@@ -239,8 +283,10 @@ void loop() {
 void noteHello(uint32_t ip) {
   Lock l;
   st.hellos++;
-  if (Station *s = byIp(ip))
+  if (Station *s = byIp(ip)) {
     if (!s->tHello) s->tHello = millis();
+    if (Repeat *r = repeatFor(s->mac, millis(), false)) r->used = false;
+  }
 }
 
 void noteCheckin(uint32_t ip) {
@@ -253,20 +299,10 @@ void noteCheckin(uint32_t ip) {
     s->tCheckin = now;
     st.connToCheckin.add(now - s->tConn);
   }
-  if (s->kick == Kick::None) {
+  if (s->kick != Kick::AfterCheckin) {
     s->kick = Kick::AfterCheckin;
     s->kickAt = now + settings.kickMs;
   }
-  if (!isCheckedIn(s->mac)) {
-    std::array<uint8_t, 6> m;
-    memcpy(m.data(), s->mac, 6);
-    checkedIn.push_back(m);
-  }
-}
-
-void resetEvent() {
-  Lock l;
-  checkedIn.clear();
 }
 
 void resetStats() {
@@ -276,19 +312,16 @@ void resetStats() {
 }
 
 void printStatus(Print &out) {
-  size_t known;
   uint8_t n;
   {
     Lock l;
-    known = checkedIn.size();
     n = activeCount();
   }
   out.printf("  ağ          %s (şifre %s)\n", settings.apSsid.c_str(), settings.apPass.c_str());
   out.printf("  IP / kanal  %s / %u\n", WiFi.softAPIP().toString().c_str(), (unsigned)WiFi.channel());
   out.printf("  bağlı       %u / %u\n", n, settings.maxConn);
-  out.printf("  düşürme     %u ms sonra\n", settings.kickMs);
+  out.printf("  düşürme     kayıttan %u ms, boşta %u ms sonra\n", settings.kickMs, settings.idleMs);
   out.printf("  verici      %.1f dBm, ağ geçidi %s\n", settings.txDbm, settings.offerRouter ? "var" : "yok");
-  out.printf("  kaydı olan  %u telefon (RAM)\n", (unsigned)known);
 }
 
 void printStats(Print &out) {
@@ -299,8 +332,8 @@ void printStats(Print &out) {
   }
   out.printf("  bağlanma %lu, IP %lu, hello %lu, checkin %lu, en çok aynı anda %u\n", (unsigned long)s.connects,
              (unsigned long)s.ipAssigned, (unsigned long)s.hellos, (unsigned long)s.checkins, s.peak);
-  out.printf("  düşürülen: kayıttan sonra %lu, tekrar gelen %lu\n", (unsigned long)s.kickAfterCheckin,
-             (unsigned long)s.kickOnReconnect);
+  out.printf("  düşürülen: kayıttan sonra %lu, boşta kalan %lu, engelli %lu\n", (unsigned long)s.kickAfterCheckin,
+             (unsigned long)s.kickIdle, (unsigned long)s.kickBlocked);
   accLine(out, "bağlan→IP", s.connToIp);
   accLine(out, "bağlan→checkin", s.connToCheckin);
   accLine(out, "bağlan→ayrıl", s.connToGone);
@@ -314,12 +347,13 @@ String statsJson() {
     s = st;
     n = activeCount();
   }
-  char b[256];
+  char b[320];
   snprintf(b, sizeof(b),
            "{\"connected\":%u,\"peak\":%u,\"connects\":%lu,\"ipAssigned\":%lu,\"hellos\":%lu,\"checkins\":%lu,"
-           "\"kickAfterCheckin\":%lu,\"kickOnReconnect\":%lu,",
+           "\"kickAfterCheckin\":%lu,\"kickIdle\":%lu,\"kickBlocked\":%lu,",
            n, s.peak, (unsigned long)s.connects, (unsigned long)s.ipAssigned, (unsigned long)s.hellos,
-           (unsigned long)s.checkins, (unsigned long)s.kickAfterCheckin, (unsigned long)s.kickOnReconnect);
+           (unsigned long)s.checkins, (unsigned long)s.kickAfterCheckin, (unsigned long)s.kickIdle,
+           (unsigned long)s.kickBlocked);
   String out = b;
   accJson(out, "connToIp", s.connToIp);
   out += ',';

@@ -18,6 +18,7 @@ void settingsLoad() {
   settings.eventId = prefs.getString("eventId", "faz0-test");
   settings.maxConn = prefs.getUChar("maxConn", 10);
   settings.kickMs = prefs.getUShort("kickMs", 3000);
+  settings.idleMs = prefs.getUShort("idleMs", 10000);
   settings.offerRouter = prefs.getBool("router", false);
   settings.txDbm = prefs.getFloat("txDbm", 19.5f);
   settings.channel = prefs.getUChar("channel", 1);
@@ -32,6 +33,7 @@ void settingsSave() {
   prefs.putString("eventId", settings.eventId);
   prefs.putUChar("maxConn", settings.maxConn);
   prefs.putUShort("kickMs", settings.kickMs);
+  prefs.putUShort("idleMs", settings.idleMs);
   prefs.putBool("router", settings.offerRouter);
   prefs.putFloat("txDbm", settings.txDbm);
   prefs.putUChar("channel", settings.channel);

@@ -2,15 +2,17 @@
 
 ESP32-S3 N16R8 · PlatformIO · Arduino-ESP32 3.3 (ESP-IDF 5.5). Şu anki kapsam **Faz 0**: riskli kısmı kanıtlamak (PROJE.md §9).
 
+> **Tasarım değişti (PROJE.md K17, 2026-12-12).** Cihaz artık yoklamayı kaydetmeyecek, telefona HMAC'li bir makbuz verecek; yoklamayı backend yazacak. Aşağıdaki `/api/checkin` ve cihazda imza doğrulama Faz 0'ın ölçüm kodudur. Faz 1'de `/api/token` ile değişecek.
+
 ## Faz 0'da ne var
 
 | Parça | Dosya | Ne yapar |
 |---|---|---|
-| Yoklama ağı | `src/ap.cpp` | WPA2 SoftAP (`burda-TEST`), en çok 10 telefon. Her telefonun zaman çizelgesini tutar: bağlandı → IP aldı → hello → checkin → ayrıldı. Kayıttan `kick` ms sonra telefonu düşürür. Kaydı olan telefon tekrar gelirse hemen düşürür. MAC yalnızca RAM'de durur. |
+| Yoklama ağı | `src/ap.cpp` | WPA2 SoftAP (`burda-TEST`), en çok 10 telefon. Her telefonun zaman çizelgesini tutar: bağlandı → IP aldı → hello → checkin → ayrıldı. Kayıttan `kick` ms (3 sn) sonra, kayıt bırakmayan telefonu bağlandıktan `idle` ms (10 sn) sonra düşürür. Art arda iki kez boşta düşürülen telefon 1 dakika boyunca bağlanır bağlanmaz düşürülür (ağı Ayarlar'da kayıtlı telefon, R5). MAC yalnızca RAM'de durur. |
 | HTTP API | `src/api.cpp` | `esp_http_server`, 192.168.4.1:80. DNS ve captive portal yok. Soket dolunca en eski bağlantı kapanır (R2). |
 | İmza | `src/verify.cpp` | ECDSA P-256 doğrulaması (mbedTLS). `bench` süreyi ölçer. |
 | Okul ağı | `src/sta.cpp` | WPA2-Personal ya da eduroam (PEAP) denemesi: bağlanma süresi, RSSI, NTP, internetin gerçekten açık olup olmadığı (R8, K3). |
-| Ayarlar | `src/settings.cpp` | NVS'te ağ adı, şifre, etkinlik, kick süresi, verici gücü. |
+| Ayarlar | `src/settings.cpp` | NVS'te ağ adı, şifre, etkinlik, kick ve idle süreleri, verici gücü. |
 
 **Faz 0'da olmayanlar:** LittleFS'e kayıt (kayıtlar RAM'de, yeniden başlatınca silinir), saat kaynağı (RTC), etkinlik penceresi (AP hep açık), kurum imzalı kimlik, Firebase. Bunlar Faz 1 ve 2'nin işi.
 
@@ -52,7 +54,7 @@ GET /api/stats → sayaçlar ve süreler (ms)
   - iOS: `SecKeyCreateSignature(.ecdsaSignatureMessageX962SHA256)`, açık anahtar `SecKeyCopyExternalRepresentation` (65 bayt).
   - Android: `Signature.getInstance("SHA256withECDSA")`, açık anahtar `publicKey.encoded` (91 bayt SPKI).
 - `pubKey` ve `sig` gönderilmezse kayıt yine alınır (`signed: false`), böylece bağlantı testi kripto kısmını beklemez. Gönderilir ve tutmazsa kayıt alınmaz.
-- Uygulama cevabı aldıktan sonra ağı bırakır. Bırakmazsa cihaz `kick` ms sonra düşürür.
+- Uygulama cevabı aldıktan sonra ağı bırakır. Bırakmazsa cihaz `kick` ms sonra düşürür. Aynı etkinlikte tekrar gelen telefon `already` cevabını alır.
 
 ## Faz 0 ölçümleri
 

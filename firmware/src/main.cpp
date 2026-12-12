@@ -18,10 +18,11 @@ const char *kHelp = R"(komutlar:
   status                      genel durum
   stats [reset]               ölçüm sayaçları (R1)
   records                     alınan kayıtlar
-  event <id>                  yeni etkinlik: kayıtları ve telefon listesini siler
+  event <id>                  yeni etkinlik: kayıtları siler
   ap <ssid> <şifre>           yoklama ağının adı ve şifresi
   maxconn <1-15>              aynı anda bağlanabilecek telefon
   kick <ms>                   cevaptan sonra düşürme gecikmesi
+  idle <ms>                   kayıt bırakmayan telefonun düşürülme süresi
   txpower <dBm>               verici gücü (2-21)
   channel <1-13>              AP kanalı
   router on|off               DHCP ağ geçidi versin mi
@@ -88,7 +89,6 @@ void handle(const String &line) {
     settings.eventId = a[1];
     settingsSave();
     api::resetEvent();
-    ap::resetEvent();
     Serial.printf("yeni etkinlik: %s\n", settings.eventId.c_str());
   } else if (c == "ap" && n == 3) {
     if (a[2].length() < 8) {
@@ -107,6 +107,10 @@ void handle(const String &line) {
     settings.kickMs = constrain(a[1].toInt(), 0, 60000);
     settingsSave();
     Serial.printf("düşürme %u ms sonra\n", settings.kickMs);
+  } else if (c == "idle" && n == 2) {
+    settings.idleMs = constrain(a[1].toInt(), 1000, 60000);
+    settingsSave();
+    Serial.printf("boşta kalan telefon %u ms sonra düşürülür\n", settings.idleMs);
   } else if (c == "txpower" && n == 2) {
     settings.txDbm = constrain(a[1].toFloat(), 2.0f, 21.0f);
     settingsSave();
