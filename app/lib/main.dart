@@ -380,6 +380,10 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     _refreshPending();
   }
 
+  // Klavye, alanın dışına dokununca (düğmeler dahil) ya da liste kaydırılınca kapanır.
+  void _hideKeyboard(PointerDownEvent _) =>
+      FocusManager.instance.primaryFocus?.unfocus();
+
   @override
   Widget build(BuildContext context) {
     final last = _history.isEmpty ? null : _history.first;
@@ -397,6 +401,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
         ],
       ),
       body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(16),
         children: [
           ExpansionTile(
@@ -404,10 +409,12 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
             tilePadding: EdgeInsets.zero,
             children: [
               TextField(
+                onTapOutside: _hideKeyboard,
                 controller: _ssid,
                 decoration: const InputDecoration(labelText: 'Ağ adı'),
               ),
               TextField(
+                onTapOutside: _hideKeyboard,
                 controller: _pass,
                 decoration: const InputDecoration(labelText: 'Şifre'),
               ),
@@ -441,6 +448,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
               ),
               if (_emulator)
                 TextField(
+                  onTapOutside: _hideKeyboard,
                   controller: _host,
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
@@ -448,12 +456,14 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
                   ),
                 ),
               TextField(
+                onTapOutside: _hideKeyboard,
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
                 decoration: const InputDecoration(labelText: 'E-posta'),
               ),
               TextField(
+                onTapOutside: _hideKeyboard,
                 controller: _password,
                 obscureText: !_emulator,
                 decoration: const InputDecoration(
@@ -481,6 +491,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
             Text('Hesap', style: Theme.of(context).textTheme.titleSmall),
             if (_sid == null) ...[
               TextField(
+                onTapOutside: _hideKeyboard,
                 controller: _no,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
