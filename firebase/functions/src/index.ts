@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 
@@ -11,6 +12,8 @@ import { CheckinError } from './receipt.js';
 import { claimStudentNoCore } from './student.js';
 import { registerPhoneCore, removePhoneCore } from './phone.js';
 import { provisionDeviceCore, unlinkStudentAccountCore } from './admin.js';
+import * as plan from './plan.js';
+import { closeDueEvents, summarizeStudent } from './summarize.js';
 
 initializeApp();
 
@@ -94,4 +97,54 @@ export const setClaimsDevice = onDocumentWritten({ document: 'institutions/{inst
   const after = e.data?.after.data();
   if (before && after && before.enabled === after.enabled) return; // durum bildirimi, claim'i etkilemez
   await refresh(e.params.deviceId, e.params.inst);
+});
+
+// ---------- planEvents ve buildRoster (PROJE.md §3.4, §4) ----------
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Ders eklendi, programı, sınıfı ya da dönemi değişti: gelecekteki oturumlar yeniden planlanır. */
+export const planEvents = onDocumentWritten({ document: 'institutions/{inst}/courses/{courseId}', region }, async (e) => {
+  if (!plan.planFieldsChanged(e.data?.before.data(), e.data?.after.data())) return; // ör. yalnızca activeCount
+  const r = await plan.planCourse(getFirestore(), e.params.inst, e.params.courseId);
+  logger.info('planEvents', { ...e.params, ...r });
+});
+
+/** Dönemin tarihleri ya da tatilleri değişti: o dönemin bütün dersleri yeniden planlanır. */
+export const planEventsTerm = onDocumentWritten({ document: 'institutions/{inst}/terms/{termId}', region }, async (e) => {
+  const b = e.data?.before.data();
+  const a = e.data?.after.data();
+  if (b && a && same(b.startDate, a.startDate) && same(b.endDate, a.endDate) && same(b.holidays, a.holidays)) return;
+  const db = getFirestore();
+  const courses = await db.collection(`institutions/${e.params.inst}/courses`).where('termId', '==', e.params.termId).get();
+  for (const c of courses.docs) await plan.planCourse(db, e.params.inst, c.id);
+  logger.info('planEventsTerm', { ...e.params, courses: courses.size });
+});
+
+/** Dersin öğrenci listesi değişti: gelecekteki oturumların katılımcı listesi yeniden yazılır. */
+export const buildRoster = onDocumentWritten({ document: 'institutions/{inst}/courses/{courseId}/enrollments/{sid}', region }, async (e) => {
+  if (same(e.data?.before.data()?.status, e.data?.after.data()?.status)) return; // ad, işaret gibi değişiklikler listeyi etkilemez
+  const n = await plan.buildRoster(getFirestore(), e.params.inst, e.params.courseId);
+  logger.info('buildRoster', { ...e.params, events: n });
+});
+
+/** Sınıfa cihaz eklendi ya da çıkarıldı: gelecekteki oturumların cihazları güncellenir. */
+export const syncRoomDevices = onDocumentWritten({ document: 'institutions/{inst}/rooms/{roomId}', region }, async (e) => {
+  if (same(e.data?.before.data()?.deviceIds, e.data?.after.data()?.deviceIds)) return;
+  const n = await plan.syncRoomDevices(getFirestore(), e.params.inst, e.params.roomId);
+  logger.info('syncRoomDevices', { ...e.params, events: n });
+});
+
+// ---------- summarize (PROJE.md §3.4, §4.1) ----------
+
+/** Bitişi geçmiş oturumları kapatır; sayıları ve öğrencilerin devam özetlerini yazar. */
+export const closeEvents = onSchedule({ schedule: 'every 10 minutes', region, timeZone: 'Europe/Istanbul' }, async () => {
+  const n = await closeDueEvents(getFirestore());
+  if (n) logger.info('closeEvents', { closed: n });
+});
+
+/** Kapanmış oturuma kayıt geldi (makbuz 48 saat geçerli) ya da düzeltildi: o öğrencinin özeti güncellenir. */
+export const summarize = onDocumentWritten({ document: 'institutions/{inst}/events/{eventId}/attendance/{sid}', region }, async (e) => {
+  const s = await summarizeStudent(getFirestore(), e.params.inst, e.params.eventId, e.params.sid);
+  if (s) logger.info('summarize', { ...e.params, status: s });
 });

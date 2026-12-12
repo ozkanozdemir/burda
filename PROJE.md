@@ -145,9 +145,10 @@ Backend'de (internet varken, Firebase Auth ile)
   - `unlinkStudentAccount` (öğrencinin kendisi, kurum yöneticisi ya da öğrencinin bölüm yöneticisi): yanlış numara yazan hesabı öğrenciden ayırır. Öğrencinin kendini ayırması yeni bir açık yaratmaz: numara doğrulanmadığı için (K1) başka numarayı almak isteyen yeni hesapla zaten alabilir. Uygulama ayırmadan önce bu telefonu eski öğrenciden kaldırır ve anahtarını sıfırlar; claim'i düşer, belirteci iptal edilir, öğrenci `claimStudentNo` ile doğru numarayı yazar.
   - `setClaims`: `admins/{uid}`, `members/{uid}`, öğrencinin `authUids` alanı ya da cihazın `enabled` alanı değişince o hesabın claim'lerini bütün kaynaklarından baştan hesaplar ve yazar: `{ inst, roles[], admin?, depts?, sid? }`. Roller birleşir (ör. öğretmen + danışman + öğrenci). Bir rol, bölüm, kurum ya da öğrenci bağı kaybedilirse oturum belirteçleri iptal edilir; aksi halde kaldırılan kişi belirteci yenilenene kadar (≤1 sa) eski yetkisini kullanırdı. İki öğrenciye bağlı hesaba öğrenci rolü verilmez. Dört tetikleyici: `setClaimsAdmin`, `setClaimsMember`, `setClaimsStudent`, `setClaimsDevice`.
   - `claimStudentNo`: uygulamada yazılan öğrenci numarasını hesaba bağlar, kayıt yoksa açar (K1). İstek `{ inst, no, departmentId? }`; numara kurumun `studentNoPattern`'ine (yoksa 5–12 hane) uymalı. Kayıtlı numarada `authUids` yalnızca bu hesap olur; önceki hesaplar ayrılır, claim'leri düşer, belirteçleri iptal edilir (K18). Kayıt yoksa `n-<no>` kimlikli öğrenci açılır; aynı yeni numarayı aynı anda yazan iki hesaptan son bağlanan kalır. Bir öğrenciye bağlı hesap başka numaraya geçemez (`already-linked`). Yanlış numara yazan öğrenci hesabını uygulamadaki *Numarayı ayır* ile kendisi ayırır (`unlinkStudentAccount`); kurum ya da bölüm yöneticisi de panelden ayırabilir. Claim'leri hemen yazar, uygulama belirteci tazeler.
-  - `planEvents`: dersin haftalık programından ve sınıfından dönemin etkinliklerini üretir. Tatiller düşer. Ders programı ya da sınıfı değişince gelecek etkinlikleri günceller.
-  - `buildRoster`: dersin öğrenci listesi değişince gelecek etkinliklerin katılımcı listesini yeniden üretir.
-  - `summarize`: etkinlik kapanınca sayıları ve öğrenci devam özetlerini (`students/{sid}/courses/{courseId}`) yazar. Devam ve danışman ekranları binlerce kayıt okumaz.
+  - `planEvents`: dersin haftalık programından ve sınıfından dönemin etkinliklerini üretir. Tatiller düşer. Ders programı, sınıfı ya da dönemi (`planEventsTerm`) değişince **yalnızca gelecekteki ve planlanmış** oturumları günceller; geçmiş ve başlamış oturumlara, telafilere ve panelde elle düzenlenenlere (`edited`, `roomOverride`) dokunmaz. Kimlik `<courseId>-<YYYY-MM-DD>-<HHMM>`, yeniden planlama aynı belgeye yazar. Programdan çıkan oturum silinmez, `cancelReason: "schedule"` ile iptal olur; programa geri dönerse yeniden planlanır. Saat dilimi sabit UTC+3 (Türkiye 2016'dan beri yaz saati uygulamıyor).
+  - `buildRoster`: dersin öğrenci listesi değişince (kaydın `status`'u) gelecekteki oturumların katılımcı listesini yeniden üretir; geçmiş listeler değişmez. Dersin `activeCount`'unu yazar.
+  - `syncRoomDevices`: sınıfın cihazları değişince gelecekteki oturumların `deviceIds`'ini günceller.
+  - `closeEvents` (10 dk'da bir, zamanlanmış) ve `summarize`: bitişi geçmiş planlı ya da açık oturumları kapatır; oturumun sayılarını (`counts`) ve listedeki her öğrencinin devam özetini (`students/{sid}/courses/{courseId}`) yazar. Kapandıktan sonra gelen kayıt (makbuz 48 saat geçerli) ya da düzeltme `summarize` tetikleyicisiyle yalnızca o öğrenciyi ve sayıları günceller; açık oturumda özet hesaplanmaz (canlı ekran kendisi sayar). Özet, oturum başına durum haritası (`sessions`) tutar; toplamlar ondan türetilir, düzeltme diğer oturumları okumaz. Devam ve danışman ekranları binlerce kayıt okumaz.
   - `obsImport` (sonraki aşama, K15): OBS'den ders ve ders kaydı aktarımı: eklenen, bırakan ve donduran (pasif) öğrenciler.
 - **Hosting:** web paneli.
 - **Plan: Blaze** (K10, karar verildi). Spark (ücretsiz) planın günlük kotası 20 bin yazma ve 50 bin okumadır. Tek bir orta ölçekli üniversite bunu aşar. Örnek: 20.000 öğrenci × günde ortalama 3 ders ≈ **60.000 yoklama yazması**. ~100 cihazın durum bildirimi (ders saatinde 2 dakikada bir) ≈ 20.000 yazma daha. Uygulama ve panel okumaları da 50 bini kolayca geçer. Cloud Functions de Blaze ister. K17'den sonra her yoklama bir Function çağrısıdır (20.000 × 3 ≈ 60.000 çağrı/gün), ücretsiz kotanın (2 milyon/ay) içinde kalır. Bu hacimde maliyetin düşük kalması beklenir, kesin hesap güncel fiyat listesiyle yapılır. Projeye bütçe uyarısı kurulur.
@@ -189,7 +190,8 @@ institutions/{inst}/
   members/{uid}                         { name, email, departmentIds[],
                                           roles: ["inst_admin" | "dept_admin" | "instructor" | "advisor"] }
   departments/{deptId}                  { code: "BM", name: "Bilgisayar Mühendisliği" }
-  terms/{termId}                        { name: "2026 Güz", startDate, endDate, holidays[] }
+  terms/{termId}                        { name: "2026 Güz", startDate: "2026-09-21", endDate: "2027-01-08",
+                                          holidays: ["2026-10-29" | { start, end }] }   // yerel takvim günleri
   rooms/{roomId}                        { code: "B204", building, capacity: 70, deviceIds[] }
                                           // arayüzde "sınıf"
   devices/{deviceUid}                   { name: "burda-B204", roomId, ssid, enabled, disabledAt?,
@@ -206,10 +208,13 @@ institutions/{inst}/
                                           phones: [{ keyId, pubKey, label, pairedAt, removedAt? }],
                                           phoneKeyIds: [keyId] }   // sorgu için; kaldırılanlar da kalır
   students/{studentId}/courses/{courseId}
-                                        { present, late, absent, excused, total }   // summarize yazar
+                                        { sessions: { eventId: "present" | "late" | "absent" | "excused" },
+                                          present, late, absent, excused, held, planned,
+                                          rate, limit, absencesLeft, termId, updatedAt }   // summarize yazar
   courses/{courseId}                    { code: "BM305", name: "Nesnelerin İnterneti",
                                           departmentId, termId, instructorUids[], roomId,
-                                          schedule: [{ day: 2, start: "10:00", end: "11:50" }],
+                                          schedule: [{ day: 2, start: "10:00", end: "11:50", roomId? }],
+                                          // day: 1 = Pazartesi; roomId yoksa dersin sınıfı
                                           obsCode, obsSyncedAt, activeCount, pairedCount }
   courses/{courseId}/enrollments/{studentId}
                                         { instId, studentId, no, name, departmentId,
@@ -219,9 +224,11 @@ institutions/{inst}/
   events/{eventId}                      { courseId, departmentId, instructorUids[], title,
                                           roomId, roomOverride, deviceIds[], startAt, endAt,
                                           kind: "regular" | "makeup", openBeforeMin, lateAfterMin,
-                                          roster: [studentId], rosterAt,
+                                          roster: [studentId], rosterAt, termId,
                                           status: "planned" | "open" | "closed" | "cancelled",
-                                          counts, createdBy, updatedAt }
+                                          cancelReason?, edited?,   // edited: panelde elle değişti, planEvents dokunmaz
+                                          counts: { present, late, absent, excused, unlisted, roster },
+                                          closedAt?, createdBy, updatedAt }
   events/{eventId}/attendance/{studentId}
                                         { instId, studentId, deviceId, deviceTime, timeSource,
                                           receivedAt, phoneKeyId, receipt,

@@ -12,6 +12,9 @@ Proje `burda-yoklama` (Blaze, Firestore `europe-west3`). Şu anki kapsam: **`sub
 | `functions/src/phone.ts` | `registerPhone`: telefon anahtarını öğrenciye kaydeder; başka öğrencinin ya da kaldırılmış anahtarı reddeder. `removePhone`: telefonu kaldırır (`removedAt`). |
 | `functions/src/admin.ts` | `provisionDevice` (cihaz anahtarı, Auth hesabı, parola) ve `unlinkStudentAccount` (yanlış numara). |
 | `functions/src/student.ts` | `claimStudentNo`: öğrenci numarasını hesaba bağlar, yoksa öğrenci açar; claim'leri hemen yazar. |
+| `functions/src/plan.ts` | `planEvents`, `planEventsTerm`, `buildRoster`, `syncRoomDevices`: haftalık programdan dönemin oturumlarını, katılımcı listelerini ve cihazlarını üretir; yalnızca gelecekteki, elle düzenlenmemiş oturumlara dokunur. |
+| `functions/src/summarize.ts` | `closeEvents` (zamanlanmış) ve `summarize`: oturumları kapatır, sayıları ve öğrencilerin devam özetlerini yazar; kapanıştan sonra gelen kayıt ya da düzeltme yalnızca o öğrenciyi günceller. |
+| `firestore.indexes.json` | Oturum sorguları (ders, sınıf ve öğrenci + başlangıç) ve öğrencinin kendi kayıtları için indeksler. |
 | `functions/src/claims.ts` | Custom claim'lerin hesabı: `admins`, `members`, öğrencinin `authUids`'i ve cihazın `enabled`'ı. Rol kaybında belirteçleri iptal eder. |
 | `firestore.rules` | Rol ve kurum kuralları (PROJE.md §4). `deviceSecrets` hiçbir istemciye açık değil; makbuzlu yoklamayı yalnızca `submitCheckin` yazar. |
 
@@ -23,7 +26,7 @@ Doğrulama sırası ve ret sebepleri PROJE.md §3.3'te. Okunan belgeler: `instit
 cd firebase/functions
 npm install
 npm test                # birim testleri: firmware'le aynı etiket, gerçek iPhone imzası, biçim
-npm run test:emulator   # + Firestore emulator'ünde 13 submitCheckin, 18 kural, 12 setClaims, 11 claimStudentNo ve 19 telefon, cihaz kurulumu ve hesap ayırma senaryosu (84 test)
+npm run test:emulator   # + Firestore emulator'ünde submitCheckin, kurallar, setClaims, claimStudentNo, telefon, cihaz kurulumu, hesap ayırma, planlama ve özet (toplam 106 test)
 ```
 
 Etiket testi, firmware'e karşı doğrulanmış Python uygulamasıyla üretilen sabit bir vektör kullanır. İmza testi 2026-12-12'de iPhone 17 Pro'dan alınan gerçek makbuzun açık anahtarını ve imzasını kullanır.
