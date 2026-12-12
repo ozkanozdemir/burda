@@ -4,8 +4,27 @@
     {
       "name": "tasarim",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8772", "--bind", "127.0.0.1", "--directory", "/Users/ozkan/Projects/iot/burda/design"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8772",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "/Users/ozkan/Projects/iot/burda/design"
+      ],
       "port": 8772
+    },
+    {
+      "name": "panel",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/ozkan/Projects/iot/burda/panel",
+        "run",
+        "dev"
+      ],
+      "port": 5173
     }
   ]
 }

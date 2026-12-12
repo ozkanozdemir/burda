@@ -1,6 +1,6 @@
 # burda — ESP32 ile WiFi üzerinden yoklama
 
-> Durum: **Faz 1 ve 2 sürüyor** (makbuz: `firmware/`, `app/`; `submitCheckin`: `firebase/`, uygulamadan emulator'e uçtan uca) · Son güncelleme: 2026-12-12 · Ürün kararları: `PRODUCT.md` · Arayüz: `design/index.html`, `DESIGN.md`
+> Durum: **Faz 1 ve 2 sürüyor, Faz 3 başladı** (panel: `panel/`, giriş, Bugün, yoklama listesi ve düzeltme, Dersler; emulator'de) (makbuz: `firmware/`, `app/`; `submitCheckin`: `firebase/`, uygulamadan emulator'e uçtan uca) · Son güncelleme: 2026-12-12 · Ürün kararları: `PRODUCT.md` · Arayüz: `design/index.html`, `DESIGN.md`
 
 ## 1. Özet
 

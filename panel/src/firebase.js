@@ -1,0 +1,23 @@
+// Firebase bağlantısı. `npm run dev` emulator'e (demo-burda), `npm run dev:prod` ve derleme gerçek projeye bağlanır.
+// Gerçek projenin web yapılandırması .env.production.local'de VITE_FIREBASE_CONFIG (JSON) olarak durur.
+import { initializeApp } from 'firebase/app';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+
+export const emulator = import.meta.env.VITE_EMULATOR === '1';
+
+const config = emulator
+  ? { apiKey: 'demo-key', authDomain: 'demo-burda.firebaseapp.com', projectId: 'demo-burda', appId: 'demo-panel' }
+  : JSON.parse(import.meta.env.VITE_FIREBASE_CONFIG ?? 'null');
+
+if (!config) throw new Error('VITE_FIREBASE_CONFIG yok: .env.production.local dosyasına web uygulamasının yapılandırmasını yazın.');
+
+export const app = initializeApp(config);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+
+if (emulator) {
+  const host = location.hostname;
+  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
+  connectFirestoreEmulator(db, host, 8080);
+}

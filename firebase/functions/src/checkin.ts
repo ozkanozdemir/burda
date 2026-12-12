@@ -113,6 +113,10 @@ export async function submitCheckinCore(
       flags: listed ? [] : ['unlisted'],
       source: 'app',
       status: null,
+      // Panel listede olmayan öğrenciyi adıyla gösterir ve Derse ekle'de kayda kopyalar;
+      // öğretmen students belgesini okuyamaz (kurallar).
+      no: studentSnap.data()?.no ?? null,
+      name: studentSnap.data()?.name ?? null,
     });
     return { status: listed ? 'ok' : 'unlisted', recordedAt: r.deviceTime };
   });

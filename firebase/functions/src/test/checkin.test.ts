@@ -95,6 +95,7 @@ describe('submitCheckin (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST y
     assert.equal((doc.deviceTime as Timestamp).toMillis(), r.deviceTime);
     assert.ok(doc.receivedAt instanceof Timestamp);
     assert.deepEqual(doc.receipt, r);
+    assert.deepEqual([doc.no, doc.name], ['2023001', null]); // panel için kopya (ad bu testte yok)
 
     const again = receipt(ali, { deviceTime: NOW });
     assert.deepEqual(await call(student('s-ali'), again), { status: 'already', recordedAt: r.deviceTime });
