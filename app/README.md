@@ -1,6 +1,6 @@
 # burda öğrenci uygulaması
 
-Flutter, iOS ve Android. Şu anki kapsam **Faz 2: makbuz alma ve gönderme** (PROJE.md §3.3, K17). Uygulama sınıftaki cihaza bağlanır, telefona bağlı bir makbuz alır, telefonda saklar ve `submitCheckin`'e gönderir. Backend şimdilik Mac'teki Firebase emulator'ü (`demo-burda`); gerçek proje ayarları (`flutterfire configure`) sonra. Asıl ekranlar Faz 4'te gelecek (`design/index.html`).
+Flutter, iOS ve Android. Şu anki kapsam **Faz 2: makbuz alma ve gönderme** (PROJE.md §3.3, K17). Uygulama sınıftaki cihaza bağlanır, telefona bağlı bir makbuz alır, telefonda saklar ve `submitCheckin`'e gönderir. Varsayılan backend gerçek proje (`burda-yoklama`; ayarlar `lib/firebase_options.dart`, `flutterfire configure` ile kaydedilen iOS ve Android uygulamaları). *Sunucu ve giriş* bölümündeki anahtarla Mac'teki emulator (`demo-burda`) seçilebilir; seçim uygulama açıkken bir kez yapılır. Asıl ekranlar Faz 4'te gelecek (`design/index.html`).
 
 ## Ne yapar
 
@@ -11,7 +11,7 @@ Tek ekran var: *Yoklama ver* düğmesi. Cihazın ağ adı ve şifresi *Cihaz* b�
 3. **imza:** `deviceId|eventId|nonce|deviceTime` metni telefonun anahtarıyla imzalanır.
 4. **makbuz:** `POST /api/token` ile makbuz alınır ve telefonda saklanır (en çok 50).
 5. Ağ bırakılır.
-0. **hesap:** *Sunucu (emulator)* bölümünde giriş yapılır. Hesap bir öğrenciye bağlı değilse öğrenci numarası istenir (`claimStudentNo`); ardından bu telefon eşleştirilir (`registerPhone`). Öğrencinin tek etkin hesabı ve telefonu olur (K18): başka hesap ya da telefon bağlanınca bu telefondaki oturum kapanır. *Bu telefonu kaldır* anahtarı da siler; yeniden eşleştirmede yeni anahtar üretilir. *Numarayı ayır* yanlış yazılan numarayı bu hesaptan ayırır (telefon eski öğrenciden kaldırılır, anahtar sıfırlanır), ardından doğru numara yazılır.
+0. **hesap:** *Sunucu ve giriş* bölümünde e-postayla hesap açılır ya da giriş yapılır. Hesap bir öğrenciye bağlı değilse öğrenci numarası istenir (`claimStudentNo`); ardından bu telefon eşleştirilir (`registerPhone`). Öğrencinin tek etkin hesabı ve telefonu olur (K18): başka hesap ya da telefon bağlanınca bu telefondaki oturum kapanır. *Bu telefonu kaldır* anahtarı da siler; yeniden eşleştirmede yeni anahtar üretilir. *Numarayı ayır* yanlış yazılan numarayı bu hesaptan ayırır (telefon eski öğrenciden kaldırılır, anahtar sıfırlanır), ardından doğru numara yazılır.
 6. **gönder:** Giriş yapılmışsa makbuz `submitCheckin`'e gider. Sonuç *Burda!*, *Listede yoksun* ya da *Zaten kayıtlısın*. Ağ yoksa makbuz telefonda kalır ve kendiliğinden yeniden gönderilir: makbuzdan sonra 1, 2, 3, 5 ve 8 sn, ardından 10 sn'de bir ve uygulama öne geldiğinde. Ağ yokken ilk hatada durur. *Gönder* düğmesi elle dener. Kesin reddedilen makbuz silinir.
 
 Ekranda her adımın süresi, hello deneme sayısı ve cihazın ret sebebi (anahtar yok, saat yok, süre doldu…) görünür. *Telefonda bekleyen makbuz* satırındaki kopyala düğmesi makbuzları telefonun açık anahtarıyla birlikte JSON olarak verir; backend doğrulamasını elle denemek için.
@@ -37,7 +37,7 @@ Ekranda her adımın süresi, hello deneme sayısı ve cihazın ret sebebi (anah
    cd firebase && npm --prefix functions run build && firebase emulators:start --only auth,firestore,functions --project demo-burda
    ```
 2. Test verisini yükle: cihazın `key new` çıktısıyla (`firebase/functions/scripts/seed-emulator.mjs`). Test hesabı öğrenciye bağlı gelmez; panelde 2026000 numaralı bir öğrenci vardır. Etkinlik 4 saat açık kalır.
-3. Uygulamada *Sunucu (emulator)* bölümüne Mac'in adresini yaz, *Bağlan ve giriş yap* (test hesabı alanlarda hazır), numara olarak 2026000 yaz, *Numarayı bağla*.
+3. Uygulamada *Sunucu ve giriş* bölümünde *Emulator (Mac)*'i aç, Mac'in adresini yaz, *Giriş yap* (test hesabı alanlara dolar), numara olarak 2026000 yaz, *Numarayı bağla*.
 4. *Yoklama ver*.
 
 ## Çalıştırma

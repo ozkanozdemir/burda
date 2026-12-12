@@ -41,4 +41,10 @@ Etiket testi, firmware'e karşı doğrulanmış Python uygulamasıyla üretilen 
 
 ## Yayın
 
-Henüz yayınlanmadı. Yayın `firebase deploy --only functions` ile yapılır ve gerçek projeyi değiştirir.
+2026-12-12'de `burda-yoklama`'ya yayınlandı: kurallar, indeksler ve 16 Function.
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes,functions --project burda-yoklama
+```
+
+İlk 2. nesil yayında Eventarc'ın servis hesabı izinleri birkaç dakikada yayılır; tetikleyiciler ilk denemede `Permission denied while using the Eventarc Service Agent` ile düşerse birkaç dakika sonra yeniden yayınlayın. Artifact Registry temizleme politikası kurulu: `europe-west3`'teki 1 günden eski derleme imajları silinir (`firebase functions:artifacts:setpolicy --location europe-west3 --days 1`).

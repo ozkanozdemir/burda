@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "987516112266",
+    "project_id": "burda-yoklama",
+    "storage_bucket": "burda-yoklama.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:987516112266:android:25aa21c42694b06555cc73",
+        "android_client_info": {
+          "package_name": "app.burda.burda"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "987516112266-mr42n14r6svgaor5r8bipk13oln88tgb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDYuJsHCmH8IWRsllHTOXgQWXpawgA05zo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "987516112266-mr42n14r6svgaor5r8bipk13oln88tgb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

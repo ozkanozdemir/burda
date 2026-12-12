@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -57,9 +58,12 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
   final _ssid = TextEditingController(text: 'burda-TEST');
   final _pass = TextEditingController(text: 'burda-faz0');
   // Emulator test kullanıcısı: firebase/scripts/seed-emulator.mjs oluşturur.
+  // Sunucu: varsayılan gerçek proje. Emulator seçilirse test hesabı alanlara dolar
+  // (firebase/functions/scripts/seed-emulator.mjs oluşturur).
+  bool _emulator = false;
   final _host = TextEditingController(text: '192.168.5.102');
-  final _email = TextEditingController(text: 'ogrenci@burda.test');
-  final _password = TextEditingController(text: 'burda-test-1234');
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   bool _busy = false;
   int _pending = 0;
   String? _backendState;
@@ -123,14 +127,33 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     if (mounted) setState(() => _pending = n);
   }
 
-  Future<void> _signIn() async {
+  /// Giriş yapar ya da (create) hesap açar.
+  Future<void> _signIn({bool create = false}) async {
+    if (backend.connected &&
+        backend.serverName.startsWith('emulator') != _emulator) {
+      setState(
+        () => _backendState = 'Sunucu değişti: uygulamayı kapatıp yeniden aç.',
+      );
+      return;
+    }
     setState(() => _backendState = 'bağlanıyor…');
     try {
-      await backend.connectEmulator(_host.text.trim());
-      await backend.signIn(_email.text.trim(), _password.text);
-      setState(() => _backendState = 'giriş yapıldı: ${backend.user?.email}');
+      await backend.connect(emulatorHost: _emulator ? _host.text.trim() : null);
+      final email = _email.text.trim();
+      if (create) {
+        await backend.signUp(email, _password.text);
+      } else {
+        await backend.signIn(email, _password.text);
+      }
+      setState(
+        () => _backendState =
+            '${create ? 'hesap açıldı' : 'giriş yapıldı'}: ${backend.user?.email} · ${backend.serverName}',
+      );
+    } on FirebaseAuthException catch (e) {
+      setState(() => _backendState = 'olmadı: ${_authError(e.code)}');
+      return;
     } catch (e) {
-      setState(() => _backendState = 'giriş olmadı: $e');
+      setState(() => _backendState = 'olmadı: $e');
       return;
     }
     // Hesap bir öğrenciye bağlıysa telefonu eşleştir; değilse numara istenir.
@@ -391,35 +414,65 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
             ],
           ),
           ExpansionTile(
-            title: const Text('Sunucu (emulator)'),
+            title: const Text('Sunucu ve giriş'),
             subtitle: Text(
               _backendState ?? 'giriş yok: makbuz telefonda bekler',
             ),
             tilePadding: EdgeInsets.zero,
             initiallyExpanded: !signedIn,
             children: [
-              TextField(
-                controller: _host,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'Mac\'in adresi (aynı WiFi)',
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Emulator (Mac)'),
+                subtitle: Text(
+                  _emulator
+                      ? 'demo-burda, aynı WiFi'
+                      : 'Gerçek proje: burda-yoklama',
                 ),
+                value: _emulator,
+                onChanged: signedIn
+                    ? null
+                    : (v) => setState(() {
+                        _emulator = v;
+                        // Emulator'ün test hesabı; gerçek projede kendi hesabını aç.
+                        _email.text = v ? 'ogrenci@burda.test' : '';
+                        _password.text = v ? 'burda-test-1234' : '';
+                      }),
               ),
+              if (_emulator)
+                TextField(
+                  controller: _host,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Mac\'in adresi (aynı WiFi)',
+                  ),
+                ),
               TextField(
                 controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
                 decoration: const InputDecoration(labelText: 'E-posta'),
               ),
               TextField(
                 controller: _password,
-                decoration: const InputDecoration(labelText: 'Şifre'),
+                obscureText: !_emulator,
+                decoration: const InputDecoration(
+                  labelText: 'Şifre (en az 6 karakter)',
+                ),
               ),
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(
-                  onPressed: signedIn ? null : _signIn,
-                  child: const Text('Bağlan ve giriş yap'),
-                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: signedIn ? null : _signIn,
+                    child: const Text('Giriş yap'),
+                  ),
+                  OutlinedButton(
+                    onPressed: signedIn ? null : () => _signIn(create: true),
+                    child: const Text('Hesap aç'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -666,3 +719,16 @@ String _hm(DateTime t) =>
 String _attempts(ReceiptResult r) => r.helloAttempts == 1
     ? '1 deneme'
     : '${r.helloAttempts} deneme, ilk hata: ${r.helloFirstError}';
+
+String _authError(String code) =>
+    const {
+      'invalid-email': 'E-posta geçersiz',
+      'invalid-credential': 'E-posta ya da şifre yanlış',
+      'wrong-password': 'E-posta ya da şifre yanlış',
+      'user-not-found': 'Bu e-postayla hesap yok; Hesap aç',
+      'email-already-in-use': 'Bu e-postayla hesap var; Giriş yap',
+      'weak-password': 'Şifre en az 6 karakter olmalı',
+      'network-request-failed': 'İnternet yok',
+      'operation-not-allowed': 'E-posta ile giriş projede kapalı',
+    }[code] ??
+    code;

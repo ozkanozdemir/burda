@@ -5,14 +5,16 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import 'firebase_options.dart';
+
 // Backend çağrıları (PROJE.md §3.3, §3.4; firebase/functions/src/index.ts).
-// Şimdilik yalnızca Mac'teki Firebase emulator'üne bağlanır: proje "demo-burda", gerçek projeye dokunmaz.
-// Gerçek proje için `flutterfire configure` ile üretilen ayarlar gerekir (sonraki iş).
+// Varsayılan: gerçek proje (burda-yoklama), Functions HTTPS üzerinden. Deneme için Mac'teki emulator ("demo-burda")
+// seçilebilir; seçim uygulama açıkken bir kez yapılır (Firebase bir kez başlatılır).
 //
 // Callable'lar protokolüyle doğrudan HTTP üzerinden çağrılır: POST {data}, Authorization: Bearer <ID token>.
 // iOS'taki cloud_functions istemcisi giriş belirtecini düz HTTP ile telefon dışındaki bir adrese göndermiyor
-// ("Refusing to send Auth … tokens over HTTP to non-loopback host"); emulator Mac'te olduğu için bu yol gerekiyor.
-// Gerçek projede adres HTTPS olur, aynı kod çalışır.
+// ("Refusing to send Auth … tokens over HTTP to non-loopback host"); emulator için bu yol gerekiyor,
+// gerçek projede aynı kod HTTPS ile çalışır.
 
 const _demo = FirebaseOptions(
   apiKey: 'demo-key',
@@ -26,20 +28,45 @@ const _region = 'europe-west3';
 const institution = 'dpu';
 
 String? _base;
+String? _emulatorHost;
 
-/// Emulator'e bağlanır. host: Mac'in yerel ağ adresi (telefon aynı WiFi'de olmalı).
-Future<void> connectEmulator(String host) async {
+/// Firebase'i başlatır. emulatorHost verilirse Mac'teki emulator'e (telefon aynı WiFi'de olmalı), yoksa gerçek projeye.
+/// İlk çağrı belirler; uygulama kapanana kadar değişmez.
+Future<void> connect({String? emulatorHost}) async {
   if (_base != null) return;
-  await Firebase.initializeApp(options: _demo);
-  await FirebaseAuth.instance.useAuthEmulator(host, 9099);
-  _base = 'http://$host:5001/${_demo.projectId}/$_region';
+  if (emulatorHost == null) {
+    final o = DefaultFirebaseOptions.currentPlatform;
+    await Firebase.initializeApp(options: o);
+    _base = 'https://$_region-${o.projectId}.cloudfunctions.net';
+  } else {
+    await Firebase.initializeApp(options: _demo);
+    await FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
+    _base = 'http://$emulatorHost:5001/${_demo.projectId}/$_region';
+    _emulatorHost = emulatorHost;
+  }
 }
 
 bool get connected => _base != null;
+
+/// Bağlanılan sunucu, ekranda göstermek için.
+String get serverName => _base == null
+    ? 'bağlı değil'
+    : _emulatorHost != null
+    ? 'emulator ($_emulatorHost)'
+    : 'burda-yoklama';
 User? get user => connected ? FirebaseAuth.instance.currentUser : null;
 
 Future<void> signIn(String email, String password) async {
   final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+    email: email,
+    password: password,
+  );
+  await cred.user!.getIdToken(true);
+}
+
+/// E-posta ve şifreyle yeni hesap açar (K12). Öğrenci numarası ayrıca bağlanır (claimStudentNo).
+Future<void> signUp(String email, String password) async {
+  final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
     email: email,
     password: password,
   );
