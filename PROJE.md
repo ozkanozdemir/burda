@@ -67,7 +67,7 @@ sequenceDiagram
 | `api` | `192.168.4.1` üzerinde küçük bir HTTP sunucusu: `GET /api/hello`, `POST /api/token` (§3.3). **DNS yönlendirme ve captive portal yok.** iOS'un captive portal penceresi uygulamanın önüne çıkmasın diye. Makbuzdan sonra istemciyi ağdan düşürür (§6). |
 | `token` | Makbuz üretir: ders anahtarı `K_ders = HMAC-SHA256(K_cihaz, "event\|" + eventId)`, makbuz etiketi HMAC-SHA256 (§3.3). Telefonun imzasını **doğrulamaz**, makbuza koyar. Doğrulama backend'dedir. Makbuz başına iş 1 ms'nin altındadır. |
 | `store` | LittleFS'te dönemin etkinlikleri ve verilen makbuzların yalnızca eklemeli kaydı (yedek, §5). NVS'te ayarlar ve cihaz anahtarı (`K_cihaz`). Öğrenci listesi, kimlik ya da numara cihaza inmez. |
-| `clock` | Saat kaynağı sırası: NTP (internet varsa) → DS3231. Kurulumda panel saati USB'den yazar. **Saat bilinmiyorsa makbuz verilmez**, LED hata gösterir. Her makbuzda `timeSource` tutulur. |
+| `clock` | Saat kaynağı sırası: NTP (internet varsa) → DS3231 → öğretmenin yüklediği imzalı biletin `issuedAt`'i (`ticket`: RTC'siz cihaz açılışta saatsizdir, ilk yüklemeyle saati olur; saat yalnızca ileri alınır). Kurulumda panel saati USB'den yazar. **Saat bilinmiyorsa makbuz verilmez**, LED hata gösterir. Her makbuzda `timeSource` tutulur. |
 | `sync` | İsteğe bağlı, internet varsa: Firebase Auth REST (giriş, token yenileme), Firestore REST (etkinlik indirme, makbuz kaydı ve durum yükleme). Yoklamanın geçerliliği buna bağlı değildir. |
 | `admin` | Kurulum USB üzerinden panelden yapılır: cihaz anahtarını üretme, sınıf, saat, etkinlikler, isteğe bağlı okul WiFi bilgileri. PIN korumalı yerel sayfa (`/admin`): etkinliği elle başlat/bitir/uzat, canlı sayaç, durum. |
 | `ota` | (Faz 5) HTTPS üzerinden firmware güncelleme. Panelden atanan sürüm etkinlik penceresi dışında kurulur (*Dersten sonra güncelle*). |
@@ -103,9 +103,9 @@ sequenceDiagram
 **Cihaza yükle (öğretmen, aynı uygulama):** Uygulama tektir; hesabın rolleri (claim'ler) hangi işlerin görüneceğini belirler. Öğretmen ya da yönetici *Bugünkü derslerim*'i görür, öğrenci *Yoklama ver*'i; ikisi birden olan ikisini de görür. Cihazın interneti yoktur; oturumu cihaza öğretmenin telefonu taşır:
 
 1. Öğretmen dersinin altında *Cihaza yükle*'ye dokunur; kurumun `burda-###` cihazları veritabanından listelenir, yanındaki cihazı seçer. Ağ adı ve sabit şifresi veritabanındadır (`network/current`), öğretmen bir şey yazmaz. (iOS çevredeki WiFi ağlarını taramaya izin vermediği için liste veritabanından gelir.)
-2. Telefon internetteyken `deviceTicket`'tan imzalı bir **bilet** alır; bu adım oturuma bir şey yazmaz: `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`. `evt1|` öneki makbuzun `event|` türetmesinden ayrıdır. Yalnızca dersin öğretmeni, bölüm ve kurum yöneticisi bilet alır.
+2. Telefon internetteyken `deviceTicket`'tan imzalı bir **bilet** alır; bu adım oturuma bir şey yazmaz: `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`. `evt1|` öneki makbuzun `event|` türetmesinden ayrıdır. Yalnızca dersin öğretmeni, bölüm ve kurum yöneticisi bilet alır. Cihaz tek oturum tutar: cihaz bitmemiş başka bir oturumu tutuyorsa (cihaz belgesindeki son yükleme, `devices/{id}.eventId`) bilet verilmez (`busy`), uygulama o dersi gösterip öğretmene sorar; onaylarsa (`force`) yeni ders öncekinin yerine geçer ve önceki dersin öğrencileri o cihazdan artık makbuz alamaz.
 3. Telefon cihazın ağına geçer, bileti `POST /api/event` ile verir ve ayrılır. Cihaz etiketi kendi anahtarıyla doğrular; biletin bu cihaza ait olduğuna, dersin bitmediğine, biletin 15 dakikadan eski olmadığına ve daha yenisinin yüklenmediğine bakar (eski bilet geri oynatılamaz). Tutarsa oturumu kalıcı belleğe yazar, ona geçer ve kendi anahtarıyla imzalı bir **onay** döner: `proof = base64(HMAC-SHA256(K_cihaz, "ok1|kv|deviceId|eventId|issuedAt"))`. Öğrenciler ya da yakındaki biri cihaza oturum yükleyemez.
-4. Telefon internete dönünce onayı `deviceLoaded`'a verir. Backend onayı cihazın anahtarıyla doğrular ve cihazı ancak o zaman oturuma ekler (`deviceIds`). İnternet yoksa onay telefonda bekler, bağlanınca gönderilir. Öğrencinin *burda!* düğmesi cihaz oturuma eklenince ve ders saati gelince açılır (uygulama oturumu anlık dinler); "yükledim" bilgisini öğretmenin telefonu uyduramaz.
+4. Telefon internete dönünce onayı `deviceLoaded`'a verir. Backend onayı cihazın anahtarıyla doğrular ve cihazı ancak o zaman oturuma ekler (`deviceIds`). Cihaz belgesine son yüklenen oturum yazılır; önceki oturum henüz açılmadıysa cihaz ondan çıkarılır (açıldıysa kalır, önceden alınmış makbuzlar geçerli kalsın). İnternet yoksa onay telefonda bekler (cihaz kabul eder etmez telefona yazılır), bağlanınca gönderilir. RTC'siz cihaz açılışta saatsizdir; ilk yüklemede saatini biletin `issuedAt`'inden kurar. Öğrencinin *burda!* düğmesi cihaz oturuma eklenince ve ders saati gelince açılır (uygulama oturumu anlık dinler); "yükledim" bilgisini öğretmenin telefonu uyduramaz.
 
 **Yoklama protokolü** (K17):
 
@@ -158,7 +158,7 @@ Backend'de (internet varken, Firebase Auth ile)
   - `planEvents`: dersin haftalık programından ve sınıfından dönemin etkinliklerini üretir. Tatiller düşer. Ders programı, sınıfı ya da dönemi (`planEventsTerm`) değişince **yalnızca gelecekteki ve planlanmış** oturumları günceller; geçmiş ve başlamış oturumlara, telafilere ve panelde elle düzenlenenlere (`edited`, `roomOverride`) dokunmaz. Kimlik `<courseId>-<YYYY-MM-DD>-<HHMM>`, yeniden planlama aynı belgeye yazar. Programdan çıkan oturum silinmez, `cancelReason: "schedule"` ile iptal olur; programa geri dönerse yeniden planlanır. Saat dilimi sabit UTC+3 (Türkiye 2016'dan beri yaz saati uygulamıyor).
   - `buildRoster`: dersin öğrenci listesi değişince (kaydın `status`'u) gelecekteki oturumların katılımcı listesini yeniden üretir; geçmiş listeler değişmez. Dersin `activeCount`'unu yazar.
   - `today` (her kurum kullanıcısı): bugünün bitmemiş oturumları; öğretmene yükleyebildikleri (`teach`), öğrenciye listesinde olduğu oturumlar (`attend`), her birinde yüklenmiş cihazların ağ adı ve şifresiyle.
-  - `deviceTicket` (dersin öğretmeni, bölüm ya da kurum yöneticisi): *Cihaza yükle*. İstek `{ inst, eventId, deviceNo }`; bileti ve cihazın ağını döner, oturuma yazmaz (§3.3).
+  - `deviceTicket` (dersin öğretmeni, bölüm ya da kurum yöneticisi): *Cihaza yükle*. İstek `{ inst, eventId, deviceNo, force? }`; bileti ve cihazın ağını döner, oturuma yazmaz. Cihaz bitmemiş başka oturumu tutuyorsa `busy` (details: o oturum) (§3.3).
   - `deviceLoaded` (aynı roller): yükleme onayı. İstek `{ inst, eventId, deviceId, issuedAt, proof }`; onay cihazın anahtarıyla tutarsa cihazı oturuma ekler. Ret: `proof`, `expired` (24 saatten eski bilet), `ended`, `role`. Ret sebepleri: `device-no` (numarada cihaz yok), `device` (devre dışı), `key` (kurulmamış), `ended`, `role`.
   - (`syncRoomDevices` 2026-12-12'de kaldırıldı: cihaz sınıfa bağlı değil, oturumun cihazı yüklemede belli olur.)
   - `closeEvents` (10 dk'da bir, zamanlanmış) ve `summarize`: bitişi geçmiş planlı ya da açık oturumları kapatır; oturumun sayılarını (`counts`) ve listedeki her öğrencinin devam özetini (`students/{sid}/courses/{courseId}`) yazar. Kapandıktan sonra gelen kayıt (makbuz 48 saat geçerli) ya da düzeltme `summarize` tetikleyicisiyle yalnızca o öğrenciyi ve sayıları günceller; açık oturumda özet hesaplanmaz (canlı ekran kendisi sayar). Özet, oturum başına durum haritası (`sessions`) tutar; toplamlar ondan türetilir, düzeltme diğer oturumları okumaz. Devam ve danışman ekranları binlerce kayıt okumaz.
@@ -243,7 +243,9 @@ institutions/{inst}/
                                           status: "planned" | "open" | "closed" | "cancelled",
                                           cancelReason?, edited?,   // edited: panelde elle değişti, planEvents dokunmaz
                                           counts: { present, late, absent, excused, unlisted, roster },
+                                          untaken?,   // kapanışta: cihaz yüklenmemiş, kayıt yok → yoklama alınmamış
                                           closedAt?, createdBy, updatedAt }
+                                          // İstemci yalnızca title ve note'u değiştirir; oturumu backend açar ve yürütür
   events/{eventId}/attendance/{studentId}
                                         { instId, studentId, deviceId, deviceTime, timeSource,
                                           receivedAt, phoneKeyId, receipt,
@@ -277,7 +279,7 @@ institutions/{inst}/
 |---|---|---|
 | **Burda** | Makbuzun `deviceTime`'ı `startAt + lateAfterMin` içinde | Makbuz kaydı, `status: null` |
 | **Geç** | Makbuzun `deviceTime`'ı `startAt + lateAfterMin` sonrasında | Makbuz kaydı, `status: null` |
-| **Gelmedi** | Listede var, kaydı yok | Belge yok; elle verilirse `status: "absent"` |
+| **Gelmedi** | Listede var, kaydı yok. Hiç cihaza yüklenmemiş ve hiç kaydı olmayan oturumda yoklama alınmamış sayılır (`untaken: true`): kimse Gelmedi olmaz, oturum özete girmez; öğretmen elle kayıt girerse alınmış sayılır | Belge yok; elle verilirse `status: "absent"` |
 | **Mazeretli** | Öğretim elemanı mazeret kabul etti | `status: "excused"`, kayıt yoksa `source: "manual"` belge |
 | **Listede yok** | Kayıt var, öğrenci listede değil (§6) | `listed: false`; *Derse ekle* ile Burda ya da Geç'e döner |
 

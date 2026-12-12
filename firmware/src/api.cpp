@@ -157,32 +157,47 @@ esp_err_t onHello(httpd_req_t *req) {
   return send(req, "200 OK", d);
 }
 
-// İstek gövdesini JSON olarak okur. Hata cevabını kendisi gönderir: ESP_OK dışı ya da "cevap gitti" için -1 döner.
-esp_err_t readJson(httpd_req_t *req, JsonDocument &in) {
+// İstek gövdesini JSON olarak okur. Okuyamazsa false döner; işleyici *ret'i döndürür (hata cevabı gönderildiyse
+// ESP_OK, soket koptuysa ESP_FAIL: httpd soketi kapatır).
+// Gövdeyi göndermeyen telefon tek httpd görevini kilitlemesin: zaman aşımı en çok kRecvTries kez beklenir.
+constexpr int kRecvTries = 2;  // × recv_wait_timeout (3 sn)
+
+bool readJson(httpd_req_t *req, JsonDocument &in, esp_err_t *ret) {
+  *ret = ESP_OK;
   if (req->content_len == 0 || req->content_len > kMaxBody) {
     fail(req, "413 Payload Too Large", "body");
-    return -1;
+    return false;
   }
   char body[kMaxBody + 1];
   size_t got = 0;
+  int timeouts = 0;
   while (got < req->content_len) {
     int r = httpd_req_recv(req, body + got, req->content_len - got);
-    if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
-    if (r <= 0) return ESP_FAIL;
+    if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < kRecvTries) continue;
+    if (r == HTTPD_SOCK_ERR_TIMEOUT) {
+      httpd_resp_send_err(req, HTTPD_408_REQ_TIMEOUT, nullptr);
+      *ret = ESP_FAIL;
+      return false;
+    }
+    if (r <= 0) {
+      *ret = ESP_FAIL;
+      return false;
+    }
     got += r;
   }
   body[got] = 0;
   if (deserializeJson(in, body)) {
     fail(req, "400 Bad Request", "json");
-    return -1;
+    return false;
   }
-  return ESP_OK;
+  return true;
 }
 
 esp_err_t onToken(httpd_req_t *req) {
   uint32_t ip = clientIp(req);
   JsonDocument in;
-  if (esp_err_t e = readJson(req, in)) return e == -1 ? ESP_OK : e;
+  esp_err_t ret;
+  if (!readJson(req, in, &ret)) return ret;
 
   uint32_t t0 = micros();
   JsonDocument d;
@@ -199,7 +214,6 @@ esp_err_t onToken(httpd_req_t *req) {
 }
 
 constexpr int64_t kTicketMaxAgeMs = 15 * 60 * 1000;  // telefon bileti yüklemeden hemen önce alır
-constexpr int64_t kClockSkewMs = 5 * 60 * 1000;
 
 bool isId(const char *s) {
   if (!s) return false;
@@ -228,7 +242,6 @@ const char *loadTicket(JsonDocument &in, const char **status) {
 
   *status = "503 Service Unavailable";
   if (!token::hasKey()) return "key";
-  if (!timekeep::valid()) return "clock";
 
   *status = "409 Conflict";
   if (settings.deviceId != deviceId) return "device";  // başka cihazın bileti
@@ -237,12 +250,17 @@ const char *loadTicket(JsonDocument &in, const char **status) {
   if (!token::ticketValid(kv, deviceId, eventId, startAt, endAt, issuedAt, tag)) return "tag";
 
   *status = "409 Conflict";
+  // Daha yenisi yüklenmişse eski bilet geri oynatılamaz (ticketAt NVS'te, açılışlar arasında kalır).
+  // Aynı bilet (cevabı kaybolan telefonun tekrarı) yeniden kabul edilir.
+  if (issuedAt < settings.ticketAt || (issuedAt == settings.ticketAt && settings.eventId != eventId)) return "stale";
+
+  // Bilet sunucunun imzaladığı anı taşır: RTC'siz cihaz açılışta saatsizdir, geride kalan saat de ileri alınır
+  // (geri alınmaz). Son kabul edilenden eski bilet buraya gelemez.
+  timekeep::noteTicket(issuedAt);
+
   int64_t now = timekeep::nowMs();
   if (endAt <= now) return "ended";
-  if (issuedAt - now > kClockSkewMs) return "clock";       // cihaz saati geride
   if (now - issuedAt > kTicketMaxAgeMs) return "stale";    // eski bilet (ya da cihaz saati ileride)
-  // Daha yenisi yüklenmişse eski bilet geri oynatılamaz. Aynı bilet (cevabı kaybolan telefonun tekrarı) yeniden kabul edilir.
-  if (issuedAt < settings.ticketAt || (issuedAt == settings.ticketAt && settings.eventId != eventId)) return "stale";
 
   bool changed = settings.eventId != eventId;
   settings.eventId = eventId;
@@ -257,7 +275,8 @@ const char *loadTicket(JsonDocument &in, const char **status) {
 esp_err_t onEvent(httpd_req_t *req) {
   uint32_t ip = clientIp(req);
   JsonDocument in;
-  if (esp_err_t e = readJson(req, in)) return e == -1 ? ESP_OK : e;
+  esp_err_t ret;
+  if (!readJson(req, in, &ret)) return ret;
   const char *status;
   if (const char *err = loadTicket(in, &status)) return fail(req, status, err);
   ap::noteToken(ip);  // iş bitti: telefon kickMs sonra düşer

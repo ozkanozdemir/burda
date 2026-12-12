@@ -110,6 +110,23 @@ async function nets(instRef: DocumentReference, deviceIds: string[]): Promise<Ma
 
 const plain = ({ doc: _doc, ...n }: DeviceNet & { doc?: DocumentData }): DeviceNet => n;
 
+const openAtOf = (e: DocumentData) =>
+  (ms(e.startAt) ?? 0) - (typeof e.openBeforeMin === 'number' ? e.openBeforeMin : DEFAULT_OPEN_BEFORE_MIN) * 60_000;
+
+/**
+ * Cihazın şu an tuttuğu öteki oturum: deviceLoaded'ın cihaz belgesine yazdığı son yükleme (eventId), bitmemiş ve iptal
+ * edilmemişse. Cihaz tek oturum tutar; yeni yükleme öncekinin yerine geçer, önceki oturumun öğrencileri o cihazdan artık
+ * makbuz alamaz.
+ */
+async function heldOther(instRef: DocumentReference, device: DocumentData | undefined, eventId: string, now: number) {
+  const held = device?.eventId;
+  if (typeof held !== 'string' || held === eventId || !ID.test(held)) return null;
+  const snap = await instRef.collection('events').doc(held).get();
+  const e = snap.data();
+  if (!e || e.status === 'cancelled' || (ms(e.endAt) ?? 0) <= now) return null;
+  return snap;
+}
+
 /**
  * Bugünün (İstanbul) bitmemiş, iptal edilmemiş oturumları. İstek: { inst, deviceNo? }.
  * Cevap: { teach: öğretmenin/yöneticinin cihaza yükleyebileceği oturumlar, attend: öğrencinin listesinde olduğu oturumlar,
@@ -177,7 +194,8 @@ export async function todayCore(
 }
 
 /**
- * Öğretmenin "Cihaza yükle"si. İstek: { inst, eventId, deviceNo } (deviceNo: cihazın etiketindeki IT numarası).
+ * Öğretmenin "Cihaza yükle"si. İstek: { inst, eventId, deviceNo, force? } (deviceNo: cihazın etiketindeki IT numarası).
+ * Cihaz bitmemiş başka bir oturuma yüklüyse force olmadan busy döner; details o oturumu anlatır, uygulama sorar.
  * Bilet döner: { eventId, device: { deviceId, no, ssid, psk }, ticket }. Oturuma bir şey yazmaz; cihaz oturuma
  * yükleme onaylanınca (deviceLoaded) eklenir. Uygulama bileti yüklemeden hemen önce ister; cihaz 15 dakikadan eski
  * bileti kabul etmez.
@@ -210,6 +228,21 @@ export async function deviceTicketCore(
   const secret = (await instRef.collection('deviceSecrets').doc(dev.id).get()).data();
   const key = Buffer.from(String(secret?.key ?? ''), 'base64');
   if (key.length !== 32 || !Number.isInteger(secret?.version)) throw new ApiError('key', 'failed-precondition');
+
+  // Cihaz başka bir oturumu tutuyorsa öğretmen onaylamadan değiştirilmez: süren dersin geç kalanları makbuz alamaz olur.
+  if (d.force !== true) {
+    const other = await heldOther(instRef, dev.data(), eventSnap.id, now);
+    if (other) {
+      const o = other.data()!;
+      throw new ApiError('busy', 'failed-precondition', {
+        eventId: other.id,
+        title: typeof o.title === 'string' ? o.title : null,
+        startAt: ms(o.startAt) ?? null,
+        endAt: ms(o.endAt) ?? null,
+        open: openAtOf(o) <= now,
+      });
+    }
+  }
 
   const t = { kv: secret!.version as number, deviceId: dev.id, eventId: eventSnap.id, startAt: ms(e.startAt)!, endAt: ms(e.endAt)!, issuedAt: now };
   const net = (await nets(instRef, [dev.id])).get(dev.id)!;
@@ -260,7 +293,18 @@ export async function deviceLoadedCore(
   const got = Buffer.from(d.proof, 'base64');
   if (got.length !== want.length || !timingSafeEqual(got, want)) throw new ApiError('proof', 'permission-denied');
 
-  await eventRef.update({ deviceIds: FieldValue.arrayUnion(d.deviceId), devicesLoadedBy: caller.uid, devicesLoadedAt: Timestamp.fromMillis(now) });
+  // Cihaz artık bu oturumu tutuyor (cihaz belgesinde eventId; deviceTicket'ın busy'si buna bakar). Onaylar sırasız gelebilir
+  // (internete geç dönen telefon): cihaz yalnızca daha yeni bileti kabul ettiği için en yeni issuedAt geçerlidir.
+  // Önceki oturum henüz açılmadıysa cihaz ondan çıkarılır (öğrencilerinin düğmesi kapanır, öğretmeni yeniden yükler);
+  // açıldıysa kalır: o cihazdan önceden alınmış makbuzlar geçerli kalsın.
+  const prev = devSnap.data()!;
+  const newer = !(typeof prev.eventLoadedAt === 'number' && prev.eventLoadedAt > issuedAt);
+  const other = newer ? await heldOther(instRef, prev, d.eventId, now) : null;
+  const batch = db.batch();
+  batch.update(eventRef, { deviceIds: FieldValue.arrayUnion(d.deviceId), devicesLoadedBy: caller.uid, devicesLoadedAt: Timestamp.fromMillis(now) });
+  if (newer) batch.update(devSnap.ref, { eventId: d.eventId, eventLoadedAt: issuedAt });
+  if (other && openAtOf(other.data()!) > now) batch.update(other.ref, { deviceIds: FieldValue.arrayRemove(d.deviceId) });
+  await batch.commit();
   const after = (await eventRef.get()).data()?.deviceIds;
   return { deviceIds: list(after) };
 }

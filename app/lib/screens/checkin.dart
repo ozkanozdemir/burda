@@ -81,6 +81,7 @@ class _CheckinSheetState extends State<_CheckinSheet> {
     final r = await getReceipt(
       ssid: widget.target.ssid,
       pass: widget.target.pass,
+      eventId: widget.target.event?['id'] as String?,
       onStep: (step, ms) {
         if (!mounted) return;
         final i = switch (step) {
@@ -123,8 +124,10 @@ class _CheckinSheetState extends State<_CheckinSheet> {
     await Session.instance.refreshPending();
     // Gönder: internet yoksa makbuz telefonda kalır, sonra kendiliğinden gönderilir.
     final s = await backend.submit(r.receipt!);
+    if (!s.retry) {
+      await Receipts.settle(r.receipt!, status: s.status, reason: s.reason);
+    }
     if (!mounted) return;
-    if (!s.retry) await Receipts.remove(r.receipt!['nonce'] as String);
     await Session.instance.refreshPending();
     if (!mounted) return;
     if (const {'account', 'phone'}.contains(s.reason)) {
@@ -148,22 +151,27 @@ class _CheckinSheetState extends State<_CheckinSheet> {
     if (s.retry) _waitAndSend(r.receipt!);
   }
 
-  // Makbuz telefonda: internet gelince gönderildiğini bu ekranda da göster.
+  // Makbuz telefonda: internet gelince sonucunu (kabul ya da ret) bu ekranda da göster.
   Future<void> _waitAndSend(Map<String, dynamic> rc) async {
     for (final sec in [2, 3, 5, 8, 13]) {
       await Future.delayed(Duration(seconds: sec));
       if (!mounted || _phase != _Phase.saved) return;
       await Session.instance.flush();
-      final left = await Receipts.all();
-      if (!left.any((x) => x['nonce'] == rc['nonce'])) {
-        if (mounted) {
-          setState(() {
-            _phase = _Phase.done;
-            _sent = true;
-          });
+      final out = (await Receipts.outcomes())[rc['nonce']];
+      if (out == null || !mounted) continue;
+      final status = out['status'] as String?;
+      setState(() {
+        if (status != null) {
+          _sent = true;
+          _already = status == 'already';
+          _phase = status == 'unlisted' ? _Phase.unlisted : _Phase.done;
+        } else {
+          _phase = _Phase.error;
+          _errTitle = 'Yoklama kaydedilmedi';
+          _errText = reasonText('${out['reason']}');
         }
-        return;
-      }
+      });
+      return;
     }
   }
 

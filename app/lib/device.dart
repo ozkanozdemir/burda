@@ -70,9 +70,12 @@ Future<({String id, Uint8List point})> phoneKey() async {
 Future<void> resetPhoneKey() => _key.invokeMethod('reset');
 
 /// [onStep]: adım bitince adı ve başından beri geçen ms ('ağ', 'hello', 'imza', 'makbuz'); ekran ilerlemeyi gösterir.
+/// [eventId]: öğrencinin dersi; cihaz başka bir dersi tutuyorsa makbuz alınmaz ('event'), yanlış derse yazılmasın.
+/// Verilmezse (etiketteki numarayla bağlanan, listede olmayan öğrenci) cihazdaki derse alınır.
 Future<ReceiptResult> getReceipt({
   required String ssid,
   required String pass,
+  String? eventId,
   void Function(String step, int ms)? onStep,
 }) async {
   final sw = Stopwatch()..start();
@@ -126,6 +129,9 @@ Future<ReceiptResult> getReceipt({
     if (hello == null) throw _Fail('hello', '$last');
     if (hello['status'] == 'error') {
       throw _Fail('hello', 'cihaz hazır değil', reason: hello['reason']);
+    }
+    if (eventId != null && hello['eventId'] != eventId) {
+      throw _Fail('hello', 'cihazda başka ders var', reason: 'event-other');
     }
     mark('hello');
 
@@ -266,6 +272,41 @@ class Receipts {
     final list = (await all())..removeWhere((r) => r['nonce'] == nonce);
     final p = await SharedPreferences.getInstance();
     await p.setString(_k, jsonEncode(list));
+  }
+
+  static const _kOut = 'receiptOutcomes';
+
+  /// Backend'in cevabı geldi: makbuz bekleyenlerden çıkar, sonucu saklanır (nonce → { eventId, status | reason }).
+  /// Ekran sonradan gönderilen makbuzun kabul mü ret mi olduğunu buradan bilir; ret "Burda!" gösterilmez.
+  static Future<void> settle(
+    Map<String, dynamic> rc, {
+    String? status,
+    String? reason,
+  }) async {
+    final nonce = rc['nonce'] as String;
+    await remove(nonce);
+    final p = await SharedPreferences.getInstance();
+    final out = await outcomes();
+    out[nonce] = {
+      'eventId': rc['eventId'],
+      'status': ?status,
+      'reason': ?reason,
+    };
+    final keep = out.entries.toList();
+    await p.setString(
+      _kOut,
+      jsonEncode(
+        Map.fromEntries(keep.length > 50 ? keep.sublist(keep.length - 50) : keep),
+      ),
+    );
+  }
+
+  static Future<Map<String, Map<String, dynamic>>> outcomes() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_kOut);
+    if (raw == null) return {};
+    return (jsonDecode(raw) as Map).map(
+      (k, v) => MapEntry(k as String, Map<String, dynamic>.from(v as Map)),
+    );
   }
 }
 

@@ -11,7 +11,7 @@ import { submitCheckinCore, type Caller } from '../checkin.js';
 import { expectedTag, phoneKeyId, signedText, type Receipt } from '../receipt.js';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
-const PROJECT = 'demo-burda';
+const PROJECT = 'demo-checkin'; // demo-burda geliştirme emulator'ünün verisi, testler silmesin
 const INST = 'dpu';
 const NOW = Date.UTC(2026, 11, 8, 7, 3); // 10:03 İstanbul
 const DEVICE_KEY = randomBytes(32);

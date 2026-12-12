@@ -30,7 +30,7 @@ const callable = <T>(core: (caller: Caller | undefined, data: unknown) => Promis
       const caller = req.auth ? { uid: req.auth.uid, token: req.auth.token as Record<string, unknown> } : undefined;
       return await core(caller, req.data);
     } catch (e) {
-      if (e instanceof CheckinError) throw new HttpsError(e.code, e.reason, { reason: e.reason });
+      if (e instanceof CheckinError) throw new HttpsError(e.code, e.reason, { ...e.extra, reason: e.reason });
       throw e;
     }
   });
@@ -74,7 +74,8 @@ export const today = callable((c, d) => todayCore(getFirestore(), c, d));
 
 /**
  * Öğretmenin "Cihaza yükle"si: numaradaki cihaz için imzalı bilet döner, oturuma yazmaz (src/ticket.ts).
- * İstek: { inst, eventId, deviceNo }. Cevap: { eventId, device: { deviceId, no, ssid, psk }, ticket }.
+ * İstek: { inst, eventId, deviceNo, force? }. Cevap: { eventId, device: { deviceId, no, ssid, psk }, ticket }.
+ * Cihaz bitmemiş başka bir oturuma yüklüyse force olmadan busy döner (details: o oturum).
  */
 export const deviceTicket = callable((c, d) => deviceTicketCore(getFirestore(), c, d));
 

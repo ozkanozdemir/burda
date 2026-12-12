@@ -23,7 +23,7 @@ class FakeAuth implements DeviceAuth {
   async getUser(uid: string) {
     const u = this.users.get(uid);
     if (!u) throw Object.assign(new Error('yok'), { code: 'auth/user-not-found' });
-    return { customClaims: u.claims };
+    return { email: u.email, customClaims: u.claims };
   }
   async setCustomUserClaims(uid: string, c: object | null) {
     this.users.get(uid)!.claims = (c ?? undefined) as Record<string, unknown> | undefined;
@@ -250,6 +250,15 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
 
     it('sistem yöneticisi her kurumda kurabilir', async () => {
       assert.equal((await provisionDeviceCore(db, auth, who('u-admin', { admin: true }), req())).status, 'created');
+    });
+
+    it('cihaz olmayan hesabın ve başka kurumun cihazının parolasını sıfırlamaz', async () => {
+      auth.users.set('u-kisi', { email: 'kisi@ornek.com', password: 'eski' });
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ deviceId: 'u-kisi' })), 'account');
+      assert.equal(auth.users.get('u-kisi')?.password, 'eski');
+      auth.users.set('esp-dis', { email: 'esp-dis@devices.burda', password: 'eski', claims: { inst: 'baska', roles: ['device'] } });
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ deviceId: 'esp-dis' })), 'inst');
+      assert.equal(auth.users.get('esp-dis')?.password, 'eski');
     });
   });
 

@@ -123,6 +123,39 @@ describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATO
     assert.deepEqual((await db.doc(`${D}/events/sabah`).get()).data()!.deviceIds, []);
   });
 
+  it('deviceTicket: cihaz bitmemiş başka oturumu tutuyorsa onay ister; açılmamış oturumdan cihazı çıkarır', async () => {
+    const base = { courseId: 'bm303', departmentId: 'bm', instructorUids: ['u-hoca'], roster: ['s-veli'], openBeforeMin: 10, status: 'planned' };
+    await Promise.all([
+      db.doc(`${D}/events/suren`).set({ ...base, title: 'Ağlar', startAt: at(9, 30), endAt: at(10, 30), deviceIds: [] }), // açık
+      db.doc(`${D}/events/sonra`).set({ ...base, startAt: at(14), endAt: at(15), deviceIds: [] }), // henüz açılmadı
+    ]);
+    const busy = (eventId: string, title: string | null, start: Timestamp, end: Timestamp, open: boolean) =>
+      (e: { reason?: string; extra?: Record<string, unknown> }) => {
+        assert.equal(e.reason, 'busy');
+        assert.deepEqual(e.extra, { eventId, title, startAt: start.toMillis(), endAt: end.toMillis(), open });
+        return true;
+      };
+    const dev = async (id: string) => (await db.doc(`${D}/events/${id}`).get()).data()!.deviceIds;
+    const loadAt = (eventId: string, issuedAt: number) => {
+      const p = { deviceId: 'esp-7', eventId, issuedAt };
+      return deviceLoadedCore(db, hoca, { inst: INST, ...p, proof: loadProof(KEY, { kv: 3, ...p }) }, NOW + 60_000);
+    };
+
+    await loadAt('sonra', NOW - 120_000); // öğleden sonranın dersi sabah yüklenmiş
+    await assert.rejects(ticket(hoca, 'suren', 7), busy('sonra', null, at(14), at(15), false));
+    await deviceTicketCore(db, hoca, { inst: INST, eventId: 'suren', deviceNo: 7, force: true }, NOW);
+    await loadAt('suren', NOW - 60_000);
+    assert.deepEqual([await dev('suren'), await dev('sonra')], [['esp-7'], []]); // açılmamış oturumdan çıktı
+
+    await assert.rejects(ticket(hoca, 'sabah', 7), busy('suren', 'Ağlar', at(9, 30), at(10, 30), true));
+    await loaded(hoca, 'sabah'); // onaylandı, yüklendi
+    assert.deepEqual([await dev('sabah'), await dev('suren')], [['esp-7'], ['esp-7']]); // açılmış oturumda kalır
+    assert.ok(await ticket(hoca, 'sabah', 7)); // kendi oturumunu yeniden yüklemek onay istemez
+    await loadAt('suren', NOW - 60_000); // geç gelen eski onay cihazın oturumunu geri almaz
+    assert.equal((await db.doc(`${D}/devices/esp-7`).get()).data()!.eventId, 'sabah');
+    assert.ok(await ticket(hoca, 'sonra', 7, at(11, 51).toMillis())); // cihazdaki ders bitince onay istemez
+  });
+
   it('deviceTicket: yanlış numarayı, anahtarsız ve devre dışı cihazı, başkasının dersini, biteni reddeder', async () => {
     await rejects(ticket(hoca, 'sabah', 42), 'device-no');
     await rejects(ticket(hoca, 'sabah', 8), 'key'); // kurulmamış (anahtarı yok)

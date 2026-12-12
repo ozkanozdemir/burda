@@ -90,8 +90,11 @@ Future<Map<String, dynamic>> claims({bool refresh = false}) async {
 
 /// Callable hatası: reason backend'in sebebi (tag, already-linked…) ya da ağ hatası.
 class CallError implements Exception {
-  CallError(this.reason, {this.retry = false});
+  CallError(this.reason, {this.retry = false, this.details = const {}});
   final String reason;
+
+  /// Sebebe eşlik eden bilgi (ör. busy: cihazdaki öteki oturum { eventId, title, startAt, endAt, open }).
+  final Map<String, dynamic> details;
 
   /// true: geçici (ağ, sunucu, belirteç); sonra yeniden denenebilir.
   final bool retry;
@@ -133,17 +136,26 @@ Future<Map<String, dynamic>> _call(
     // { error: { status: "PERMISSION_DENIED", message, details: { reason } } }
     final err = (body['error'] as Map?) ?? const {};
     final status = '${err['status'] ?? 'HTTP ${res.statusCode}'}';
-    throw CallError(
-      (err['details'] as Map?)?['reason'] as String? ??
-          '$status: ${err['message']}',
-      retry: _transient.contains(status) || res.statusCode >= 500,
+    final details = Map<String, dynamic>.from(
+      (err['details'] as Map?) ?? const {},
     );
+    throw CallError(
+      details['reason'] as String? ?? '$status: ${err['message']}',
+      retry: _transient.contains(status) || res.statusCode >= 500,
+      details: details,
+    );
+  } on CallError {
+    rethrow;
   } on SocketException catch (e) {
     throw CallError('ağ: ${e.osError?.message ?? e.message}', retry: true);
   } on TimeoutException {
     throw CallError('ağ: zaman aşımı', retry: true);
-  } on FormatException {
-    throw CallError('sunucu cevabı okunamadı', retry: true);
+  } on FirebaseAuthException catch (e) {
+    // Belirteç tazelenemedi: çoğunlukla internet yok. Kesin ret değil; iş telefonda bekler.
+    throw CallError('ağ: ${e.code}', retry: true);
+  } catch (e) {
+    // TLS (HandshakeException), HttpException, bozuk cevap…: hepsi geçici sayılır. Yalnızca sunucunun açık reddi kesindir.
+    throw CallError('ağ: $e', retry: true);
   } finally {
     client.close(force: true);
   }
@@ -227,14 +239,19 @@ today({int? deviceNo}) async {
   );
 }
 
-/// Öğretmenin "Cihaza yükle"si: etiketteki numaradaki cihazı oturuma ekler, imzalı bilet döner.
+/// Öğretmenin "Cihaza yükle"si: etiketteki numaradaki cihaz için imzalı bilet döner (oturuma yazmaz).
 /// Cevap: { eventId, device: { deviceId, no, ssid, psk }, ticket }. Bilet yüklemeden hemen önce istenir (15 dk geçerli).
-Future<Map<String, dynamic>> deviceTicket(String eventId, int deviceNo) =>
-    _call('deviceTicket', {
-      'inst': institution,
-      'eventId': eventId,
-      'deviceNo': deviceNo,
-    });
+/// Cihaz bitmemiş başka bir oturumu tutuyorsa CallError('busy', details: o oturum); force: öğretmen onayladı.
+Future<Map<String, dynamic>> deviceTicket(
+  String eventId,
+  int deviceNo, {
+  bool force = false,
+}) => _call('deviceTicket', {
+  'inst': institution,
+  'eventId': eventId,
+  'deviceNo': deviceNo,
+  if (force) 'force': true,
+});
 
 /// Yükleme onayı: cihazın imzalı onayını (POST /api/event cevabındaki proof) backend'e verir; cihaz ancak bundan
 /// sonra oturuma eklenir ve öğrencinin düğmesi açılır. Cevap: { deviceIds }.

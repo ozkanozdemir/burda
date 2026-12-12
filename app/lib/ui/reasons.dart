@@ -6,9 +6,10 @@ import '../backend.dart' show CallError;
 const reasons = {
   // cihaz
   'key': 'Cihazın anahtarı yok ya da yenilenmiş',
-  'clock': 'Cihazın saati ayarlı değil',
+  'clock': 'Cihazın saati yok; öğretmen dersi cihaza yeniden yüklemeli',
   'nonce': 'Süre doldu, tekrar dene',
   'event': 'Cihazda bu ders yok; öğretmen dersi cihaza yüklemeli',
+  'event-other': 'Cihazda şu an başka bir ders yüklü; öğretmenine söyle',
   'phoneKeyId': 'Telefon anahtarı geçersiz',
   'phoneSig': 'İmza geçersiz',
   // backend
@@ -36,6 +37,7 @@ const reasons = {
   'device-no': 'Bu numarada cihaz yok; etiketteki numarayı kontrol et',
   'proof': 'Cihazın onayı tutmuyor; tekrar yükle',
   'format:deviceNo': 'Cihaz numarası 1 ile 999 arasında olmalı',
+  'busy': 'Cihazda bitmemiş başka bir ders yüklü',
 };
 
 String reasonText(String r) => reasons[r] ?? r;

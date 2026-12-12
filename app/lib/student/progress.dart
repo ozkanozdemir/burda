@@ -86,7 +86,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         : startOf(done.first);
     for (final e in done) {
       final s = classify(d.attendance[e['id']], e, true);
-      if (s == Status.excused) continue;
+      if (s == null || s == Status.excused) continue; // yoklaması alınmamış ya da mazeretli
       final ok = s == Status.present || s == Status.late;
       final cid = e['courseId'] as String;
       final p = per[cid] ?? (0, 0);

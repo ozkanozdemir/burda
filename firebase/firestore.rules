@@ -138,8 +138,11 @@ service cloud.firestore {
         allow read:   if canManage(inst, resource.data)
                       || (isDevice(inst) && request.auth.uid in resource.data.deviceIds)
                       || (isStudent(inst) && request.auth.token.sid in resource.data.roster);
-        allow create: if canManage(inst, request.resource.data);
-        allow update: if canUpdate(inst);
+        // Oturumları backend açar ve yürütür (plan, deviceLoaded, closeDueEvents, summarize): cihaz listesi ancak
+        // cihazın imzalı yükleme onayıyla (deviceLoaded), öğrenci listesi ve saatler dersten gelir. Panel ve uygulama
+        // yalnızca başlığı ve notu değiştirir; telafi ve iptal backend üzerinden gelecek.
+        allow create: if false;
+        allow update: if canUpdate(inst) && onlyChanges(['title', 'note']);
         allow delete: if false;   // iptal "cancelled" durumuyla
 
         match /attendance/{sid} {

@@ -30,6 +30,13 @@ void setManual(int64_t epochSec) {
 
 void noteNtp() { src = "ntp"; }
 
+void noteTicket(int64_t issuedAtMs) {
+  if (valid() && nowMs() >= issuedAtMs) return;
+  struct timeval tv = {(time_t)(issuedAtMs / 1000), (suseconds_t)((issuedAtMs % 1000) * 1000)};
+  settimeofday(&tv, nullptr);
+  src = "ticket";
+}
+
 void print(Print &out) {
   if (!valid()) {
     out.println("  saat        bilinmiyor (makbuz verilmez; 'time <unix-sn>' ile yazın)");

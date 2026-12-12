@@ -16,6 +16,7 @@ import { CheckinError as ApiError } from './receipt.js';
 
 /** provisionDevice'ın Auth'tan kullandıkları; testlerde sahtesi verilir. */
 export interface DeviceAuth extends AuthLike {
+  getUser(uid: string): Promise<{ email?: string; customClaims?: Record<string, unknown> }>;
   createUser(p: { uid: string; email: string; password: string }): Promise<unknown>;
   updateUser(uid: string, p: { password: string; disabled?: boolean }): Promise<unknown>;
 }
@@ -95,6 +96,11 @@ export async function provisionDeviceCore(
     await auth.createUser({ uid: deviceId, email, password });
   } catch (e) {
     if ((e as { code?: string }).code !== 'auth/uid-already-exists') throw e;
+    // Var olan hesap bu cihazın hesabı olmalı: kişi hesabının ya da başka kurumun cihazının parolası sıfırlanmasın.
+    const user = await auth.getUser(deviceId);
+    if (user.email !== email) throw new ApiError('account', 'failed-precondition');
+    const owner = user.customClaims?.inst;
+    if (typeof owner === 'string' && owner !== inst) throw new ApiError('inst', 'failed-precondition');
     await auth.updateUser(deviceId, { password, disabled: false });
     status = 'rekeyed';
   }

@@ -239,7 +239,11 @@ class _MyCourseScreenState extends State<MyCourseScreen> {
           final statuses = [
             for (final e in weeks) classify(d.attendance[e['id']], e, true),
           ];
-          final held = weeks.where((e) => phase(e) == Phase.done).length;
+          // Yoklaması alınmamış oturum (durum null) işlenen sayılmaz.
+          final held = [
+            for (final (i, e) in weeks.indexed)
+              if (phase(e) == Phase.done && statuses[i] != null) e,
+          ].length;
           final came = [
             for (final (i, e) in weeks.indexed)
               if (phase(e) != Phase.soon &&

@@ -81,7 +81,10 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     }
     ready = true;
     WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => flush());
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (_claimsStale) _checkAccount();
+      flush();
+    });
     notifyListeners();
     flush();
   }
@@ -106,10 +109,23 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
 
   String get serverName => backend.serverName;
 
+  // Claim'ler telefonda son bilinen hâliyle saklanır: internet yokken süresi dolmuş belirteç tazelenemez, öğrenci ve
+  // öğretmen ilk açılış ekranlarına düşmesin. Sunucu her çağrıda belirteci yine kendisi doğrular.
+  bool _claimsStale = false;
+
   Future<void> _load({bool refresh = true}) async {
-    claims = await backend.claims(refresh: refresh);
     final p = await SharedPreferences.getInstance();
     final uid = backend.user?.uid;
+    try {
+      claims = await backend.claims(refresh: refresh);
+      await p.setString('claims.$uid', jsonEncode(claims));
+      _claimsStale = false;
+    } catch (_) {
+      final raw = p.getString('claims.$uid');
+      if (raw == null) rethrow;
+      claims = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      _claimsStale = true;
+    }
     consented = p.getBool('consent.$uid') ?? false;
     paired = sid != null && p.getString('paired.$sid') != null;
     await refreshPending();
@@ -122,6 +138,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   }) async {
     if (backend.user != null) await backend.signOut();
     claims = const {};
+    kickReason = null;
     if (create) {
       await backend.signUp(email.trim(), password);
     } else {
@@ -208,6 +225,16 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   /// Numara başka hesaba bağlandıysa (K18) belirteç iptal edilmiştir: oturum kapanır.
   Future<void> _checkAccount() async {
     if (backend.user == null) return;
+    if (_claimsStale) {
+      // Açılışta internet yoktu: claim'ler telefondakiydi, şimdi sunucudan tazelenir.
+      try {
+        final old = sid;
+        await _load(refresh: false);
+        if (!_claimsStale) notifyListeners();
+        if (old != null && sid != old) await kicked();
+      } catch (_) {}
+      return;
+    }
     try {
       final c = await backend.claims(refresh: true);
       if (sid != null && c['sid'] != sid) await kicked();
@@ -220,6 +247,12 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   String? kickReason;
   Future<void> kicked([String reason = 'account']) async {
     kickReason = reason;
+    // Telefon bu öğrenciden kaldırılmış: eşleşme işareti silinir, yeniden girişte telefon yeniden eşleşir (anahtarı
+    // kaldırılmışsa pair yenisini üretir). Silinmezse her girişte aynı ret gelir, giriş-çıkış döngüsü olur.
+    final s = sid;
+    if (reason == 'phone' && s != null) {
+      await (await SharedPreferences.getInstance()).remove('paired.$s');
+    }
     await signOut();
   }
 
@@ -240,6 +273,14 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _saveLoads(List<Map<String, dynamic>> l) async =>
       (await SharedPreferences.getInstance()).setString(_kLoads, jsonEncode(l));
+
+  /// Cihazın onayını telefona yazar; gönderilene kadar kalır (uygulama kapanırsa da kaybolmasın).
+  Future<void> rememberLoad(Map<String, dynamic> load) async {
+    final l = await pendingLoads();
+    if (!l.any((x) => x['proof'] == load['proof'])) {
+      await _saveLoads([...l, load]);
+    }
+  }
 
   /// Onayı backend'e verir (deviceLoaded). Geçici hatada (ağ) telefonda saklar, sonra [flush] gönderir.
   /// true: kaydedildi; false: bekliyor. Kesin ret (proof, ended…) hata fırlatır.
@@ -288,7 +329,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
       for (final rc in list) {
         final s = await backend.submit(rc);
         if (s.retry) break;
-        await Receipts.remove(rc['nonce'] as String);
+        await Receipts.settle(rc, status: s.status, reason: s.reason);
         if (const {'account', 'phone'}.contains(s.reason)) kick ??= s.reason;
       }
     } finally {

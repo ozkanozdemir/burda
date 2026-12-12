@@ -66,7 +66,18 @@ class _StaffTodayState extends State<StaffToday> {
     setState(() => _loading = id);
     ({bool ok, String text}) out;
     try {
-      final t = await backend.deviceTicket(id, no);
+      Map<String, dynamic> t;
+      try {
+        t = await backend.deviceTicket(id, no);
+      } on backend.CallError catch (err) {
+        // Cihaz bitmemiş başka bir dersi tutuyor: öğretmen onaylarsa yerine geçer.
+        if (err.reason != 'busy' || !mounted) rethrow;
+        if (!await _confirmReplace(err.details)) {
+          if (mounted) setState(() => _loading = null);
+          return;
+        }
+        t = await backend.deviceTicket(id, no, force: true);
+      }
       final d = Map<String, dynamic>.from(t['device'] as Map);
       final name =
           (d['ssid'] as String?) ?? 'burda-${no.toString().padLeft(3, '0')}';
@@ -102,6 +113,8 @@ class _StaffTodayState extends State<StaffToday> {
           'issuedAt': r.device!['issuedAt'],
           'proof': r.device!['proof'],
         };
+        // Önce telefona yazılır: uygulama kapanırsa da onay kaybolmaz, internet gelince gider.
+        await Session.instance.rememberLoad(load);
         var saved = false;
         for (final sec in [1, 2, 3, 5, 8]) {
           await Future.delayed(Duration(seconds: sec));
@@ -131,6 +144,36 @@ class _StaffTodayState extends State<StaffToday> {
   }
 
   int? _lastNo;
+
+  /// Cihazdaki öteki dersin yerine bu ders yüklensin mi? details: deviceTicket'ın busy cevabı.
+  Future<bool> _confirmReplace(Map<String, dynamic> o) async {
+    final title = '${o['title'] ?? o['eventId'] ?? 'başka bir ders'}'.split(' · ').first;
+    final start = o['startAt'] is int ? hm(o['startAt'] as int) : '';
+    final end = o['endAt'] is int ? hm(o['endAt'] as int) : '';
+    final open = o['open'] == true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Cihazda başka ders var'),
+        content: Text(
+          open
+              ? 'Bu cihazda $title dersi sürüyor ($start–$end). Bu dersi yüklersen o dersin öğrencileri bu cihazdan artık yoklama veremez.'
+              : 'Bu cihaza $title dersi ($start–$end) yüklenmiş. Bu dersi yüklersen o dersin öğretmeni cihazı yeniden yüklemeli.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Yine de yükle'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
 
   @override
   Widget build(BuildContext context) {

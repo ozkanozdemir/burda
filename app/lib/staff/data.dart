@@ -243,9 +243,15 @@ const statusLabel = {
   Status.unlisted: 'Listede yok',
 };
 
-/// Bir öğrencinin bu oturumdaki durumu. inRoster: oturumun listesinde mi.
+/// Oturumda yoklama alındı mı (functions/src/summarize.ts untaken): kapanmışsa backend'in kararı, değilse oturuma
+/// cihaz yüklenmiş mi. Alınmamış oturumda kaydı olmayan "Gelmedi" sayılmaz.
+bool taken(Doc e) => e['status'] == 'closed'
+    ? e['untaken'] != true
+    : ((e['deviceIds'] as List?)?.isNotEmpty ?? false);
+
+/// Bir öğrencinin bu oturumdaki durumu. inRoster: oturumun listesinde mi. Kaydı yoksa ve yoklama alınmamışsa null.
 Status? classify(Doc? att, Doc event, bool inRoster) {
-  if (att == null) return inRoster ? Status.absent : null;
+  if (att == null) return inRoster && taken(event) ? Status.absent : null;
   if (!inRoster && att['listed'] != true) return Status.unlisted;
   switch (att['status']) {
     case 'present':

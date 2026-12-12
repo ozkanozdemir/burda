@@ -176,6 +176,23 @@ describe('Firestore kuralları (emulator)', { skip: !host && 'FIRESTORE_EMULATOR
       await assertFails(deleteDoc(doc(m, `${D}/courses/bm305/enrollments/s-ali`)));
     });
 
+    it('oturumun cihaz listesini, öğrenci listesini, saatlerini ve durumunu yazamaz; oturum açamaz', async () => {
+      const m = db('murat');
+      const p = `${D}/events/yeni`;
+      await assertSucceeds(updateDoc(doc(m, p), { title: 'Nesnelerin İnterneti', note: 'Lab' }));
+      await assertFails(updateDoc(doc(m, p), { deviceIds: ['burda-A201'] }));
+      await assertFails(updateDoc(doc(m, p), { roster: ['s-ali', 's-veli'] }));
+      await assertFails(updateDoc(doc(m, p), { endAt: Timestamp.fromMillis(now + 9 * HOUR) }));
+      await assertFails(updateDoc(doc(m, p), { status: 'open' }));
+      await assertFails(updateDoc(doc(db('kurum'), p), { deviceIds: [] }));
+      await assertFails(
+        setDoc(doc(m, `${D}/events/sahte`), {
+          courseId: 'bm305', departmentId: 'bm', instructorUids: ['u-murat'], deviceIds: ['burda-B204'], roster: ['s-ali'],
+          startAt: Timestamp.fromMillis(now), endAt: Timestamp.fromMillis(now + HOUR), status: 'planned',
+        }),
+      );
+    });
+
     it('yoklamayı gerekçeyle düzeltir; makbuzu, saati ve kaynağı değiştiremez', async () => {
       const m = db('murat');
       const p = `${D}/events/yeni/attendance/s-ali`;

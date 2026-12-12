@@ -13,6 +13,8 @@ export class CheckinError extends Error {
   constructor(
     readonly reason: string,
     readonly code: ErrorCode,
+    /** Sebebe eşlik eden bilgi (ör. busy: cihazdaki öteki oturum); details'e reason'la birlikte konur. */
+    readonly extra?: Record<string, unknown>,
   ) {
     super(reason);
   }
@@ -25,7 +27,7 @@ export interface Receipt {
   eventId: string;
   nonce: string;
   deviceTime: number;
-  timeSource: 'ntp' | 'manual' | 'rtc';
+  timeSource: 'ntp' | 'manual' | 'rtc' | 'ticket';
   phoneKeyId: string;
   phoneSig: string;
   tag: string;
@@ -34,7 +36,8 @@ export interface Receipt {
 const HEX32 = /^[0-9a-f]{32}$/;
 const ID = /^[A-Za-z0-9_-]{1,100}$/; // Firestore belge kimliği olarak güvenli
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
-const TIME_SOURCES = new Set(['ntp', 'manual', 'rtc']);
+// ticket: RTC'siz cihaz saatini öğretmenin yüklediği imzalı biletin issuedAt'inden kurar (firmware/src/timekeep.cpp).
+const TIME_SOURCES = new Set(['ntp', 'manual', 'rtc', 'ticket']);
 
 /** Gelen nesneyi makbuz olarak doğrular. Fazla alan yok sayılır, eksik ya da bozuk alan reddedilir. */
 export function parseReceipt(x: unknown): Receipt {

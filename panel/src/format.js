@@ -65,9 +65,17 @@ export const STATUS = {
   unlisted: { label: 'Listede yok', chip: '' },
 };
 
-/** Bir öğrencinin bu oturumdaki durumu. inRoster: oturumun listesinde mi. */
+/**
+ * Oturumda yoklama alındı mı (functions/src/summarize.ts untaken): kapanmışsa backend'in kararı, değilse oturuma cihaz
+ * yüklenmiş mi. Alınmamış oturumda kaydı olmayan "Gelmedi" sayılmaz.
+ */
+export function taken(e) {
+  return e.status === 'closed' ? e.untaken !== true : (e.deviceIds?.length ?? 0) > 0;
+}
+
+/** Bir öğrencinin bu oturumdaki durumu. inRoster: oturumun listesinde mi. Kaydı yoksa ve yoklama alınmamışsa null. */
 export function classify(att, event, inRoster) {
-  if (!att) return inRoster ? 'absent' : null;
+  if (!att) return inRoster && taken(event) ? 'absent' : null;
   if (!inRoster && att.listed !== true) return 'unlisted';
   if (['present', 'late', 'absent', 'excused'].includes(att.status)) return att.status;
   const t = ms(att.deviceTime);

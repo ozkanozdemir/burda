@@ -25,7 +25,7 @@ const ORDER = { unlisted: 0, absent: 1, excused: 2, late: 3, present: 4 };
 const shown = computed(() =>
   rows.value
     .filter((r) => filter.value === 'all' || r.status === filter.value)
-    .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, 'tr')),
+    .sort((a, b) => (ORDER[a.status] ?? 5) - (ORDER[b.status] ?? 5) || a.name.localeCompare(b.name, 'tr')),
 );
 const countOf = (f) => (f === 'all' ? rows.value.length : counts.value[f]);
 
@@ -153,7 +153,7 @@ function exportCsv() {
               <tr v-for="r in shown" :key="r.sid" :class="{ unl: r.status === 'unlisted', sel: r.sid === sel, flash: r.sid === flash }" @click="canEdit && pick(r)">
                 <td><div class="nm"><Avatar :name="r.name" :size="34" /><div><b>{{ r.name }}</b><small class="num">{{ maskNo(r.no) }}</small></div></div></td>
                 <td><span class="num">{{ r.at && r.att?.deviceTime ? timeSec(r.at) : '—' }}</span><small>{{ source(r) }}</small></td>
-                <td><span :class="['chip', STATUS[r.status]?.chip]">{{ STATUS[r.status]?.label }}</span></td>
+                <td><span :class="['chip', STATUS[r.status]?.chip]">{{ STATUS[r.status]?.label ?? '—' }}</span></td>
                 <td class="ac">
                   <button v-if="r.status === 'unlisted'" class="btn dark sm" style="height:32px;font-size:13px" :disabled="adding === r.sid || !canEdit" @click.stop="add(r)">Derse ekle</button>
                   <button v-else-if="canEdit" class="lbtn" @click.stop="pick(r)">Düzelt</button>

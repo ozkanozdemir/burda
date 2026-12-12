@@ -6,11 +6,12 @@
 // her kayıtta özet hesaplanmaz; panelin canlı ekranı kayıtları kendisi sayar.
 //
 // Durumlar (§4.1): status boşsa saatten: deviceTime ≤ startAt + lateAfterMin → present, sonrası → late.
-// Elle düzeltme (status) saatin önüne geçer. Listede olup kaydı olmayan → absent. Listede olmayan kayıt (listed: false)
+// Elle düzeltme (status) saatin önüne geçer. Listede olup kaydı olmayan → absent; ama hiç cihaza yüklenmemiş ve hiç kaydı
+// olmayan oturum yoklaması alınmamış sayılır (untaken): kimse absent olmaz, oturum özete girmez. Listede olmayan kayıt (listed: false)
 // özete girmez, oturum sayılarında "unlisted" olur; "Derse ekle" listed: true yapınca girer.
 // Devam oranı = (present + late) / (işlenen − excused). Devamsızlık hakkı = ⌊planlanan oturum × absenceLimitPct / 100⌋.
 
-import { Timestamp, type DocumentData, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentData, type Firestore } from 'firebase-admin/firestore';
 
 export type Status = 'present' | 'late' | 'absent' | 'excused';
 const STATUSES: Status[] = ['present', 'late', 'absent', 'excused'];
@@ -81,6 +82,13 @@ async function writeCounts(db: Firestore, ctx: Ctx): Promise<{ counts: Counts; b
   const byId = new Map(atts.docs.map((d) => [d.id, d.data()]));
   const counts: Counts = { present: 0, late: 0, absent: 0, excused: 0, unlisted: 0, roster: roster.size };
   const byStudent = new Map<string, Status>();
+  // Hiç cihaza yüklenmemiş ve tek kaydı olmayan oturumda yoklama alınmamıştır: listedekiler "Gelmedi" sayılmaz,
+  // oturum özete girmez (untaken). Öğretmen elle kayıt girerse alınmış sayılır, kaydı olmayan "Gelmedi" olur.
+  const untaken = !(Array.isArray(ctx.event.deviceIds) && ctx.event.deviceIds.length > 0) && byId.size === 0;
+  if (untaken) {
+    await evRef.update({ counts, untaken: true, summarizedAt: Timestamp.now() });
+    return { counts, byStudent };
+  }
   for (const sid of new Set([...roster, ...byId.keys()])) {
     const s = classify(byId.get(sid), ctx.event, roster.has(sid));
     if (s) {
@@ -90,7 +98,7 @@ async function writeCounts(db: Firestore, ctx: Ctx): Promise<{ counts: Counts; b
       counts.unlisted++;
     }
   }
-  await evRef.update({ counts, summarizedAt: Timestamp.now() });
+  await evRef.update({ counts, untaken: FieldValue.delete(), summarizedAt: Timestamp.now() });
   return { counts, byStudent };
 }
 
@@ -137,7 +145,8 @@ export async function summarizeStudent(db: Firestore, inst: string, eventId: str
   if (!ctx) return null;
   const { byStudent } = await writeCounts(db, ctx);
   const status = byStudent.get(sid) ?? null;
-  await writeSummaries(db, ctx, new Map([[sid, status]]));
+  // Yoklaması alınmamış oturumda ilk kayıt: oturum artık alınmış, listedeki herkesin özeti yazılır.
+  await writeSummaries(db, ctx, ev.data()?.untaken === true ? byStudent : new Map([[sid, status]]));
   return status;
 }
 

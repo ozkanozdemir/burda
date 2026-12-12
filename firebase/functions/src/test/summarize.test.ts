@@ -123,6 +123,27 @@ describe('summarize (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST yok' 
     assert.deepEqual((await sum('s-veli'))!.sessions, { e1: 'late', g1: 'present' });
   });
 
+  it('cihaza yüklenmemiş, kaydı olmayan oturum kimseyi "Gelmedi" yapmaz; elle ilk kayıtla alınmış sayılır', async () => {
+    await closeDueEvents(db, NOW);
+    const week2 = START + 7 * 86_400_000 + 3 * 3600_000;
+    await closeDueEvents(db, week2); // g1: cihaz yok, kayıt yok
+    const g1 = await ev('g1');
+    assert.deepEqual([g1.status, g1.untaken, g1.counts.absent], ['closed', true, 0]);
+    assert.deepEqual([(await sum('s-ali'))!.sessions, (await sum('s-ali'))!.held], [{ e1: 'present' }, 1]);
+
+    // Öğretmen yoklamayı elle aldı: kaydı olmayanlar artık "Gelmedi".
+    await db.doc(`${D}/events/g1/attendance/s-ali`).set({ source: 'manual', status: 'present', listed: true });
+    assert.equal(await summarizeStudent(db, 'dpu', 'g1', 's-ali'), 'present');
+    assert.equal((await ev('g1')).untaken, undefined);
+    assert.deepEqual((await sum('s-ali'))!.sessions, { e1: 'present', g1: 'present' });
+    assert.deepEqual((await sum('s-zeynep'))!.sessions, { e1: 'absent', g1: 'absent' });
+
+    // Cihaz yüklenmiş ama kimse gelmemişse herkes "Gelmedi".
+    await db.doc(`${D}/events/g2`).update({ deviceIds: ['esp-7'] });
+    await closeDueEvents(db, week2 + 7 * 86_400_000);
+    assert.equal((await ev('g2')).counts.absent, 4);
+  });
+
   it('açık oturumda kayıt özeti değiştirmez', async () => {
     await db.doc(`${D}/events/g1/attendance/s-ali`).set({ ...at(5), source: 'app' });
     assert.equal(await summarizeStudent(db, 'dpu', 'g1', 's-ali'), null);
