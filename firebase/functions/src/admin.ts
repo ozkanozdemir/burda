@@ -1,0 +1,152 @@
+// Kurum yöneticisinin panelden çağırdığı işler.
+//   provisionDevice (PROJE.md §3.4, §3.5 Cihaz ekle, R11): cihazın ürettiği anahtarı deviceSecrets'a yazar,
+//     cihazın Auth hesabını açar ve parolasını bir kez döner. Anahtar yenilemede sürüm artmalıdır.
+//   unlinkStudentAccount: yanlış numara yazan hesabı öğrenciden ayırır; öğrenci ardından claimStudentNo ile doğru numarayı yazar.
+
+import { randomBytes } from 'node:crypto';
+
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+
+import type { Caller } from './checkin.js';
+import { refreshClaims, type AuthLike } from './claims.js';
+import { CheckinError as ApiError } from './receipt.js';
+
+/** provisionDevice'ın Auth'tan kullandıkları; testlerde sahtesi verilir. */
+export interface DeviceAuth extends AuthLike {
+  createUser(p: { uid: string; email: string; password: string }): Promise<unknown>;
+  updateUser(uid: string, p: { password: string; disabled?: boolean }): Promise<unknown>;
+}
+
+const ID = /^[A-Za-z0-9_-]{1,100}$/;
+const DEVICE_ID = /^[A-Za-z0-9_-]{3,40}$/;
+
+function str(d: Record<string, unknown>, k: string, re: RegExp): string {
+  const v = d[k];
+  if (typeof v !== 'string' || !re.test(v)) throw new ApiError(`format:${k}`, 'invalid-argument');
+  return v;
+}
+
+const roles = (c: Caller) => (Array.isArray(c.token.roles) ? (c.token.roles as unknown[]) : []);
+const isAdmin = (c: Caller) => c.token.admin === true;
+const instAdmin = (c: Caller, inst: string) => isAdmin(c) || (c.token.inst === inst && roles(c).includes('inst_admin'));
+
+export interface ProvisionResult {
+  deviceId: string;
+  kv: number;
+  /** Cihazın Auth hesabı: panel USB ile cihaza yazar, bir daha gösterilmez. */
+  email: string;
+  password: string;
+  status: 'created' | 'rekeyed';
+}
+
+/**
+ * İstek: { inst, deviceId, key (base64, 32 bayt, cihazın `key new` çıktısı), kv, roomId, name?, ssid? }.
+ * Panel anahtarı yalnızca aktarır, saklamaz (PROJE.md §8).
+ */
+export async function provisionDeviceCore(
+  db: Firestore,
+  auth: DeviceAuth,
+  caller: Caller | undefined,
+  data: unknown,
+): Promise<ProvisionResult> {
+  if (!caller) throw new ApiError('auth', 'unauthenticated');
+  const d = (data ?? {}) as Record<string, unknown>;
+  const inst = str(d, 'inst', ID);
+  if (!instAdmin(caller, inst)) throw new ApiError('role', 'permission-denied');
+  const deviceId = str(d, 'deviceId', DEVICE_ID);
+  const roomId = str(d, 'roomId', ID);
+  const key = typeof d.key === 'string' ? Buffer.from(d.key, 'base64') : Buffer.alloc(0);
+  if (key.length !== 32 || key.toString('base64') !== d.key) throw new ApiError('format:key', 'invalid-argument');
+  const kv = d.kv;
+  if (!Number.isInteger(kv) || (kv as number) < 1 || (kv as number) > 255) throw new ApiError('format:kv', 'invalid-argument');
+  const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 60) : `burda-${roomId}`;
+  const ssid = typeof d.ssid === 'string' && d.ssid.trim() ? d.ssid.trim().slice(0, 32) : name;
+
+  const instRef = db.doc(`institutions/${inst}`);
+  const [room, secret] = await Promise.all([
+    instRef.collection('rooms').doc(roomId).get(),
+    instRef.collection('deviceSecrets').doc(deviceId).get(),
+  ]);
+  if (!room.exists) throw new ApiError('room', 'not-found');
+  // Eski sürüme dönülmez: çalınan cihazın eski anahtarı yeniden geçerli olmasın.
+  const current = secret.data()?.version;
+  if (typeof current === 'number' && (kv as number) <= current) throw new ApiError('kv', 'failed-precondition');
+
+  // Auth hesabı önce: setClaimsDevice tetikleyicisi belge yazılınca hesabı bulabilsin.
+  const email = `${deviceId.toLowerCase()}@devices.burda`;
+  const password = randomBytes(24).toString('base64url');
+  let status: ProvisionResult['status'] = 'created';
+  try {
+    await auth.createUser({ uid: deviceId, email, password });
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'auth/uid-already-exists') throw e;
+    await auth.updateUser(deviceId, { password, disabled: false });
+    status = 'rekeyed';
+  }
+
+  const batch = db.batch();
+  batch.set(instRef.collection('deviceSecrets').doc(deviceId), {
+    key: key.toString('base64'),
+    version: kv,
+    createdAt: Timestamp.now(),
+  });
+  batch.set(
+    instRef.collection('devices').doc(deviceId),
+    {
+      name,
+      ssid,
+      roomId,
+      enabled: true,
+      disabledAt: FieldValue.delete(),
+      keyVersion: kv,
+      provisionedAt: Timestamp.now(),
+      provisionedBy: caller.uid,
+    },
+    { merge: true },
+  );
+  batch.set(room.ref, { deviceIds: FieldValue.arrayUnion(deviceId) }, { merge: true });
+  await batch.commit();
+
+  await refreshClaims(db, auth, deviceId, inst);
+  return { deviceId, kv: kv as number, email, password, status };
+}
+
+export interface UnlinkResult {
+  status: 'unlinked' | 'not-linked';
+  remainingAccounts: number;
+}
+
+/**
+ * Hesabı öğrenciden ayırır (yanlış numara). İstek: { inst, sid, uid }.
+ * Kurum yöneticisi ya da öğrencinin bölümünün bölüm yöneticisi çağırır. Hesabın claim'leri hemen düşer, belirteci iptal edilir.
+ */
+export async function unlinkStudentAccountCore(
+  db: Firestore,
+  auth: AuthLike,
+  caller: Caller | undefined,
+  data: unknown,
+): Promise<UnlinkResult> {
+  if (!caller) throw new ApiError('auth', 'unauthenticated');
+  const d = (data ?? {}) as Record<string, unknown>;
+  const inst = str(d, 'inst', ID);
+  const sid = str(d, 'sid', ID);
+  const uid = str(d, 'uid', /^[A-Za-z0-9_-]{1,128}$/);
+
+  const ref = db.doc(`institutions/${inst}/students/${sid}`);
+  const result = await db.runTransaction(async (tx): Promise<UnlinkResult> => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ApiError('student', 'not-found');
+    const s = snap.data()!;
+    const depts = Array.isArray(caller.token.depts) ? caller.token.depts : [];
+    const deptAdmin = caller.token.inst === inst && roles(caller).includes('dept_admin') && depts.includes(s.departmentId);
+    if (!instAdmin(caller, inst) && !deptAdmin) throw new ApiError('role', 'permission-denied');
+
+    const uids: string[] = Array.isArray(s.authUids) ? s.authUids : [];
+    if (!uids.includes(uid)) return { status: 'not-linked', remainingAccounts: uids.length };
+    tx.update(ref, { authUids: FieldValue.arrayRemove(uid) });
+    return { status: 'unlinked', remainingAccounts: uids.length - 1 };
+  });
+
+  if (result.status === 'unlinked') await refreshClaims(db, auth, uid, inst);
+  return result;
+}

@@ -59,6 +59,7 @@ await Promise.all([
     no: '2026000',
     authUids: [user.uid],
     phones: [{ keyId, pubKey: point.toString('base64'), label: 'deneme telefonu', pairedAt: Timestamp.now() }],
+    phoneKeyIds: [keyId],
   }),
 ]);
 console.log(`hazır: ${EMAIL} → ${SID}, cihaz ${DEVICE_ID} kv${KV}, etkinlik ${EVENT_ID} (${new Date(now + 4 * 3600_000).toLocaleTimeString('tr-TR')}'e kadar), telefon ${keyId}`);

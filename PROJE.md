@@ -138,11 +138,12 @@ Backend'de (internet varken, Firebase Auth ile)
   - Kurum ve rol bilgisi **custom claim** olarak tokene yazılır: `{ inst, roles[], admin?, depts?, sid? }`. Bir kişinin birden çok rolü olabilir (ör. öğretmen ve danışman). Kurallar bunu okur.
 - **Firestore** (veri modeli: §4). Panel sorguları (etkinliğe, tarihe, öğrenciye göre) Realtime Database'e göre daha rahat. Bölge: `europe-west3` (Frankfurt).
 - **Cloud Functions** (2. nesil):
-  - `registerPhone`: telefonun açık anahtarını öğrencinin `phones` listesine yazar (§3.3).
+  - `registerPhone`: telefonun açık anahtarını (iOS 65 baytlık nokta ya da Android 91 baytlık SPKI; eğri üstünde olduğu doğrulanır) öğrencinin `phones` listesine yazar (§3.3). Anahtar başka öğrenciye bağlıysa reddeder (`taken`); bunun için kimlikler `phoneKeyIds`'te de tutulur. Kaldırılmış anahtar geri eklenmez (`removed`), uygulama yeni anahtar üretir.
   - `submitCheckin`: uygulamanın gönderdiği makbuzu doğrular ve yoklamayı yazar (§3.3). Yoklamayı yalnızca bu Function ve panelden elle düzeltme yazar.
-  - `provisionDevice`: kurulumda cihazın ürettiği anahtarı `deviceSecrets`'a yazar. Anahtar yenilemede sürümünü artırır (§4, R11).
-  - `setClaims`: kullanıcı, öğrenci, cihaz ya da admin eklenince kurum ve rol bilgisini tokene yazar.
-  - `claimStudentNo`: uygulamada yazılan öğrenci numarasını hesaba bağlar, kayıt yoksa açar (K1).
+  - `provisionDevice` (kurum yöneticisi): cihazın `key new` ile ürettiği anahtarı ve sürümünü `deviceSecrets`'a yazar, cihaz belgesini ve sınıfın `deviceIds`'ini günceller, cihazın Auth hesabını (`<cihaz>@devices.burda`, uid = cihaz kimliği) açar ve parolasını bir kez döner; panel USB ile cihaza yazar. Anahtar yenilemede sürüm büyümeli, geri gidemez (R11). Devre dışı cihazı yeniden kurmak onu etkinleştirir.
+  - `unlinkStudentAccount` (kurum yöneticisi ya da öğrencinin bölüm yöneticisi): yanlış numara yazan hesabı öğrenciden ayırır; claim'i düşer, belirteci iptal edilir, öğrenci `claimStudentNo` ile doğru numarayı yazar.
+  - `setClaims`: `admins/{uid}`, `members/{uid}`, öğrencinin `authUids` alanı ya da cihazın `enabled` alanı değişince o hesabın claim'lerini bütün kaynaklarından baştan hesaplar ve yazar: `{ inst, roles[], admin?, depts?, sid? }`. Roller birleşir (ör. öğretmen + danışman + öğrenci). Bir rol, bölüm, kurum ya da öğrenci bağı kaybedilirse oturum belirteçleri iptal edilir; aksi halde kaldırılan kişi belirteci yenilenene kadar (≤1 sa) eski yetkisini kullanırdı. İki öğrenciye bağlı hesaba öğrenci rolü verilmez. Dört tetikleyici: `setClaimsAdmin`, `setClaimsMember`, `setClaimsStudent`, `setClaimsDevice`.
+  - `claimStudentNo`: uygulamada yazılan öğrenci numarasını hesaba bağlar, kayıt yoksa açar (K1). İstek `{ inst, no, departmentId? }`; numara kurumun `studentNoPattern`'ine (yoksa 5–12 hane) uymalı. Kayıtlı numarada hesap `authUids`'e eklenir (başka hesaba bağlı olsa da), yoksa `n-<no>` kimlikli öğrenci açılır; aynı yeni numarayı aynı anda yazan iki hesap tek öğrenci açar. Bir öğrenciye bağlı hesap başka numaraya geçemez (`already-linked`). Yanlış numara yazan öğrencinin hesabını kurum yöneticisi `unlinkStudentAccount` ile ayırır. Claim'leri hemen yazar, uygulama belirteci tazeler.
   - `planEvents`: dersin haftalık programından ve sınıfından dönemin etkinliklerini üretir. Tatiller düşer. Ders programı ya da sınıfı değişince gelecek etkinlikleri günceller.
   - `buildRoster`: dersin öğrenci listesi değişince gelecek etkinliklerin katılımcı listesini yeniden üretir.
   - `summarize`: etkinlik kapanınca sayıları ve öğrenci devam özetlerini (`students/{sid}/courses/{courseId}`) yazar. Devam ve danışman ekranları binlerce kayıt okumaz.
@@ -201,7 +202,8 @@ institutions/{inst}/
                                           // panelden ayarlanır, uygulama indirir (K14)
   students/{studentId}                  { no, name, email, departmentId, status, advisorUid?,
                                           authUids[], createdBy: "panel" | "app",
-                                          phones: [{ keyId, pubKey, label, pairedAt, removedAt? }] }
+                                          phones: [{ keyId, pubKey, label, pairedAt, removedAt? }],
+                                          phoneKeyIds: [keyId] }   // sorgu için; kaldırılanlar da kalır
   students/{studentId}/courses/{courseId}
                                         { present, late, absent, excused, total }   // summarize yazar
   courses/{courseId}                    { code: "BM305", name: "Nesnelerin İnterneti",
@@ -264,92 +266,15 @@ institutions/{inst}/
 - **Süre.** Öğretim elemanı etkinliğin bitişinden sonra `editWindowDays` gün (varsayılan 14) içinde düzeltebilir. Sonrası bölüm ya da kurum yöneticisinindir. `null` sınır koymaz.
 - **Öğrenci görür.** Her düzeltme öğrenciye bildirim olarak gider ve uygulamadaki Ders detayında görünür. Öğrenci yanlış gördüğü kaydı *Öğretmene bildir* ile sorar.
 
-**Kural taslağı:**
+**Kurallar:** `firebase/firestore.rules`, testleri `firebase/functions/src/test/rules.test.ts` (Firestore emulator, 18 senaryo). Özet:
 
-```
-function isAdmin()        { return request.auth.token.admin == true; }    // sistem yöneticisi
-function mine(inst)       { return request.auth.token.inst == inst; }
-function has(r)           { return r in request.auth.token.roles; }
-function isDevice(inst)   { return mine(inst) && has("device"); }
-function isStudent(inst)  { return mine(inst) && has("student"); }
-function manages(inst, d) {             // yönetici; d: ders ya da etkinlik belgesinin verisi
-  return isAdmin() || (mine(inst) && (has("inst_admin")
-      || (has("dept_admin") && d.departmentId in request.auth.token.depts)));
-}
-function teaches(inst, d)   { return mine(inst) && has("instructor") && request.auth.uid in d.instructorUids; }
-function canManage(inst, d) { return manages(inst, d) || teaches(inst, d); }
-
-match /institutions/{inst}/students/{sid} {
-  function st() { return get(/databases/$(database)/documents/institutions/$(inst)/students/$(sid)).data; }
-  allow read: if isAdmin() || (mine(inst) && (has("inst_admin") || has("dept_admin")))
-              || (isStudent(inst) && sid == request.auth.token.sid)
-              || (mine(inst) && has("advisor") && resource.data.advisorUid == request.auth.uid);
-  match /courses/{courseId} {           // devam özeti; danışman bütün derslerini görür
-    allow read: if isAdmin() || (mine(inst) && has("inst_admin"))
-                || (isStudent(inst) && sid == request.auth.token.sid)
-                || (mine(inst) && has("advisor") && st().advisorUid == request.auth.uid);
-  }
-}
-
-match /institutions/{inst}/courses/{courseId} {
-  function course() { return get(/databases/$(database)/documents/institutions/$(inst)/courses/$(courseId)).data; }
-  allow read:  if canManage(inst, resource.data)
-               || (isStudent(inst) && exists(/databases/$(database)/documents/institutions/$(inst)/courses/$(courseId)/enrollments/$(request.auth.token.sid)));
-  allow create, update: if canManage(inst, request.resource.data);
-
-  match /enrollments/{sid} {
-    allow read, write: if canManage(inst, course());   // Derse ekle. OBS aktarımı Functions'tan yazar.
-  }
-}
-
-match /{path=**}/enrollments/{sid} {    // öğrencinin kendi ders kayıtları
-  allow read: if has("student")
-              && resource.data.instId == request.auth.token.inst
-              && resource.data.studentId == request.auth.token.sid;
-}
-
-match /institutions/{inst}/events/{eventId} {
-  function instData() { return get(/databases/$(database)/documents/institutions/$(inst)).data; }
-  allow read:  if canManage(inst, resource.data)
-               || (isDevice(inst)  && request.auth.uid in resource.data.deviceIds)
-               || (isStudent(inst) && request.auth.token.sid in resource.data.roster);
-  allow create, update: if canManage(inst, request.resource.data);
-
-  match /attendance/{sid} {
-    function ev() { return get(/databases/$(database)/documents/institutions/$(inst)/events/$(eventId)).data; }
-    function inWindow() {                       // öğretmen için geriye dönük düzeltme süresi
-      return manages(inst, ev()) || instData().editWindowDays == null
-          || request.time < ev().endAt + duration.value(instData().editWindowDays, 'd');
-    }
-    allow read:   if canManage(inst, ev()) || (isStudent(inst) && sid == request.auth.token.sid);
-    allow create: if canManage(inst, ev()) && inWindow() && request.resource.data.source == "manual"
-                  && request.resource.data.editedBy == request.auth.uid;
-                  // Makbuzla gelen kaydı submitCheckin yazar (Admin SDK, kurallardan geçmez).
-    allow update: if canManage(inst, ev()) && inWindow()   // elle düzeltme, Derse ekle
-                  && request.resource.data.editedBy == request.auth.uid;
-    allow delete: if false;                     // silinmez, gerekçeyle düzeltilir
-
-    match /edits/{editId} {                     // düzeltme izi: yalnızca eklenir
-      allow read:   if canManage(inst, ev());
-      allow create: if canManage(inst, ev()) && inWindow() && request.resource.data.by == request.auth.uid;
-      allow update, delete: if false;
-    }
-  }
-
-  match /issued/{keyId} {                       // cihazın makbuz kaydı
-    function evt() { return get(/databases/$(database)/documents/institutions/$(inst)/events/$(eventId)).data; }
-    allow read:   if canManage(inst, evt());
-    allow create: if isDevice(inst) && request.resource.data.deviceId == request.auth.uid
-                  && request.auth.uid in evt().deviceIds;
-    allow update, delete: if false;
-  }
-}
-// Öğrenci kendi yoklama kayıtlarını collection group sorgusuyla okur (instId ve studentId alanlarıyla).
-// devices/{uid}: cihaz sadece kendi belgesinde durum alanlarını güncelleyebilir.
-// students/{sid}: phones ve authUids alanlarını sadece Function'lar yazar (numara bağlama, registerPhone, telefon kaldırma).
-// deviceSecrets/{uid}: allow read, write: if false. Yalnızca Functions (Admin SDK) erişir.
-// admins/{uid}: sadece admin okur ve yazar. admin claim'ini setClaims bu koleksiyondan verir.
-```
+- Kimlik ve rol custom claim'lerden gelir: `{ inst, roles[], admin?, depts?, sid? }`. Her yol `institutions/{inst}` altında; tokendeki `inst` eşleşmezse erişim yok. Sistem yöneticisi (`admin`) her kuruma erişir, kurum açar.
+- **Öğretmen** kendi derslerini ve etkinliklerini yönetir. Güncellemede eski ve yeni veri birlikte kontrol edilir: başkasının dersine kendini ekleyemez. **Bölüm yöneticisi** `depts` içindeki bölümlerin derslerini ve etkinliklerini yönetir, düzeltme süresi geçmiş kayıtları da düzeltir.
+- **Yoklama:** makbuzlu kaydı yalnızca `submitCheckin` yazar. Panel yalnızca `source: "manual"` kayıt açar (makbuz taşıyamaz) ve düzeltmede yalnızca `status`, `reason`, `note`, `editedBy`, `editedAt`, `listed`, `flags` değişir; makbuz, saat ve kaynak değişmez. Öğretmen etkinlikten sonra `editWindowDays` gün düzeltir. Kayıt silinmez, düzeltme izi (`edits`) yalnızca eklenir.
+- **Öğrenci** kendi belgesini, listesinde olduğu etkinlikleri, kayıtlı olduğu dersleri, kendi yoklamasını ve devam özetini okur; yoklama yazamaz, telefonlarını değiştiremez; kendi adına *Öğretmene bildir* açar. Kurumun `network` belgesini (cihaz ağ adı ve şifresi) indirir.
+- **Danışman** yalnızca `advisorUid`'i kendisi olan öğrencileri ve devam özetlerini görür, düzeltme yapamaz.
+- **Cihaz** kendi belgesinde yalnızca durum alanlarını (`lastSeenAt`, `lastSyncAt`, `issued`, `connected`, `rssi`, `clockOk`, `fw`) günceller, kendi etkinliklerini okur, kendi etkinliğine makbuz kaydı (`issued`) yazar.
+- **`deviceSecrets`** hiçbir istemciye açık değil. `phones`, `phoneKeyIds` ve `authUids` yalnızca Functions'tan yazılır.
 
 ## 5. Eşitleme (cihaz ↔ Firebase, isteğe bağlı)
 

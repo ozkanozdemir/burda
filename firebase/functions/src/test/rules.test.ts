@@ -1,0 +1,258 @@
+// firestore.rules'u Firestore emulator'üne karşı rol rol dener. Emulator yoksa atlanır:
+//   npm run test:emulator
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { after, before, beforeEach, describe, it } from 'node:test';
+
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  collection,
+  collectionGroup,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  type Firestore,
+} from 'firebase/firestore';
+
+const host = process.env.FIRESTORE_EMULATOR_HOST;
+const D = 'institutions/dpu';
+const HOUR = 3600_000;
+
+// Kullanıcılar ve custom claim'leri (setClaims'in yazacağı biçimde).
+const USERS: Record<string, Record<string, unknown>> = {
+  admin: { admin: true },
+  kurum: { inst: 'dpu', roles: ['inst_admin'] },
+  bolumBM: { inst: 'dpu', roles: ['dept_admin'], depts: ['bm'] },
+  bolumEE: { inst: 'dpu', roles: ['dept_admin'], depts: ['ee'] },
+  murat: { inst: 'dpu', roles: ['instructor'] },
+  kemal: { inst: 'dpu', roles: ['instructor'] },
+  danisman: { inst: 'dpu', roles: ['advisor'] },
+  ali: { inst: 'dpu', roles: ['student'], sid: 's-ali' },
+  veli: { inst: 'dpu', roles: ['student'], sid: 's-veli' },
+  b204: { inst: 'dpu', roles: ['device'] },
+  a201: { inst: 'dpu', roles: ['device'] },
+  disKurum: { inst: 'baska', roles: ['inst_admin'] },
+  disOgrenci: { inst: 'baska', roles: ['student'], sid: 's-ali' },
+};
+const UID: Record<string, string> = { murat: 'u-murat', kemal: 'u-kemal', danisman: 'u-danisman', b204: 'burda-B204', a201: 'burda-A201' };
+
+describe('Firestore kuralları (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST yok' }, () => {
+  let env: RulesTestEnvironment;
+  const db = (who: keyof typeof USERS | null): Firestore =>
+    who === null
+      ? (env.unauthenticatedContext().firestore() as unknown as Firestore)
+      : (env.authenticatedContext(UID[who] ?? `u-${who}`, USERS[who]).firestore() as unknown as Firestore);
+  const now = Date.now();
+
+  before(async () => {
+    const [h, p] = host!.split(':');
+    env = await initializeTestEnvironment({
+      projectId: 'demo-rules',
+      firestore: { host: h, port: Number(p), rules: readFileSync(resolve(__dirname, '../../../firestore.rules'), 'utf8') },
+    });
+  });
+
+  after(() => env?.cleanup());
+
+  beforeEach(async () => {
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      const event = (endAt: number) => ({
+        courseId: 'bm305',
+        departmentId: 'bm',
+        instructorUids: ['u-murat'],
+        deviceIds: ['burda-B204'],
+        roster: ['s-ali'],
+        startAt: Timestamp.fromMillis(endAt - 2 * HOUR),
+        endAt: Timestamp.fromMillis(endAt),
+        status: 'closed',
+      });
+      const att = { instId: 'dpu', studentId: 's-ali', deviceId: 'burda-B204', source: 'app', receipt: { tag: 'x' }, deviceTime: Timestamp.fromMillis(now - HOUR), listed: true, status: null };
+      await Promise.all([
+        setDoc(doc(f, D), { name: 'DPÜ', editWindowDays: 14 }),
+        setDoc(doc(f, 'institutions/baska'), { name: 'Başka' }),
+        setDoc(doc(f, `${D}/devices/burda-B204`), { name: 'burda-B204', roomId: 'B204', enabled: true }),
+        setDoc(doc(f, `${D}/devices/burda-A201`), { name: 'burda-A201', roomId: 'A201', enabled: true }),
+        setDoc(doc(f, `${D}/deviceSecrets/burda-B204`), { key: 'gizli', version: 1 }),
+        setDoc(doc(f, `${D}/network/current`), { aps: [{ ssid: 'burda-B204', psk: 'sifre' }] }),
+        setDoc(doc(f, `${D}/students/s-ali`), { no: '1', advisorUid: 'u-danisman', phones: [{ keyId: 'k' }] }),
+        setDoc(doc(f, `${D}/students/s-veli`), { no: '2' }),
+        setDoc(doc(f, `${D}/students/s-ali/courses/bm305`), { present: 1 }),
+        setDoc(doc(f, `${D}/courses/bm305`), { code: 'BM305', departmentId: 'bm', instructorUids: ['u-murat'] }),
+        setDoc(doc(f, `${D}/courses/bm303`), { code: 'BM303', departmentId: 'bm', instructorUids: ['u-kemal'] }),
+        setDoc(doc(f, `${D}/courses/bm305/enrollments/s-ali`), { instId: 'dpu', studentId: 's-ali', status: 'active' }),
+        setDoc(doc(f, `${D}/events/yeni`), event(now)),
+        setDoc(doc(f, `${D}/events/eski`), event(now - 30 * 24 * HOUR)),
+        setDoc(doc(f, `${D}/events/yeni/attendance/s-ali`), att),
+        setDoc(doc(f, `${D}/events/eski/attendance/s-ali`), att),
+        setDoc(doc(f, `${D}/events/yeni/issued/k`), { deviceId: 'burda-B204' }),
+      ]);
+    });
+  });
+
+  it('girişsiz kullanıcı hiçbir şeyi okuyamaz', async () => {
+    for (const p of [D, `${D}/events/yeni`, `${D}/network/current`, `${D}/students/s-ali`]) {
+      await assertFails(getDoc(doc(db(null), p)));
+    }
+  });
+
+  it('başka kurumun kullanıcısı bu kurumu göremez', async () => {
+    const x = db('disKurum');
+    for (const p of [D, `${D}/events/yeni`, `${D}/students/s-ali`, `${D}/devices/burda-B204`, `${D}/events/yeni/attendance/s-ali`]) {
+      await assertFails(getDoc(doc(x, p)));
+    }
+    await assertFails(getDoc(doc(db('disOgrenci'), `${D}/events/yeni/attendance/s-ali`)));
+    await assertFails(getDocs(query(collectionGroup(db('disOgrenci'), 'attendance'), where('instId', '==', 'dpu'), where('studentId', '==', 's-ali'))));
+  });
+
+  it('cihaz anahtarlarına kimse erişemez', async () => {
+    for (const who of ['admin', 'kurum', 'b204', 'murat'] as const) {
+      await assertFails(getDoc(doc(db(who), `${D}/deviceSecrets/burda-B204`)));
+    }
+    await assertFails(setDoc(doc(db('kurum'), `${D}/deviceSecrets/burda-B204`), { key: 'yeni', version: 2 }));
+  });
+
+  describe('öğrenci', () => {
+    it('kendi kayıtlarını görür, başkasınınkini görmez', async () => {
+      const ali = db('ali');
+      await assertSucceeds(getDoc(doc(ali, `${D}/students/s-ali`)));
+      await assertFails(getDoc(doc(ali, `${D}/students/s-veli`)));
+      await assertSucceeds(getDoc(doc(ali, `${D}/events/yeni/attendance/s-ali`)));
+      await assertFails(getDoc(doc(db('veli'), `${D}/events/yeni/attendance/s-ali`)));
+      await assertSucceeds(getDocs(query(collectionGroup(ali, 'attendance'), where('instId', '==', 'dpu'), where('studentId', '==', 's-ali'))));
+      await assertSucceeds(getDoc(doc(ali, `${D}/students/s-ali/courses/bm305`)));
+    });
+
+    it('listesinde olduğu etkinliği ve dersi görür', async () => {
+      await assertSucceeds(getDoc(doc(db('ali'), `${D}/events/yeni`)));
+      await assertFails(getDoc(doc(db('veli'), `${D}/events/yeni`)));
+      await assertSucceeds(getDocs(query(collection(db('ali'), `${D}/events`), where('roster', 'array-contains', 's-ali'))));
+      await assertSucceeds(getDoc(doc(db('ali'), `${D}/courses/bm305`)));
+      await assertFails(getDoc(doc(db('ali'), `${D}/courses/bm303`)));
+    });
+
+    it('cihaz ağ bilgisini indirir, cihazları ve makbuz kaydını göremez', async () => {
+      await assertSucceeds(getDoc(doc(db('ali'), `${D}/network/current`)));
+      await assertFails(getDoc(doc(db('ali'), `${D}/devices/burda-B204`)));
+      await assertFails(getDoc(doc(db('ali'), `${D}/events/yeni/issued/k`)));
+    });
+
+    it('yoklama yazamaz, telefonlarını değiştiremez', async () => {
+      await assertFails(setDoc(doc(db('veli'), `${D}/events/yeni/attendance/s-veli`), { instId: 'dpu', studentId: 's-veli', source: 'app', editedBy: 'u-veli' }));
+      await assertFails(setDoc(doc(db('veli'), `${D}/events/yeni/attendance/s-veli`), { instId: 'dpu', studentId: 's-veli', source: 'manual', editedBy: 'u-veli' }));
+      await assertFails(updateDoc(doc(db('ali'), `${D}/events/yeni/attendance/s-ali`), { status: 'present', editedBy: 'u-ali' }));
+      await assertFails(updateDoc(doc(db('ali'), `${D}/students/s-ali`), { phones: [] }));
+    });
+
+    it('kendi adına "Öğretmene bildir" açar', async () => {
+      await assertSucceeds(setDoc(doc(db('ali'), `${D}/events/yeni/requests/s-ali`), { reason: 'baglanamadim', status: 'open' }));
+      await assertFails(setDoc(doc(db('ali'), `${D}/events/yeni/requests/s-veli`), { reason: 'baglanamadim', status: 'open' }));
+      await assertFails(setDoc(doc(db('veli'), `${D}/events/yeni/requests/s-veli`), { reason: 'x', status: 'closed' }));
+    });
+  });
+
+  describe('öğretmen', () => {
+    it('kendi dersini yönetir, başkasınınkine dokunamaz', async () => {
+      const m = db('murat');
+      await assertSucceeds(getDoc(doc(m, `${D}/courses/bm305`)));
+      await assertSucceeds(updateDoc(doc(m, `${D}/courses/bm305`), { name: 'Nesnelerin İnterneti' }));
+      await assertFails(getDoc(doc(m, `${D}/courses/bm303`)));
+      // Başkasının dersine kendini ekleyemez.
+      await assertFails(updateDoc(doc(m, `${D}/courses/bm303`), { instructorUids: ['u-kemal', 'u-murat'] }));
+      await assertSucceeds(setDoc(doc(m, `${D}/courses/bm305/enrollments/s-veli`), { instId: 'dpu', studentId: 's-veli', status: 'active' }));
+      await assertFails(setDoc(doc(m, `${D}/courses/bm305/enrollments/s-veli`), { instId: 'baska', studentId: 's-veli' }));
+      await assertFails(deleteDoc(doc(m, `${D}/courses/bm305/enrollments/s-ali`)));
+    });
+
+    it('yoklamayı gerekçeyle düzeltir; makbuzu, saati ve kaynağı değiştiremez', async () => {
+      const m = db('murat');
+      const p = `${D}/events/yeni/attendance/s-ali`;
+      await assertSucceeds(getDoc(doc(m, p)));
+      await assertSucceeds(updateDoc(doc(m, p), { status: 'excused', reason: 'belgeli', editedBy: 'u-murat' }));
+      await assertFails(updateDoc(doc(m, p), { status: 'present', editedBy: 'u-kemal' }));
+      await assertFails(updateDoc(doc(m, p), { receipt: { tag: 'sahte' }, editedBy: 'u-murat' }));
+      await assertFails(updateDoc(doc(m, p), { deviceTime: Timestamp.now(), editedBy: 'u-murat' }));
+      await assertFails(updateDoc(doc(m, p), { source: 'manual', editedBy: 'u-murat' }));
+      await assertFails(deleteDoc(doc(m, p)));
+      await assertFails(updateDoc(doc(db('kemal'), p), { status: 'absent', editedBy: 'u-kemal' }));
+    });
+
+    it('elle kayıt açar ama makbuzlu kayıt taklit edemez', async () => {
+      const m = db('murat');
+      const p = `${D}/events/yeni/attendance/s-veli`;
+      await assertSucceeds(setDoc(doc(m, p), { instId: 'dpu', studentId: 's-veli', source: 'manual', status: 'present', reason: 'telefonu yok', editedBy: 'u-murat' }));
+      await assertFails(setDoc(doc(m, `${D}/events/yeni/attendance/s-x`), { instId: 'dpu', studentId: 's-x', source: 'app', editedBy: 'u-murat' }));
+      await assertFails(setDoc(doc(m, `${D}/events/yeni/attendance/s-y`), { instId: 'dpu', studentId: 's-y', source: 'manual', receipt: { tag: 'x' }, editedBy: 'u-murat' }));
+    });
+
+    it('düzeltme süresi geçince düzeltemez; bölüm yöneticisi düzeltir', async () => {
+      const p = `${D}/events/eski/attendance/s-ali`;
+      await assertFails(updateDoc(doc(db('murat'), p), { status: 'excused', editedBy: 'u-murat' }));
+      await assertSucceeds(updateDoc(doc(db('bolumBM'), p), { status: 'excused', editedBy: 'u-bolumBM' }));
+      await assertFails(updateDoc(doc(db('bolumEE'), p), { status: 'excused', editedBy: 'u-bolumEE' }));
+    });
+
+    it('öğrenci belgesini ve cihaz anahtarını göremez', async () => {
+      await assertFails(getDoc(doc(db('murat'), `${D}/students/s-ali`)));
+      await assertSucceeds(getDoc(doc(db('murat'), `${D}/events/yeni/issued/k`)));
+    });
+  });
+
+  it('danışman yalnızca kendi öğrencisini ve devam özetini görür', async () => {
+    const d = db('danisman');
+    await assertSucceeds(getDoc(doc(d, `${D}/students/s-ali`)));
+    await assertSucceeds(getDoc(doc(d, `${D}/students/s-ali/courses/bm305`)));
+    await assertFails(getDoc(doc(d, `${D}/students/s-veli`)));
+    await assertFails(updateDoc(doc(d, `${D}/events/yeni/attendance/s-ali`), { status: 'absent', editedBy: 'u-danisman' }));
+  });
+
+  describe('cihaz', () => {
+    it('yalnızca kendi durum alanlarını günceller', async () => {
+      await assertSucceeds(updateDoc(doc(db('b204'), `${D}/devices/burda-B204`), { lastSeenAt: Timestamp.now(), issued: 12 }));
+      await assertFails(updateDoc(doc(db('b204'), `${D}/devices/burda-B204`), { roomId: 'A201' }));
+      await assertFails(updateDoc(doc(db('b204'), `${D}/devices/burda-B204`), { enabled: true, disabledAt: null }));
+      await assertFails(updateDoc(doc(db('b204'), `${D}/devices/burda-A201`), { lastSeenAt: Timestamp.now() }));
+    });
+
+    it('kendi etkinliğini okur, makbuz kaydı yazar, yoklama yazamaz', async () => {
+      await assertSucceeds(getDoc(doc(db('b204'), `${D}/events/yeni`)));
+      await assertFails(getDoc(doc(db('a201'), `${D}/events/yeni`)));
+      await assertSucceeds(setDoc(doc(db('b204'), `${D}/events/yeni/issued/k2`), { deviceId: 'burda-B204', deviceTime: Timestamp.now() }));
+      await assertFails(setDoc(doc(db('a201'), `${D}/events/yeni/issued/k3`), { deviceId: 'burda-A201' }));
+      await assertFails(setDoc(doc(db('b204'), `${D}/events/yeni/issued/k4`), { deviceId: 'burda-A201' }));
+      await assertFails(setDoc(doc(db('b204'), `${D}/events/yeni/attendance/s-veli`), { instId: 'dpu', studentId: 's-veli', source: 'manual', editedBy: 'burda-B204' }));
+    });
+  });
+
+  describe('yöneticiler', () => {
+    it('kurum yöneticisi cihaz ve öğrenci açar, telefonlara dokunamaz', async () => {
+      const k = db('kurum');
+      await assertSucceeds(setDoc(doc(k, `${D}/devices/burda-C1`), { name: 'burda-C1', enabled: true }));
+      await assertSucceeds(getDoc(doc(k, `${D}/devices/burda-B204`)));
+      await assertSucceeds(setDoc(doc(k, `${D}/students/s-yeni`), { no: '3' }));
+      await assertFails(setDoc(doc(k, `${D}/students/s-yeni2`), { no: '4', phones: [{ keyId: 'k' }] }));
+      await assertFails(updateDoc(doc(k, `${D}/students/s-ali`), { phones: [] }));
+      await assertFails(updateDoc(doc(k, `${D}/students/s-ali`), { authUids: ['u-baskasi'] }));
+      await assertFails(updateDoc(doc(k, `${D}/students/s-ali`), { phoneKeyIds: ['sahte'] }));
+      await assertSucceeds(updateDoc(doc(k, `${D}/students/s-ali`), { advisorUid: 'u-baska-hoca' }));
+    });
+
+    it('kurumu yalnızca sistem yöneticisi açar', async () => {
+      await assertSucceeds(setDoc(doc(db('admin'), 'institutions/yeni'), { name: 'Yeni' }));
+      await assertFails(setDoc(doc(db('kurum'), 'institutions/yeni2'), { name: 'Yeni' }));
+      await assertFails(deleteDoc(doc(db('admin'), D)));
+    });
+  });
+});

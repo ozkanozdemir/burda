@@ -1,0 +1,223 @@
+// registerPhone, provisionDevice ve unlinkStudentAccount'u Firestore emulator'üne karşı dener.
+// Firebase Auth yerine bellek içi sahte kullanılır.   npm run test:emulator
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { before, beforeEach, describe, it } from 'node:test';
+
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+
+import { provisionDeviceCore, unlinkStudentAccountCore, type DeviceAuth } from '../admin.js';
+import type { Caller } from '../checkin.js';
+import { parsePhoneKey, registerPhoneCore } from '../phone.js';
+import { phoneKeyId } from '../receipt.js';
+import { claimStudentNoCore } from '../student.js';
+
+const host = process.env.FIRESTORE_EMULATOR_HOST;
+const PROJECT = 'demo-admin';
+const D = 'institutions/dpu';
+
+class FakeAuth implements DeviceAuth {
+  users = new Map<string, { email?: string; password?: string; disabled?: boolean; claims?: Record<string, unknown> }>();
+  revoked: string[] = [];
+  async getUser(uid: string) {
+    const u = this.users.get(uid);
+    if (!u) throw Object.assign(new Error('yok'), { code: 'auth/user-not-found' });
+    return { customClaims: u.claims };
+  }
+  async setCustomUserClaims(uid: string, c: object | null) {
+    this.users.get(uid)!.claims = (c ?? undefined) as Record<string, unknown> | undefined;
+  }
+  async revokeRefreshTokens(uid: string) {
+    this.revoked.push(uid);
+  }
+  async createUser(p: { uid: string; email: string; password: string }) {
+    if (this.users.has(p.uid)) throw Object.assign(new Error('var'), { code: 'auth/uid-already-exists' });
+    this.users.set(p.uid, { email: p.email, password: p.password });
+  }
+  async updateUser(uid: string, p: { password: string; disabled?: boolean }) {
+    Object.assign(this.users.get(uid)!, p);
+  }
+}
+
+const who = (uid: string, token: Record<string, unknown>): Caller => ({ uid, token });
+const ali = who('u-ali', { inst: 'dpu', roles: ['student'], sid: 's-ali' });
+const veli = who('u-veli', { inst: 'dpu', roles: ['student'], sid: 's-veli' });
+const kurum = who('u-kurum', { inst: 'dpu', roles: ['inst_admin'] });
+
+// Telefon anahtarı: iOS 65 baytlık nokta, Android 91 baytlık SPKI verir.
+function phone() {
+  const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const spki = publicKey.export({ format: 'der', type: 'spki' });
+  return { point: spki.subarray(26).toString('base64'), spki: spki.toString('base64') };
+}
+
+describe('telefon anahtarı biçimi', () => {
+  it('nokta ve SPKI aynı anahtar kimliğini verir; eğri dışını reddeder', () => {
+    const p = phone();
+    assert.equal(phoneKeyId(parsePhoneKey(p.point)), phoneKeyId(parsePhoneKey(p.spki)));
+    assert.throws(() => parsePhoneKey(Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString('base64')), { reason: 'format:pubKey' });
+    assert.throws(() => parsePhoneKey('kısa'), { reason: 'format:pubKey' });
+    assert.throws(() => parsePhoneKey(42), { reason: 'format:pubKey' });
+  });
+});
+
+describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST yok' }, () => {
+  let db: Firestore;
+  let auth: FakeAuth;
+  const rejects = (p: Promise<unknown>, reason: string) => assert.rejects(p, { reason });
+
+  before(() => {
+    initializeApp({ projectId: PROJECT });
+    db = getFirestore();
+  });
+
+  beforeEach(async () => {
+    auth = new FakeAuth();
+    for (const u of ['u-ali', 'u-veli', 'u-kurum']) auth.users.set(u, {});
+    await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+    await Promise.all([
+      db.doc(D).set({ name: 'DPÜ' }),
+      db.doc(`${D}/rooms/B204`).set({ code: 'B204', capacity: 70 }),
+      db.doc(`${D}/students/s-ali`).set({ no: '202300001', departmentId: 'bm', authUids: ['u-ali'], phones: [] }),
+      db.doc(`${D}/students/s-veli`).set({ no: '202300002', departmentId: 'ee', authUids: ['u-veli'], phones: [] }),
+    ]);
+  });
+
+  describe('registerPhone', () => {
+    it('iPhone ve Android anahtarını kaydeder', async () => {
+      const a = phone();
+      const b = phone();
+      const r1 = await registerPhoneCore(db, ali, { pubKey: a.point, label: '  iPhone 17 Pro  ' });
+      assert.equal(r1.status, 'registered');
+      assert.equal(r1.keyId, phoneKeyId(Buffer.from(a.point, 'base64')));
+      const r2 = await registerPhoneCore(db, ali, { pubKey: b.spki });
+      assert.deepEqual([r2.status, r2.phones], ['registered', 2]);
+      const s = (await db.doc(`${D}/students/s-ali`).get()).data()!;
+      assert.deepEqual(s.phoneKeyIds, [r1.keyId, r2.keyId]);
+      assert.equal(s.phones[0].label, 'iPhone 17 Pro');
+      assert.equal(s.phones[1].pubKey, b.point); // SPKI'den nokta olarak saklanır
+      assert.ok(s.phones[0].pairedAt instanceof Timestamp);
+    });
+
+    it('aynı anahtarı ikinci kez kaydetmek sorun değil', async () => {
+      const a = phone();
+      await registerPhoneCore(db, ali, { pubKey: a.point });
+      assert.deepEqual(await registerPhoneCore(db, ali, { pubKey: a.point }), {
+        status: 'already',
+        keyId: phoneKeyId(Buffer.from(a.point, 'base64')),
+        phones: 1,
+      });
+    });
+
+    it('başka öğrencinin telefonunu kaydetmez', async () => {
+      const a = phone();
+      await registerPhoneCore(db, ali, { pubKey: a.point });
+      await rejects(registerPhoneCore(db, veli, { pubKey: a.spki }), 'taken');
+    });
+
+    it('kaldırılan anahtarı geri kaydetmez', async () => {
+      const a = phone();
+      const { keyId } = await registerPhoneCore(db, ali, { pubKey: a.point });
+      await db.doc(`${D}/students/s-ali`).update({
+        phones: [{ keyId, pubKey: a.point, removedAt: Timestamp.now() }],
+      });
+      await rejects(registerPhoneCore(db, ali, { pubKey: a.point }), 'removed');
+      await rejects(registerPhoneCore(db, veli, { pubKey: a.point }), 'taken');
+    });
+
+    it('öğrenci olmayanı ve girişsizi reddeder', async () => {
+      await rejects(registerPhoneCore(db, kurum, { pubKey: phone().point }), 'role');
+      await rejects(registerPhoneCore(db, undefined, { pubKey: phone().point }), 'auth');
+      await rejects(registerPhoneCore(db, who('u-x', { inst: 'dpu', roles: ['student'], sid: 's-yok' }), { pubKey: phone().point }), 'student');
+    });
+  });
+
+  describe('provisionDevice', () => {
+    const key = (b = randomBytes(32)) => b.toString('base64');
+    const req = (over: Record<string, unknown> = {}) => ({ inst: 'dpu', deviceId: 'burda-B204', key: key(), kv: 1, roomId: 'B204', ...over });
+
+    it('cihazı kurar: Auth hesabı, anahtar, belge, sınıf ve claim', async () => {
+      const k = key();
+      const r = await provisionDeviceCore(db, auth, kurum, req({ key: k }));
+      assert.equal(r.status, 'created');
+      assert.equal(r.email, 'burda-b204@devices.burda');
+      assert.ok(r.password.length >= 30);
+      assert.equal(auth.users.get('burda-B204')?.password, r.password);
+      assert.deepEqual((await db.doc(`${D}/deviceSecrets/burda-B204`).get()).data()?.key, k);
+      const dev = (await db.doc(`${D}/devices/burda-B204`).get()).data()!;
+      assert.deepEqual([dev.enabled, dev.keyVersion, dev.roomId, dev.name, dev.ssid], [true, 1, 'B204', 'burda-B204', 'burda-B204']);
+      assert.deepEqual((await db.doc(`${D}/rooms/B204`).get()).data()?.deviceIds, ['burda-B204']);
+      assert.deepEqual(auth.users.get('burda-B204')?.claims, { inst: 'dpu', roles: ['device'] });
+    });
+
+    it('anahtarı yeniler; sürüm geri gidemez', async () => {
+      const first = await provisionDeviceCore(db, auth, kurum, req());
+      const k2 = key();
+      const r = await provisionDeviceCore(db, auth, kurum, req({ key: k2, kv: 2 }));
+      assert.equal(r.status, 'rekeyed');
+      assert.notEqual(r.password, first.password);
+      assert.deepEqual((await db.doc(`${D}/deviceSecrets/burda-B204`).get()).data(), {
+        key: k2,
+        version: 2,
+        createdAt: (await db.doc(`${D}/deviceSecrets/burda-B204`).get()).data()?.createdAt,
+      });
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 2 })), 'kv');
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 1 })), 'kv');
+    });
+
+    it('devre dışı cihazı yeniden kurunca etkinleştirir', async () => {
+      await provisionDeviceCore(db, auth, kurum, req());
+      await db.doc(`${D}/devices/burda-B204`).update({ enabled: false, disabledAt: Timestamp.now() });
+      await provisionDeviceCore(db, auth, kurum, req({ kv: 2 }));
+      const dev = (await db.doc(`${D}/devices/burda-B204`).get()).data()!;
+      assert.equal(dev.enabled, true);
+      assert.equal(dev.disabledAt, undefined);
+      assert.equal(auth.users.get('burda-B204')?.disabled, false);
+    });
+
+    it('yetkisizi ve bozuk isteği reddeder', async () => {
+      await rejects(provisionDeviceCore(db, auth, who('u-hoca', { inst: 'dpu', roles: ['instructor'] }), req()), 'role');
+      await rejects(provisionDeviceCore(db, auth, who('u-dis', { inst: 'baska', roles: ['inst_admin'] }), req()), 'role');
+      await rejects(provisionDeviceCore(db, auth, undefined, req()), 'auth');
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ key: key(randomBytes(16)) })), 'format:key');
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ deviceId: 'a/b' })), 'format:deviceId');
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 0 })), 'format:kv');
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ roomId: 'YOK' })), 'room');
+      assert.equal(auth.users.has('burda-B204'), false); // reddedilen istek hesap açmaz
+    });
+
+    it('sistem yöneticisi her kurumda kurabilir', async () => {
+      assert.equal((await provisionDeviceCore(db, auth, who('u-admin', { admin: true }), req())).status, 'created');
+    });
+  });
+
+  describe('unlinkStudentAccount', () => {
+    it('hesabı ayırır, claim\'i düşürür; öğrenci doğru numarayı yazabilir', async () => {
+      auth.users.get('u-ali')!.claims = { inst: 'dpu', roles: ['student'], sid: 's-ali' };
+      assert.deepEqual(await unlinkStudentAccountCore(db, auth, kurum, { inst: 'dpu', sid: 's-ali', uid: 'u-ali' }), {
+        status: 'unlinked',
+        remainingAccounts: 0,
+      });
+      assert.deepEqual((await db.doc(`${D}/students/s-ali`).get()).data()?.authUids, []);
+      assert.equal(auth.users.get('u-ali')?.claims, undefined);
+      assert.deepEqual(auth.revoked, ['u-ali']);
+      // Belirteci tazelenmiş, claim'siz hesap doğru numarayı yazar.
+      const r = await claimStudentNoCore(db, auth, who('u-ali', {}), { inst: 'dpu', no: '202300099' });
+      assert.equal(r.status, 'created');
+    });
+
+    it('bağlı değilse bir şey yapmaz', async () => {
+      assert.equal((await unlinkStudentAccountCore(db, auth, kurum, { inst: 'dpu', sid: 's-ali', uid: 'u-veli' })).status, 'not-linked');
+    });
+
+    it('öğrencinin bölüm yöneticisi ayırabilir, başkası ayıramaz', async () => {
+      const bm = who('u-bm', { inst: 'dpu', roles: ['dept_admin'], depts: ['bm'] });
+      await rejects(unlinkStudentAccountCore(db, auth, bm, { inst: 'dpu', sid: 's-veli', uid: 'u-veli' }), 'role');
+      assert.equal((await unlinkStudentAccountCore(db, auth, bm, { inst: 'dpu', sid: 's-ali', uid: 'u-ali' })).status, 'unlinked');
+      await rejects(unlinkStudentAccountCore(db, auth, who('u-hoca', { inst: 'dpu', roles: ['instructor'] }), { inst: 'dpu', sid: 's-veli', uid: 'u-veli' }), 'role');
+      await rejects(unlinkStudentAccountCore(db, auth, ali, { inst: 'dpu', sid: 's-ali', uid: 'u-ali' }), 'role');
+      await rejects(unlinkStudentAccountCore(db, auth, kurum, { inst: 'dpu', sid: 's-yok', uid: 'u-ali' }), 'student');
+    });
+  });
+});

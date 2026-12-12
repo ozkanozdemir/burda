@@ -1,10 +1,199 @@
 rules_version = '2';
-// Şimdilik her istemciyi reddeder (konsoldaki üretim modu ile aynı).
-// Yoklamayı submitCheckin (Admin SDK) yazar, kurallardan geçmez. Asıl kurallar: PROJE.md §4.
+
+// burda Firestore kuralları (PROJE.md §4, K16, K17).
+// Kimlik ve rol custom claim'lerden gelir: { inst, roles[], admin?, depts?, sid? } (setClaims yazar).
+// Makbuzla gelen yoklamayı submitCheckin, telefon ve numara bağlamayı Functions yazar (Admin SDK, kurallardan geçmez).
+// Testler: firebase/functions/src/test/rules.test.ts
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    // ---------- kimlik ----------
+    function signedIn()  { return request.auth != null; }
+    function isAdmin()   { return signedIn() && request.auth.token.get('admin', false) == true; }
+    function mine(inst)  { return signedIn() && request.auth.token.get('inst', '') == inst; }
+    function has(r)      { return signedIn() && r in request.auth.token.get('roles', []); }
+    function isStudent(inst) { return mine(inst) && has('student'); }
+    function isDevice(inst)  { return mine(inst) && has('device'); }
+    function instAdmin(inst) { return isAdmin() || (mine(inst) && has('inst_admin')); }
+    // Panel kullanıcısı (öğrenci ve cihaz değil).
+    function staff(inst) {
+      return isAdmin() || (mine(inst) && (has('inst_admin') || has('dept_admin') || has('instructor') || has('advisor')));
+    }
+    // d: ders ya da etkinlik verisi (departmentId, instructorUids taşır).
+    function manages(inst, d) {
+      return instAdmin(inst)
+          || (mine(inst) && has('dept_admin') && d.departmentId in request.auth.token.get('depts', []));
+    }
+    function teaches(inst, d)   { return mine(inst) && has('instructor') && request.auth.uid in d.instructorUids; }
+    function canManage(inst, d) { return manages(inst, d) || teaches(inst, d); }
+    // Güncellemede hem eski hem yeni veri yetkili olmalı: öğretmen başkasının dersine kendini ekleyemez.
+    function canUpdate(inst)    { return canManage(inst, resource.data) && canManage(inst, request.resource.data); }
+    function onlyChanges(keys)  { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    function instPath(inst)  { return /databases/$(database)/documents/institutions/$(inst); }
+
+    // ---------- sistem ----------
+    match /admins/{uid} {
+      allow read, write: if isAdmin();
+    }
+
+    match /institutions/{inst} {
+      allow read:   if isAdmin() || mine(inst);
+      allow create: if isAdmin();
+      allow update: if instAdmin(inst);
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read:  if staff(inst) || (mine(inst) && request.auth.uid == uid);
+        allow write: if instAdmin(inst);
+      }
+
+      match /departments/{id} {
+        allow read:  if isAdmin() || mine(inst);
+        allow write: if instAdmin(inst);
+      }
+      match /terms/{id} {
+        allow read:  if isAdmin() || mine(inst);
+        allow write: if instAdmin(inst);
+      }
+      match /rooms/{id} {
+        allow read:  if isAdmin() || mine(inst);
+        allow write: if instAdmin(inst);
+      }
+
+      // Cihaz: panel yönetir; cihaz yalnızca kendi durum alanlarını günceller.
+      match /devices/{deviceId} {
+        allow read:   if staff(inst) || (isDevice(inst) && request.auth.uid == deviceId);
+        allow create, delete: if instAdmin(inst);
+        allow update: if instAdmin(inst)
+                      || (isDevice(inst) && request.auth.uid == deviceId
+                          && onlyChanges(['lastSeenAt', 'lastSyncAt', 'issued', 'connected', 'rssi', 'clockOk', 'fw']));
+      }
+
+      // Cihaz anahtarları (K_cihaz): hiçbir istemci okuyamaz, yazamaz. Yalnızca Functions.
+      match /deviceSecrets/{deviceId} {
+        allow read, write: if false;
+      }
+
+      // Cihazların ağ adı ve şifresi: kurumun bütün kullanıcıları indirir (K9, K14).
+      match /network/{doc} {
+        allow read:  if isAdmin() || mine(inst);
+        allow write: if instAdmin(inst);
+      }
+
+      match /students/{sid} {
+        function st() { return get(/databases/$(database)/documents/institutions/$(inst)/students/$(sid)).data; }
+        allow read: if instAdmin(inst)
+                    || (mine(inst) && has('dept_admin'))
+                    || (isStudent(inst) && sid == request.auth.token.sid)
+                    || (mine(inst) && has('advisor') && resource.data.get('advisorUid', '') == request.auth.uid);
+        // Panel öğrenci açar ve düzenler; telefonlar ve bağlı hesaplar yalnızca Functions'tan
+        // (registerPhone, claimStudentNo, unlinkStudentAccount).
+        allow create: if (instAdmin(inst) || (mine(inst) && has('dept_admin')))
+                      && request.resource.data.get('phones', []).size() == 0
+                      && request.resource.data.get('authUids', []).size() == 0
+                      && request.resource.data.get('phoneKeyIds', []).size() == 0;
+        allow update: if (instAdmin(inst) || (mine(inst) && has('dept_admin')))
+                      && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phones', 'phoneKeyIds', 'authUids']);
+        allow delete: if false;
+
+        // Devam özeti: summarize yazar.
+        match /courses/{courseId} {
+          allow read: if instAdmin(inst)
+                      || (isStudent(inst) && sid == request.auth.token.sid)
+                      || (mine(inst) && has('advisor') && st().get('advisorUid', '') == request.auth.uid);
+          allow write: if false;
+        }
+      }
+
+      match /courses/{courseId} {
+        function course() { return get(/databases/$(database)/documents/institutions/$(inst)/courses/$(courseId)).data; }
+        allow read:   if canManage(inst, resource.data)
+                      || (isStudent(inst) && exists(/databases/$(database)/documents/institutions/$(inst)/courses/$(courseId)/enrollments/$(request.auth.token.sid)));
+        allow create: if canManage(inst, request.resource.data);
+        allow update: if canUpdate(inst);
+        allow delete: if manages(inst, resource.data);
+
+        // Ders kaydı: silinmez, bırakan "dropped" olur.
+        match /enrollments/{sid} {
+          allow read:   if canManage(inst, course());
+          allow create, update: if canManage(inst, course())
+                                && request.resource.data.instId == inst
+                                && request.resource.data.studentId == sid;
+          allow delete: if false;
+        }
+      }
+
+      match /events/{eventId} {
+        function ev() { return get(/databases/$(database)/documents/institutions/$(inst)/events/$(eventId)).data; }
+        function instData() { return get(instPath(inst)).data; }
+        // Öğretmen etkinlikten sonra editWindowDays gün düzeltebilir; sonrası bölüm ve kurum yöneticisinin.
+        function inWindow() {
+          return manages(inst, ev())
+              || instData().get('editWindowDays', null) == null
+              || request.time < ev().endAt + duration.value(instData().editWindowDays, 'd');
+        }
+
+        allow read:   if canManage(inst, resource.data)
+                      || (isDevice(inst) && request.auth.uid in resource.data.deviceIds)
+                      || (isStudent(inst) && request.auth.token.sid in resource.data.roster);
+        allow create: if canManage(inst, request.resource.data);
+        allow update: if canUpdate(inst);
+        allow delete: if false;   // iptal "cancelled" durumuyla
+
+        match /attendance/{sid} {
+          allow read:   if canManage(inst, ev()) || (isStudent(inst) && sid == request.auth.token.sid);
+          // Makbuzla gelen kaydı submitCheckin yazar. Panelden yalnızca elle kayıt açılır.
+          allow create: if canManage(inst, ev()) && inWindow()
+                        && request.resource.data.source == 'manual'
+                        && request.resource.data.instId == inst
+                        && request.resource.data.studentId == sid
+                        && request.resource.data.editedBy == request.auth.uid
+                        && !('receipt' in request.resource.data);
+          // Düzeltme: durum, gerekçe, not ve Derse ekle. Makbuz, saat ve kaynak değişmez.
+          allow update: if canManage(inst, ev()) && inWindow()
+                        && request.resource.data.editedBy == request.auth.uid
+                        && onlyChanges(['status', 'reason', 'note', 'editedBy', 'editedAt', 'listed', 'flags']);
+          allow delete: if false;   // silinmez, gerekçeyle düzeltilir
+
+          match /edits/{editId} {   // düzeltme izi: yalnızca eklenir
+            allow read:   if canManage(inst, ev());
+            allow create: if canManage(inst, ev()) && inWindow() && request.resource.data.by == request.auth.uid;
+            allow update, delete: if false;
+          }
+        }
+
+        // "Öğretmene bildir": öğrenci kendi isteğini açar, öğretmen kapatır.
+        match /requests/{sid} {
+          allow read:   if canManage(inst, ev()) || (isStudent(inst) && sid == request.auth.token.sid);
+          allow create: if isStudent(inst) && sid == request.auth.token.sid
+                        && request.resource.data.keys().hasOnly(['reason', 'note', 'createdAt', 'status'])
+                        && request.resource.data.status == 'open';
+          allow update: if canManage(inst, ev()) && onlyChanges(['status', 'closedBy', 'closedAt']);
+          allow delete: if false;
+        }
+
+        // Cihazın makbuz kaydı (yedek, PROJE.md §5).
+        match /issued/{keyId} {
+          allow read:   if canManage(inst, ev());
+          allow create: if isDevice(inst) && request.resource.data.deviceId == request.auth.uid
+                        && request.auth.uid in ev().deviceIds;
+          allow update, delete: if false;
+        }
+      }
+    }
+
+    // ---------- öğrencinin kendi kayıtları (collection group) ----------
+    match /{path=**}/attendance/{sid} {
+      allow read: if signedIn() && has('student')
+                  && resource.data.instId == request.auth.token.inst
+                  && resource.data.studentId == request.auth.token.sid;
+    }
+    match /{path=**}/enrollments/{sid} {
+      allow read: if signedIn() && has('student')
+                  && resource.data.instId == request.auth.token.inst
+                  && resource.data.studentId == request.auth.token.sid;
     }
   }
 }
