@@ -4,39 +4,31 @@
 #include <esp_http_server.h>
 #include <esp_random.h>
 #include <lwip/sockets.h>
-#include <sys/time.h>
-
-#include <vector>
 
 #include "ap.h"
 #include "settings.h"
-#include "verify.h"
+#include "store.h"
+#include "timekeep.h"
+#include "token.h"
 
 namespace api {
 namespace {
 
+// hello'da verilen nonce, telefonun imzaladığı saat ve saat kaynağıyla birlikte saklanır.
 struct Nonce {
   char hex[33];
   uint32_t at;
   bool used;
-};
-
-// Faz 0: kayıtlar yalnızca RAM'de. LittleFS'e yazmak Faz 1'in işi.
-struct Record {
-  String studentId;
-  uint32_t no;
-  int64_t deviceTimeMs;  // saat bilinmiyorsa 0
-  uint32_t uptimeMs;
-  bool signedOk;
+  int64_t deviceTime;
+  const char *timeSource;
 };
 
 constexpr int kNonces = 64;
 constexpr uint32_t kNonceTtlMs = 30000;
-constexpr size_t kMaxBody = 2048;
+constexpr size_t kMaxBody = 1024;
 
 Nonce nonces[kNonces];
 int nonceNext = 0;
-std::vector<Record> records;
 SemaphoreHandle_t mtx;
 httpd_handle_t server = nullptr;
 
@@ -44,19 +36,6 @@ struct Lock {
   Lock() { xSemaphoreTake(mtx, portMAX_DELAY); }
   ~Lock() { xSemaphoreGive(mtx); }
 };
-
-int64_t nowEpochMs() {
-  struct timeval tv;
-  gettimeofday(&tv, nullptr);
-  if (tv.tv_sec < 1700000000) return 0;  // saat hiç ayarlanmadı
-  return (int64_t)tv.tv_sec * 1000 + tv.tv_usec / 1000;
-}
-
-void putDeviceTime(JsonDocument &d) {
-  int64_t t = nowEpochMs();
-  if (t) d["deviceTime"] = t;
-  else d["deviceTime"] = nullptr;
-}
 
 // HTTP soketinin karşı ucundaki telefonun IPv4 adresi (ağ bayt sırası).
 uint32_t clientIp(httpd_req_t *req) {
@@ -68,29 +47,31 @@ uint32_t clientIp(httpd_req_t *req) {
   return 0;
 }
 
-esp_err_t send(httpd_req_t *req, const char *status, const String &body) {
+esp_err_t send(httpd_req_t *req, const char *status, JsonDocument &d) {
+  String body;
+  serializeJson(d, body);
   httpd_resp_set_status(req, status);
   httpd_resp_set_type(req, "application/json");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   return httpd_resp_send(req, body.c_str(), body.length());
 }
 
-esp_err_t send(httpd_req_t *req, const char *status, JsonDocument &d) {
-  String body;
-  serializeJson(d, body);
-  return send(req, status, body);
-}
-
 esp_err_t fail(httpd_req_t *req, const char *status, const char *reason) {
   JsonDocument d;
   d["status"] = "error";
   d["reason"] = reason;
-  putDeviceTime(d);
-  Serial.printf("[api] checkin reddedildi: %s\n", reason);
+  Serial.printf("[api] reddedildi: %s\n", reason);
   return send(req, status, d);
 }
 
-String newNonce() {
+// Cihaz makbuz verebilir mi? Değilse sebebi.
+const char *notReady() {
+  if (!token::hasKey()) return "key";
+  if (!timekeep::valid()) return "clock";
+  return nullptr;
+}
+
+const Nonce &newNonce() {
   uint8_t raw[16];
   esp_fill_random(raw, sizeof(raw));
   Lock l;
@@ -99,35 +80,84 @@ String newNonce() {
   for (int i = 0; i < 16; i++) sprintf(n.hex + i * 2, "%02x", raw[i]);
   n.at = millis();
   n.used = false;
-  return n.hex;
+  n.deviceTime = timekeep::nowMs();
+  n.timeSource = timekeep::source();
+  return n;
 }
 
-// Tek kullanımlık, ~30 sn geçerli.
-bool consumeNonce(const char *hex) {
+// Tek kullanımlık, ~30 sn geçerli. Bulunursa hello anındaki saat ve kaynağı döner.
+bool consumeNonce(const char *hex, int64_t *deviceTime, const char **timeSource) {
   if (!hex || strlen(hex) != 32) return false;
   Lock l;
   for (auto &n : nonces) {
     if (n.at && !n.used && strcmp(n.hex, hex) == 0) {
       if (millis() - n.at > kNonceTtlMs) return false;
       n.used = true;
+      *deviceTime = n.deviceTime;
+      *timeSource = n.timeSource;
       return true;
     }
   }
   return false;
 }
 
+bool isHex32(const char *s) {
+  if (!s || strlen(s) != 32) return false;
+  for (const char *p = s; *p; p++)
+    if (!isdigit((unsigned char)*p) && !(*p >= 'a' && *p <= 'f')) return false;
+  return true;
+}
+
+bool isBase64(const char *s, size_t minLen, size_t maxLen) {
+  if (!s) return false;
+  size_t n = strlen(s);
+  if (n < minLen || n > maxLen || n % 4) return false;
+  for (const char *p = s; *p; p++)
+    if (!isalnum((unsigned char)*p) && *p != '+' && *p != '/' && *p != '=') return false;
+  return true;
+}
+
+// Makbuzu üretir, kaydeder. Hata varsa sebebi döner.
+const char *issue(const char *eventId, const char *nonce, const char *phoneKeyId, const char *phoneSig,
+                  JsonDocument &out) {
+  if (const char *r = notReady()) return r;
+  if (!eventId || settings.eventId != eventId) return "event";
+  if (!isHex32(phoneKeyId)) return "phoneKeyId";
+  // DER ECDSA P-256 imzası 70–72 bayt: base64'te 96 karakter civarı.
+  if (!isBase64(phoneSig, 8, 128)) return "phoneSig";
+  int64_t deviceTime;
+  const char *timeSource;
+  if (!consumeNonce(nonce, &deviceTime, &timeSource)) return "nonce";
+
+  String tag = token::tag(settings.deviceId, eventId, nonce, deviceTime, timeSource, phoneKeyId, phoneSig);
+  out["v"] = 1;
+  out["kv"] = token::keyVersion();
+  out["deviceId"] = settings.deviceId;
+  out["eventId"] = eventId;
+  out["nonce"] = nonce;
+  out["deviceTime"] = deviceTime;
+  out["timeSource"] = timeSource;
+  out["phoneKeyId"] = phoneKeyId;
+  out["phoneSig"] = phoneSig;
+  out["tag"] = tag;
+  store::appendIssued(eventId, phoneKeyId, deviceTime);
+  return nullptr;
+}
+
 esp_err_t onHello(httpd_req_t *req) {
+  if (const char *r = notReady()) return fail(req, "503 Service Unavailable", r);
   ap::noteHello(clientIp(req));
+  const Nonce &n = newNonce();
   JsonDocument d;
   d["deviceId"] = settings.deviceId;
   d["eventId"] = settings.eventId;
-  d["nonce"] = newNonce();
-  putDeviceTime(d);
-  d["uptimeMs"] = millis();
+  d["nonce"] = n.hex;
+  d["deviceTime"] = n.deviceTime;
+  d["timeSource"] = n.timeSource;
   return send(req, "200 OK", d);
 }
 
-esp_err_t onCheckin(httpd_req_t *req) {
+esp_err_t onToken(httpd_req_t *req) {
   uint32_t ip = clientIp(req);
   if (req->content_len == 0 || req->content_len > kMaxBody) return fail(req, "413 Payload Too Large", "body");
 
@@ -144,110 +174,75 @@ esp_err_t onCheckin(httpd_req_t *req) {
   JsonDocument in;
   if (deserializeJson(in, body)) return fail(req, "400 Bad Request", "json");
 
-  const char *studentId = in["studentId"];
-  const char *eventId = in["eventId"];
-  const char *nonce = in["nonce"];
-  const char *pubKey = in["pubKey"];
-  const char *sig = in["sig"];
-  int64_t clientTime = in["clientTime"] | (int64_t)0;
-
-  if (!studentId || !*studentId || strlen(studentId) > 32) return fail(req, "400 Bad Request", "studentId");
-  if (!eventId || settings.eventId != eventId) return fail(req, "409 Conflict", "event");
-  if (!consumeNonce(nonce)) return fail(req, "409 Conflict", "nonce");
-
-  // Faz 0: imzasız istek de kabul edilir ki bağlantı testi kripto kısmını beklemesin.
-  // İmza varsa doğrulanır; yanlışsa kayıt alınmaz.
-  bool signedOk = false;
-  uint32_t verifyUs = 0;
-  if (pubKey && sig) {
-    char msg[160];
-    snprintf(msg, sizeof(msg), "%s|%s|%s|%lld", settings.deviceId.c_str(), eventId, nonce, (long long)clientTime);
-    if (!verify::check(pubKey, sig, msg, &verifyUs)) return fail(req, "401 Unauthorized", "sig");
-    signedOk = true;
-  }
-
-  bool already = false;
-  Record rec;
-  {
-    Lock l;
-    for (auto &r : records) {
-      if (r.studentId == studentId) {
-        already = true;
-        rec = r;
-        break;
-      }
-    }
-    if (!already) {
-      rec = {studentId, (uint32_t)records.size() + 1, nowEpochMs(), millis(), signedOk};
-      records.push_back(rec);
-    }
-  }
-  ap::noteCheckin(ip);
-
+  uint32_t t0 = micros();
   JsonDocument d;
-  d["status"] = already ? "already" : "ok";
-  putDeviceTime(d);
-  d["recordNo"] = rec.no;
-  if (rec.deviceTimeMs) d["recordedAt"] = rec.deviceTimeMs;
-  else d["recordedAt"] = nullptr;
-  d["signed"] = rec.signedOk;
-  if (signedOk) d["verifyMs"] = verifyUs / 1000.0;
-
-  Serial.printf("[api] checkin #%lu %s öğrenci=%s imza=%s (%.1f ms)\n", (unsigned long)rec.no,
-                already ? "zaten var" : "alındı", studentId, signedOk ? "geçerli" : "yok", verifyUs / 1000.0);
+  const char *err = issue(in["eventId"], in["nonce"], in["phoneKeyId"], in["phoneSig"], d);
+  if (err) {
+    bool conflict = !strcmp(err, "event") || !strcmp(err, "nonce");
+    bool unready = !strcmp(err, "key") || !strcmp(err, "clock");
+    return fail(req, unready ? "503 Service Unavailable" : conflict ? "409 Conflict" : "400 Bad Request", err);
+  }
+  ap::noteToken(ip);
+  Serial.printf("[api] makbuz #%lu telefon=%.8s… (%lu µs)\n", (unsigned long)store::issuedCount(),
+                (const char *)d["phoneKeyId"], (unsigned long)(micros() - t0));
   return send(req, "200 OK", d);
 }
 
 esp_err_t onStats(httpd_req_t *req) {
-  String s = ap::statsJson();
-  s.remove(s.length() - 1);
-  s += ",\"records\":" + String(recordCount()) + "}";
-  return send(req, "200 OK", s);
+  JsonDocument d;
+  deserializeJson(d, ap::statsJson());
+  d["issued"] = store::issuedCount();
+  return send(req, "200 OK", d);
 }
 
 }  // namespace
 
 void begin() {
   mtx = xSemaphoreCreateMutex();
-  records.reserve(256);
 
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-  cfg.max_open_sockets = 10;  // lwIP 16 soket; httpd 3'ünü kendine ayırır, kalan eşitleme için
-  cfg.lru_purge_enable = true;  // R2: soket dolunca en eskisi kapanır
+  cfg.max_open_sockets = 10;     // lwIP 16 soket; httpd 3'ünü kendine ayırır, kalan eşitleme için
+  cfg.lru_purge_enable = true;   // R2: soket dolunca en eskisi kapanır
   cfg.recv_wait_timeout = 3;
   cfg.send_wait_timeout = 3;
-  cfg.stack_size = 12288;  // ECDSA doğrulaması bu görevde çalışır
+  cfg.stack_size = 8192;
 
   if (httpd_start(&server, &cfg) != ESP_OK) {
     Serial.println("[api] HTTP sunucusu başlatılamadı");
     return;
   }
   httpd_uri_t hello = {.uri = "/api/hello", .method = HTTP_GET, .handler = onHello, .user_ctx = nullptr};
-  httpd_uri_t checkin = {.uri = "/api/checkin", .method = HTTP_POST, .handler = onCheckin, .user_ctx = nullptr};
+  httpd_uri_t tok = {.uri = "/api/token", .method = HTTP_POST, .handler = onToken, .user_ctx = nullptr};
   httpd_uri_t stats = {.uri = "/api/stats", .method = HTTP_GET, .handler = onStats, .user_ctx = nullptr};
   httpd_register_uri_handler(server, &hello);
-  httpd_register_uri_handler(server, &checkin);
+  httpd_register_uri_handler(server, &tok);
   httpd_register_uri_handler(server, &stats);
   Serial.println("[api] http://192.168.4.1/api/hello hazır");
 }
 
 void resetEvent() {
   Lock l;
-  records.clear();
   for (auto &n : nonces) n = {};
 }
 
-size_t recordCount() {
-  Lock l;
-  return records.size();
-}
-
-void printRecords(Print &out) {
-  Lock l;
-  if (records.empty()) out.println("  kayıt yok");
-  for (auto &r : records)
-    out.printf("  #%lu %-12s +%lus imza=%s\n", (unsigned long)r.no, r.studentId.c_str(),
-               (unsigned long)(r.uptimeMs / 1000), r.signedOk ? "var" : "yok");
+void selftest(Print &out) {
+  if (const char *r = notReady()) {
+    out.printf("[selftest] makbuz verilemez: %s\n", r);
+    return;
+  }
+  const Nonce &n = newNonce();
+  String nonce = n.hex;
+  JsonDocument d;
+  // Sahte telefon: anahtar kimliği sıfırlar, imza "selftest" metninin base64'ü.
+  const char *err = issue(settings.eventId.c_str(), nonce.c_str(), "00000000000000000000000000000000",
+                          "c2VsZnRlc3Q=", d);
+  if (err) {
+    out.printf("[selftest] hata: %s\n", err);
+    return;
+  }
+  out.print("RECEIPT ");
+  serializeJson(d, out);
+  out.println();
 }
 
 }  // namespace api

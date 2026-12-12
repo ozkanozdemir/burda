@@ -14,7 +14,7 @@ namespace {
 
 // Her telefonun bir düşürülme zamanı vardır: bağlanınca idleMs, kayıt bırakınca kickMs sonrası.
 // Engellenen telefon bağlanır bağlanmaz düşürülür.
-enum class Kick : uint8_t { Idle, AfterCheckin, Blocked };
+enum class Kick : uint8_t { Idle, AfterToken, Blocked };
 
 // Ağı Ayarlar'da kayıtlı bir telefon düşürülünce hemen geri gelir ve bir yeri sürekli tutar (R5).
 // Art arda kIdleStreak kez boşta düşürülen telefon kBlockMs boyunca hemen düşürülür.
@@ -36,7 +36,7 @@ struct Station {
   uint8_t mac[6];
   uint16_t aid;
   uint32_t ip;  // 0: henüz IP almadı
-  uint32_t tConn, tIp, tHello, tCheckin;  // millis, 0: olmadı
+  uint32_t tConn, tIp, tHello, tToken;  // millis, 0: olmadı
   uint32_t kickAt;
   Kick kick;
   bool kickSent;
@@ -55,9 +55,9 @@ struct Acc {
 };
 
 struct Stats {
-  uint32_t connects, ipAssigned, hellos, checkins, kickAfterCheckin, kickIdle, kickBlocked;
+  uint32_t connects, ipAssigned, hellos, tokens, kickAfterToken, kickIdle, kickBlocked;
   uint8_t peak;
-  Acc connToIp, connToCheckin, connToGone;
+  Acc connToIp, connToToken, connToGone;
 };
 
 constexpr int kSlots = 16;
@@ -190,12 +190,12 @@ void onEvent(arduino_event_id_t e, arduino_event_info_t info) {
       }
       if (!found) break;
       const char *why = !s.kickSent                   ? "kendi ayrıldı"
-                        : s.kick == Kick::AfterCheckin ? "kayıttan sonra düşürüldü"
+                        : s.kick == Kick::AfterToken ? "kayıttan sonra düşürüldü"
                         : s.kick == Kick::Blocked      ? "engelli, düşürüldü"
                                                        : "boşta kaldı, düşürüldü";
-      Serial.printf("[ap] - %s ip:%ldms hello:%ldms checkin:%ldms toplam:%lums %s (sebep %u)\n",
+      Serial.printf("[ap] - %s ip:%ldms hello:%ldms makbuz:%ldms toplam:%lums %s (sebep %u)\n",
                     shortMac(s.mac).c_str(), since(s.tConn, s.tIp), since(s.tConn, s.tHello),
-                    since(s.tConn, s.tCheckin), (unsigned long)(now - s.tConn), why, c.reason);
+                    since(s.tConn, s.tToken), (unsigned long)(now - s.tConn), why, c.reason);
       if (nowBlocked)
         Serial.printf("[ap] %s art arda boşta kaldı, %lu sn engellendi\n", shortMac(s.mac).c_str(),
                       (unsigned long)(kBlockMs / 1000));
@@ -271,7 +271,7 @@ void loop() {
       if (s.active && !s.kickSent && (int32_t)(now - s.kickAt) >= 0) {
         s.kickSent = true;
         due[n++] = s.aid;
-        if (s.kick == Kick::AfterCheckin) st.kickAfterCheckin++;
+        if (s.kick == Kick::AfterToken) st.kickAfterToken++;
         else if (s.kick == Kick::Blocked) st.kickBlocked++;
         else st.kickIdle++;
       }
@@ -289,18 +289,18 @@ void noteHello(uint32_t ip) {
   }
 }
 
-void noteCheckin(uint32_t ip) {
+void noteToken(uint32_t ip) {
   Lock l;
-  st.checkins++;
+  st.tokens++;
   Station *s = byIp(ip);
   if (!s) return;
   uint32_t now = millis();
-  if (!s->tCheckin) {
-    s->tCheckin = now;
-    st.connToCheckin.add(now - s->tConn);
+  if (!s->tToken) {
+    s->tToken = now;
+    st.connToToken.add(now - s->tConn);
   }
-  if (s->kick != Kick::AfterCheckin) {
-    s->kick = Kick::AfterCheckin;
+  if (s->kick != Kick::AfterToken) {
+    s->kick = Kick::AfterToken;
     s->kickAt = now + settings.kickMs;
   }
 }
@@ -330,12 +330,12 @@ void printStats(Print &out) {
     Lock l;
     s = st;
   }
-  out.printf("  bağlanma %lu, IP %lu, hello %lu, checkin %lu, en çok aynı anda %u\n", (unsigned long)s.connects,
-             (unsigned long)s.ipAssigned, (unsigned long)s.hellos, (unsigned long)s.checkins, s.peak);
-  out.printf("  düşürülen: kayıttan sonra %lu, boşta kalan %lu, engelli %lu\n", (unsigned long)s.kickAfterCheckin,
+  out.printf("  bağlanma %lu, IP %lu, hello %lu, makbuz %lu, en çok aynı anda %u\n", (unsigned long)s.connects,
+             (unsigned long)s.ipAssigned, (unsigned long)s.hellos, (unsigned long)s.tokens, s.peak);
+  out.printf("  düşürülen: kayıttan sonra %lu, boşta kalan %lu, engelli %lu\n", (unsigned long)s.kickAfterToken,
              (unsigned long)s.kickIdle, (unsigned long)s.kickBlocked);
   accLine(out, "bağlan→IP", s.connToIp);
-  accLine(out, "bağlan→checkin", s.connToCheckin);
+  accLine(out, "bağlan→makbuz", s.connToToken);
   accLine(out, "bağlan→ayrıl", s.connToGone);
 }
 
@@ -349,15 +349,15 @@ String statsJson() {
   }
   char b[320];
   snprintf(b, sizeof(b),
-           "{\"connected\":%u,\"peak\":%u,\"connects\":%lu,\"ipAssigned\":%lu,\"hellos\":%lu,\"checkins\":%lu,"
-           "\"kickAfterCheckin\":%lu,\"kickIdle\":%lu,\"kickBlocked\":%lu,",
+           "{\"connected\":%u,\"peak\":%u,\"connects\":%lu,\"ipAssigned\":%lu,\"hellos\":%lu,\"tokens\":%lu,"
+           "\"kickAfterToken\":%lu,\"kickIdle\":%lu,\"kickBlocked\":%lu,",
            n, s.peak, (unsigned long)s.connects, (unsigned long)s.ipAssigned, (unsigned long)s.hellos,
-           (unsigned long)s.checkins, (unsigned long)s.kickAfterCheckin, (unsigned long)s.kickIdle,
+           (unsigned long)s.tokens, (unsigned long)s.kickAfterToken, (unsigned long)s.kickIdle,
            (unsigned long)s.kickBlocked);
   String out = b;
   accJson(out, "connToIp", s.connToIp);
   out += ',';
-  accJson(out, "connToCheckin", s.connToCheckin);
+  accJson(out, "connToToken", s.connToToken);
   out += ',';
   accJson(out, "connToGone", s.connToGone);
   out += '}';

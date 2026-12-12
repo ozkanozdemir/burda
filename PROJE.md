@@ -1,6 +1,6 @@
 # burda — ESP32 ile WiFi üzerinden yoklama
 
-> Durum: **Faz 0 başladı** (firmware iskeleti: `firmware/`) · Son güncelleme: 2026-12-12 · Ürün kararları: `PRODUCT.md` · Arayüz: `design/index.html`, `DESIGN.md`
+> Durum: **Faz 1 başladı** (firmware makbuz protokolü: `firmware/`) · Son güncelleme: 2026-12-12 · Ürün kararları: `PRODUCT.md` · Arayüz: `design/index.html`, `DESIGN.md`
 
 ## 1. Özet
 
@@ -82,7 +82,7 @@ sequenceDiagram
 1. Öğrenci üniversitesini seçer, **Google hesabıyla ya da e-posta ve şifreyle** giriş yapar (Firebase Auth, K12). Ardından KVKK aydınlatmasını görür; okuduğunu işaretlemeden devam edemez (§8).
 2. İlk girişte öğrenci numarasını yazar. **Şimdilik doğrulama yok, numara doğrudan kabul edilir** (K1). Numara kurumda kayıtlıysa hesap o öğrenciye bağlanır. Kayıtlı değilse yeni öğrenci kaydı açılır ve yoklamaları *Listede yok* olarak düşer. Numara başka bir hesaba da bağlıysa yine kabul edilir. Panel öğrencinin yanında hesap ve telefon sayısını gösterir.
 3. Uygulama telefonda bir P-256 anahtar çifti üretir (iOS Secure Enclave, Android Keystore). Gizli anahtar telefondan çıkmaz.
-4. `registerPhone` Function'ı açık anahtarı öğrencinin `phones` listesine yazar. Anahtarın kimliği `phoneKeyId`, açık anahtarın SHA-256 özetinin ilk 16 baytıdır (hex). Kurum imzalı kimlik yoktur: cihaz kimlik doğrulamadığı için gerekmez, backend anahtarın kime ait olduğuna Firestore'dan bakar (K17).
+4. `registerPhone` Function'ı açık anahtarı öğrencinin `phones` listesine yazar. Anahtarın kimliği `phoneKeyId`, ham açık anahtarın (65 baytlık X9.63 noktası; Android'in 91 baytlık SPKI'sinin son 65 baytı) SHA-256 özetinin ilk 16 baytıdır (küçük harf hex). Kurum imzalı kimlik yoktur: cihaz kimlik doğrulamadığı için gerekmez, backend anahtarın kime ait olduğuna Firestore'dan bakar (K17).
 5. **Bir öğrencinin birden fazla eşleşmiş telefonu olabilir** (K1). Her telefonun kendi anahtarı vardır. Bir telefonun anahtarı ise tek öğrenciye bağlıdır. *Telefonlarım* ekranında öğrenci bir telefonu kaldırır. Kaldırılan telefonun makbuzlarını backend o andan sonra reddeder.
 
 Öğretim elemanı, son 14 günde yeni telefon eşleştiren öğrencinin adının yanında *Yeni telefon* işaretini görür.
@@ -103,11 +103,13 @@ sequenceDiagram
 Cihazda (HTTP, 192.168.4.1, internet gerekmez)
 1. GET  /api/hello   → { deviceId, eventId, nonce, deviceTime, timeSource }
                        // nonce: 16 bayt, tek kullanımlık, ~30 sn geçerli
-2. POST /api/token   { phoneKeyId, phoneSig: telefon_imzası(deviceId|eventId|nonce|deviceTime) }
+2. POST /api/token   { eventId, nonce, phoneKeyId,
+                       phoneSig: telefon_imzası(deviceId|eventId|nonce|deviceTime) }
 3. Cihaz nonce'u tüketir, makbuzu üretir
-                     ← { v: 1, deviceId, eventId, nonce, deviceTime, timeSource,
+                     ← { v: 1, kv, deviceId, eventId, nonce, deviceTime, timeSource,
                          phoneKeyId, phoneSig, tag }
-   tag = HMAC-SHA256(K_ders, "v1|deviceId|eventId|nonce|deviceTime|timeSource|phoneKeyId|phoneSig")
+   tag = HMAC-SHA256(K_ders, "v1|kv|deviceId|eventId|nonce|deviceTime|timeSource|phoneKeyId|phoneSig")
+   kv: cihaz anahtarının sürümü (Anahtarı yenile ile artar)
    K_ders = HMAC-SHA256(K_cihaz, "event|" + eventId)
 4. Uygulama ağı bırakır, makbuzu saklar. Cihaz ~3 sn sonra istemciyi düşürür.
 
@@ -118,7 +120,7 @@ Backend'de (internet varken, Firebase Auth ile)
 - **Anahtar cihazdan çıkmaz.** `K_cihaz` yalnızca cihazın NVS'inde ve backend'de (`deviceSecrets`) durur. Telefona verilen, o telefona bağlı bir makbuzdur. Herkese aynı anahtar verilseydi ilk gelen onu paylaşır, sınıf dışından yoklama verilirdi.
 - **Makbuz telefona bağlıdır.** İçindeki `phoneSig`, cihazın nonce'unu ve saatini telefonun gizli anahtarıyla imzalar. Başka bir öğrencinin hesabından gönderilen makbuzu backend reddeder, çünkü imza o öğrencinin telefon anahtarlarından biriyle doğrulanmaz.
 - **Cihaz imza doğrulamaz.** Faz 0'da ESP32-S3'te ECDSA doğrulaması ~242 ms sürdü (R1). Doğrulama backend'e taşındı, cihazın makbuz başına işi bir HMAC'tir.
-- **Backend doğrulama sırası** (`submitCheckin`): makbuz biçimi ve sürümü → cihaz etkin mi, etkinliğin `deviceIds` listesinde mi → `K_ders` türetilir, `tag` sabit zamanlı karşılaştırılır → `phoneKeyId` bu öğrencinin kaldırılmamış telefonlarından biri mi → `phoneSig` doğrulanır → `deviceTime` etkinlik penceresinde mi (`startAt − openBeforeMin` ile `endAt`), `timeSource` geçerli mi → makbuz 48 saatten eski değil mi → kayıt yazılır. Biri tutmazsa sebep uygulamaya döner.
+- **Backend doğrulama sırası** (`submitCheckin`): makbuz biçimi ve sürümü → cihaz etkin mi, etkinliğin `deviceIds` listesinde mi → makbuzdaki `kv` sürümüyle `K_ders` türetilir, `tag` sabit zamanlı karşılaştırılır → `phoneKeyId` bu öğrencinin kaldırılmamış telefonlarından biri mi → `phoneSig` doğrulanır → `deviceTime` etkinlik penceresinde mi (`startAt − openBeforeMin` ile `endAt`), `timeSource` geçerli mi → makbuz 48 saatten eski değil mi → kayıt yazılır. Biri tutmazsa sebep uygulamaya döner.
 - **Sonuç:** öğrenci listede yoksa kayıt yine yazılır, `unlisted` döner, uygulama *Listede yok* ekranını gösterir. Aynı öğrencinin ikinci makbuzu (ikinci deneme ya da iki cihazlı sınıf) `already` alır: *"Zaten kayıtlısın (10:02)"*.
 - **Makbuz 48 saat geçerlidir** (`deviceTime`'dan itibaren). Uygulama bekleyen makbuzu internet gelince kendiliğinden gönderir. Kaydın yolculuğu: **telefonda** (makbuz alındı, gönderilmedi) → **panelde** (backend onayladı). Süresi dolmak üzere olan makbuz için uygulama uyarır.
 - Cihaz dolu (10 bağlantı) ya da bulunamazsa uygulama kısa, rastgele beklemelerle birkaç kez dener. Olmazsa *Bağlanamadı* ekranı sorunu adıyla söyler. *Öğretmene bildir* ekranında öğrenci ne olduğunu seçer (sınıftayım, bağlanamadım; kaydım yanlış görünüyor; mazeretim var) ve isteğe bağlı not yazar. İstek internet gelince panele düşer, öğretim elemanı yoklama listesinden düzeltir. Mazeret seçeneği belge almaz, öğrenciyi bölümüne yönlendirir.

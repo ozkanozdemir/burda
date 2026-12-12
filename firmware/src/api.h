@@ -1,15 +1,15 @@
 #pragma once
 #include <Arduino.h>
 
-// 192.168.4.1:80 üzerindeki yoklama API'si (PROJE.md §3.3). DNS yönlendirme ve captive portal yok.
-//   GET  /api/hello    → { deviceId, eventId, nonce, deviceTime, uptimeMs }
-//   POST /api/checkin  → { status: ok | already | error, ... }
-//   GET  /api/stats    → ölçüm sayaçları (Faz 0)
+// 192.168.4.1:80 üzerindeki makbuz API'si (PROJE.md §3.3, K17). DNS yönlendirme ve captive portal yok.
+//   GET  /api/hello   → { deviceId, eventId, nonce, deviceTime, timeSource }
+//   POST /api/token   { eventId, nonce, phoneKeyId, phoneSig } → makbuz
+//   GET  /api/stats   → ölçüm sayaçları
+// Cihaz telefonun imzasını doğrulamaz; makbuzu backend (submitCheckin) doğrular.
 namespace api {
 
 void begin();
-void resetEvent();  // kayıtları ve nonce'ları sil
-size_t recordCount();
-void printRecords(Print &out);
+void resetEvent();         // nonce'ları sil
+void selftest(Print &out);  // sahte bir telefon için hello + token, makbuzu yazar
 
 }  // namespace api

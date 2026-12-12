@@ -3,6 +3,8 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 
+#include "timekeep.h"
+
 namespace sta {
 namespace {
 
@@ -27,9 +29,13 @@ void runTest() {
 
   configTzTime("<+03>-3", "pool.ntp.org", "time.google.com");
   struct tm t;
-  if (getLocalTime(&t, 8000)) Serial.printf("[sta] NTP tamam: %04d-%02d-%02d %02d:%02d:%02d\n", t.tm_year + 1900,
-                                            t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
-  else Serial.println("[sta] NTP cevap vermedi (UDP 123 kapalı olabilir)");
+  if (getLocalTime(&t, 8000)) {
+    timekeep::noteNtp();
+    Serial.printf("[sta] NTP tamam: %04d-%02d-%02d %02d:%02d:%02d\n", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                  t.tm_hour, t.tm_min, t.tm_sec);
+  } else {
+    Serial.println("[sta] NTP cevap vermedi (UDP 123 kapalı olabilir)");
+  }
 
   HTTPClient http;
   http.setTimeout(6000);

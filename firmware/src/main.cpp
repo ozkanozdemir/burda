@@ -1,5 +1,5 @@
-// burda firmware — Faz 0: SoftAP + HTTP API, telefonu düşürme, ECDSA süresi, okul ağı denemesi.
-// Ayrıntı: ../README.md, ../../PROJE.md §9.
+// burda firmware — Faz 1: makbuz (PROJE.md K17). SoftAP + HTTP API, telefonu düşürme, okul ağı denemesi.
+// Ayrıntı: ../README.md, ../../PROJE.md §3.2, §3.3, §9.
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -10,15 +10,22 @@
 #include "api.h"
 #include "settings.h"
 #include "sta.h"
-#include "verify.h"
+#include "store.h"
+#include "timekeep.h"
+#include "token.h"
 
 namespace {
 
 const char *kHelp = R"(komutlar:
   status                      genel durum
   stats [reset]               ölçüm sayaçları (R1)
-  records                     alınan kayıtlar
-  event <id>                  yeni etkinlik: kayıtları siler
+  time <unix-sn>              saati yaz (panelin kurulumda yaptığı)
+  key                         anahtar sürümü ve parmak izi
+  key new                     yeni cihaz anahtarı üret (bir kez gösterilir)
+  issued [n]                  son n makbuz kaydı
+  issued clear                makbuz kaydını sil
+  selftest                    sahte telefon için makbuz üret
+  event <id>                  etkinliği değiştir
   ap <ssid> <şifre>           yoklama ağının adı ve şifresi
   maxconn <1-15>              aynı anda bağlanabilecek telefon
   kick <ms>                   cevaptan sonra düşürme gecikmesi
@@ -29,7 +36,6 @@ const char *kHelp = R"(komutlar:
   sta <ssid> [şifre]          okul ağını dene (WPA2-Personal)
   eap <ssid> <kimlik> <kullanıcı> <şifre>   okul ağını dene (eduroam, PEAP)
   sta off                     okul ağından çık
-  bench [n]                   ECDSA P-256 süresi
   reboot
 boşluk içeren değerleri tırnakla yazın: ap "burda B204" sifre1234)";
 
@@ -55,19 +61,12 @@ std::vector<String> split(const String &line) {
 }
 
 void printStatus() {
-  Serial.printf("burda %s  etkinlik %s  kayıt %u\n", settings.deviceId.c_str(), settings.eventId.c_str(),
-                (unsigned)api::recordCount());
+  Serial.printf("burda %s  etkinlik %s  makbuz kaydı %lu\n", settings.deviceId.c_str(), settings.eventId.c_str(),
+                (unsigned long)store::issuedCount());
   ap::printStatus(Serial);
   sta::printStatus(Serial);
-  time_t now = time(nullptr);
-  if (now > 1700000000) {
-    struct tm t;
-    localtime_r(&now, &t);
-    Serial.printf("  saat        %04d-%02d-%02d %02d:%02d:%02d\n", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
-                  t.tm_hour, t.tm_min, t.tm_sec);
-  } else {
-    Serial.println("  saat        bilinmiyor");
-  }
+  timekeep::print(Serial);
+  token::printInfo(Serial);
   Serial.printf("  bellek      heap %lu KB, PSRAM %lu KB boş\n", (unsigned long)(ESP.getFreeHeap() / 1024),
                 (unsigned long)(ESP.getFreePsram() / 1024));
 }
@@ -84,7 +83,21 @@ void handle(const String &line) {
     ap::resetStats();
     Serial.println("sayaçlar sıfırlandı");
   } else if (c == "stats") ap::printStats(Serial);
-  else if (c == "records") api::printRecords(Serial);
+  else if (c == "time" && n == 2) {
+    int64_t sec = atoll(a[1].c_str());
+    if (sec < 1700000000) {
+      Serial.println("geçersiz: unix saniye bekleniyor (ör. 1765540000)");
+      return;
+    }
+    timekeep::setManual(sec);
+    timekeep::print(Serial);
+  } else if (c == "key" && n == 2 && a[1] == "new") token::newKey(Serial);
+  else if (c == "key") token::printInfo(Serial);
+  else if (c == "issued" && n == 2 && a[1] == "clear") {
+    store::clearIssued();
+    Serial.println("makbuz kaydı silindi");
+  } else if (c == "issued") store::printIssued(Serial, n == 2 ? constrain(a[1].toInt(), 1, 100) : 10);
+  else if (c == "selftest") api::selftest(Serial);
   else if (c == "event" && n == 2) {
     settings.eventId = a[1];
     settingsSave();
@@ -126,7 +139,6 @@ void handle(const String &line) {
   } else if (c == "sta" && n == 2 && a[1] == "off") sta::off();
   else if (c == "sta" && (n == 2 || n == 3)) sta::connectPsk(a[1], n == 3 ? a[2] : "");
   else if (c == "eap" && n == 5) sta::connectEap(a[1], a[2], a[3], a[4]);
-  else if (c == "bench") verify::bench(Serial, n == 2 ? constrain(a[1].toInt(), 1, 200) : 20);
   else if (c == "reboot") ESP.restart();
   else Serial.println("bilinmeyen komut, 'help' yazın");
 }
@@ -155,12 +167,13 @@ void setup() {
   setenv("TZ", "<+03>-3", 1);
   tzset();
 
-  Serial.println("\nburda firmware — Faz 0");
+  Serial.println("\nburda firmware — Faz 1 (makbuz)");
   settingsLoad();
+  token::begin();
+  store::begin();
   ap::begin();
   sta::begin();
   api::begin();
-  verify::bench(Serial, 5);
   printStatus();
   Serial.println("'help' ile komutlar");
 }

@@ -12,7 +12,7 @@ void loop();     // zamanı gelen telefonları düşürür
 
 // HTTP tarafından çağrılır. ip ağ bayt sırasında (esp_ip4_addr_t.addr).
 void noteHello(uint32_t ip);
-void noteCheckin(uint32_t ip);  // kickMs sonra düşür
+void noteToken(uint32_t ip);  // kickMs sonra düşür
 void resetStats();
 
 void printStatus(Print &out);
