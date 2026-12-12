@@ -5,11 +5,11 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
-// Makbuzu backend'e gönderme (PROJE.md §3.3, K17; firebase/functions/src/index.ts).
+// Backend çağrıları (PROJE.md §3.3, §3.4; firebase/functions/src/index.ts).
 // Şimdilik yalnızca Mac'teki Firebase emulator'üne bağlanır: proje "demo-burda", gerçek projeye dokunmaz.
 // Gerçek proje için `flutterfire configure` ile üretilen ayarlar gerekir (sonraki iş).
 //
-// submitCheckin callable protokolüyle doğrudan HTTP üzerinden çağrılır: POST {data}, Authorization: Bearer <ID token>.
+// Callable'lar protokolüyle doğrudan HTTP üzerinden çağrılır: POST {data}, Authorization: Bearer <ID token>.
 // iOS'taki cloud_functions istemcisi giriş belirtecini düz HTTP ile telefon dışındaki bir adrese göndermiyor
 // ("Refusing to send Auth … tokens over HTTP to non-loopback host"); emulator Mac'te olduğu için bu yol gerekiyor.
 // Gerçek projede adres HTTPS olur, aynı kod çalışır.
@@ -22,19 +22,20 @@ const _demo = FirebaseOptions(
 );
 const _region = 'europe-west3';
 
-Uri? _submitUrl;
+/// Şimdilik tek kurum. Asıl uygulamada karşılama ekranında üniversite seçilir (Faz 4).
+const institution = 'dpu';
+
+String? _base;
 
 /// Emulator'e bağlanır. host: Mac'in yerel ağ adresi (telefon aynı WiFi'de olmalı).
 Future<void> connectEmulator(String host) async {
-  if (_submitUrl != null) return;
+  if (_base != null) return;
   await Firebase.initializeApp(options: _demo);
   await FirebaseAuth.instance.useAuthEmulator(host, 9099);
-  _submitUrl = Uri.parse(
-    'http://$host:5001/${_demo.projectId}/$_region/submitCheckin',
-  );
+  _base = 'http://$host:5001/${_demo.projectId}/$_region';
 }
 
-bool get connected => _submitUrl != null;
+bool get connected => _base != null;
 User? get user => connected ? FirebaseAuth.instance.currentUser : null;
 
 Future<void> signIn(String email, String password) async {
@@ -42,11 +43,104 @@ Future<void> signIn(String email, String password) async {
     email: email,
     password: password,
   );
-  // custom claim'ler (inst, sid, roles) tokene yeni girdiyse tazele.
   await cred.user!.getIdToken(true);
 }
 
 Future<void> signOut() => FirebaseAuth.instance.signOut();
+
+/// Hesabın claim'leri: { inst, roles, sid } (setClaims yazar). refresh: belirteci sunucudan tazeler.
+Future<Map<String, dynamic>> claims({bool refresh = false}) async {
+  final r = await user?.getIdTokenResult(refresh);
+  return Map<String, dynamic>.from(r?.claims ?? const {});
+}
+
+/// Callable hatası: reason backend'in sebebi (tag, already-linked…) ya da ağ hatası.
+class CallError implements Exception {
+  CallError(this.reason, {this.retry = false});
+  final String reason;
+
+  /// true: geçici (ağ, sunucu, belirteç); sonra yeniden denenebilir.
+  final bool retry;
+  @override
+  String toString() => reason;
+}
+
+// Callable hata durumları; bunlar geçicidir.
+const _transient = {
+  'UNAVAILABLE',
+  'DEADLINE_EXCEEDED',
+  'INTERNAL',
+  'UNKNOWN',
+  'UNAUTHENTICATED',
+};
+
+Future<Map<String, dynamic>> _call(
+  String name,
+  Map<String, dynamic> data,
+) async {
+  final u = user;
+  if (_base == null || u == null) throw CallError('giriş yok', retry: true);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    final token = await u.getIdToken();
+    final req = await client.postUrl(Uri.parse('$_base/$name'));
+    final bytes = utf8.encode(jsonEncode({'data': data}));
+    req.headers
+      ..contentType = ContentType.json
+      ..set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    req.contentLength = bytes.length;
+    req.add(bytes);
+    final res = await req.close().timeout(const Duration(seconds: 10));
+    final body =
+        jsonDecode(await res.transform(utf8.decoder).join())
+            as Map<String, dynamic>;
+    final result = body['result'];
+    if (result is Map) return Map<String, dynamic>.from(result);
+    // { error: { status: "PERMISSION_DENIED", message, details: { reason } } }
+    final err = (body['error'] as Map?) ?? const {};
+    final status = '${err['status'] ?? 'HTTP ${res.statusCode}'}';
+    throw CallError(
+      (err['details'] as Map?)?['reason'] as String? ??
+          '$status: ${err['message']}',
+      retry: _transient.contains(status) || res.statusCode >= 500,
+    );
+  } on SocketException catch (e) {
+    throw CallError('ağ: ${e.osError?.message ?? e.message}', retry: true);
+  } on TimeoutException {
+    throw CallError('ağ: zaman aşımı', retry: true);
+  } on FormatException {
+    throw CallError('sunucu cevabı okunamadı', retry: true);
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// Öğrenci numarasını hesaba bağlar ya da öğrenci açar; ardından belirteci tazeler (claim'ler değişti).
+/// Cevap: { status: linked | created | already, sid, otherAccounts }.
+Future<Map<String, dynamic>> claimStudentNo(String no) async {
+  final r = await _call('claimStudentNo', {'inst': institution, 'no': no});
+  await user?.getIdToken(true);
+  return r;
+}
+
+/// Bu hesabı öğrenciden ayırır (yanlış numara); ardından belirteci tazeler. Cevap: { status, remainingAccounts }.
+Future<Map<String, dynamic>> unlinkSelf(String sid) async {
+  final r = await _call('unlinkStudentAccount', {
+    'inst': institution,
+    'sid': sid,
+    'uid': user!.uid,
+  });
+  await user?.getIdToken(true);
+  return r;
+}
+
+/// Telefonun açık anahtarını öğrenciye kaydeder. Cevap: { status: registered | already, keyId, phones }.
+Future<Map<String, dynamic>> registerPhone(String pubKey, String label) =>
+    _call('registerPhone', {'pubKey': pubKey, 'label': label});
+
+/// Telefonu kaldırır. Cevap: { status: removed | already, phones }.
+Future<Map<String, dynamic>> removePhone(String keyId) =>
+    _call('removePhone', {'keyId': keyId});
 
 class SubmitResult {
   SubmitResult({this.status, this.recordedAt, this.reason, this.retry = false});
@@ -64,66 +158,15 @@ class SubmitResult {
   bool get ok => status != null;
 }
 
-// Callable hata durumları; bunlar geçicidir, makbuz telefonda kalır.
-const _transient = {
-  'UNAVAILABLE',
-  'DEADLINE_EXCEEDED',
-  'INTERNAL',
-  'UNKNOWN',
-  'UNAUTHENTICATED',
-};
-
 /// Makbuzu submitCheckin'e gönderir. Kesin ret (makbuz geçersiz) ile geçici hatayı (ağ) ayırır.
 Future<SubmitResult> submit(Map<String, dynamic> receipt) async {
-  final u = user;
-  if (_submitUrl == null || u == null) {
-    return SubmitResult(reason: 'giriş yok', retry: true);
-  }
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   try {
-    final token = await u.getIdToken();
-    final req = await client.postUrl(_submitUrl!);
-    final bytes = utf8.encode(
-      jsonEncode({
-        'data': {'receipt': receipt},
-      }),
-    );
-    req.headers
-      ..contentType = ContentType.json
-      ..set(HttpHeaders.authorizationHeader, 'Bearer $token');
-    req.contentLength = bytes.length;
-    req.add(bytes);
-    final res = await req.close().timeout(const Duration(seconds: 10));
-    final body =
-        jsonDecode(await res.transform(utf8.decoder).join())
-            as Map<String, dynamic>;
-    final result = body['result'];
-    if (result is Map) {
-      return SubmitResult(
-        status: result['status'] as String,
-        recordedAt: result['recordedAt'] as int?,
-      );
-    }
-    // { error: { status: "PERMISSION_DENIED", message, details: { reason } } }
-    final err = (body['error'] as Map?) ?? const {};
-    final status = '${err['status'] ?? 'HTTP ${res.statusCode}'}';
-    final reason =
-        (err['details'] as Map?)?['reason'] as String? ??
-        '$status: ${err['message']}';
+    final r = await _call('submitCheckin', {'receipt': receipt});
     return SubmitResult(
-      reason: reason,
-      retry: _transient.contains(status) || res.statusCode >= 500,
+      status: r['status'] as String,
+      recordedAt: r['recordedAt'] as int?,
     );
-  } on SocketException catch (e) {
-    return SubmitResult(
-      reason: 'ağ: ${e.osError?.message ?? e.message}',
-      retry: true,
-    );
-  } on TimeoutException {
-    return SubmitResult(reason: 'ağ: zaman aşımı', retry: true);
-  } catch (e) {
-    return SubmitResult(reason: '$e', retry: true);
-  } finally {
-    client.close(force: true);
+  } on CallError catch (e) {
+    return SubmitResult(reason: e.reason, retry: e.retry);
   }
 }

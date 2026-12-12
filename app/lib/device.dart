@@ -66,6 +66,9 @@ Future<({String id, Uint8List point})> phoneKey() async {
   return (id: id, point: point);
 }
 
+/// Telefonun anahtarını siler; bir sonraki phoneKey() yenisini üretir.
+Future<void> resetPhoneKey() => _key.invokeMethod('reset');
+
 Future<ReceiptResult> getReceipt({
   required String ssid,
   required String pass,

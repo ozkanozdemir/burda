@@ -46,6 +46,10 @@ class MainActivity : FlutterActivity() {
             try {
                 when (call.method) {
                     "publicKey" -> result.success(PhoneKey.publicKey())
+                    "reset" -> {
+                        PhoneKey.reset()
+                        result.success(null)
+                    }
                     "sign" -> result.success(PhoneKey.sign(call.argument<ByteArray>("data")!!))
                     else -> result.notImplemented()
                 }
@@ -125,6 +129,11 @@ object PhoneKey {
             gen.generateKeyPair()
         }
         return ks.getEntry(ALIAS, null) as KeyStore.PrivateKeyEntry
+    }
+
+    // Anahtarı siler; bir sonraki istekte yenisi üretilir. Kaldırılan telefonun yeniden eşleşmesi için.
+    fun reset() {
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
     }
 
     // 91 baytlık SubjectPublicKeyInfo (DER).

@@ -11,6 +11,7 @@ Tek ekran var: *Yoklama ver* düğmesi. Cihazın ağ adı ve şifresi *Cihaz* b�
 3. **imza:** `deviceId|eventId|nonce|deviceTime` metni telefonun anahtarıyla imzalanır.
 4. **makbuz:** `POST /api/token` ile makbuz alınır ve telefonda saklanır (en çok 50).
 5. Ağ bırakılır.
+0. **hesap:** *Sunucu (emulator)* bölümünde giriş yapılır. Hesap bir öğrenciye bağlı değilse öğrenci numarası istenir (`claimStudentNo`); ardından bu telefon eşleştirilir (`registerPhone`). Öğrencinin tek etkin hesabı ve telefonu olur (K18): başka hesap ya da telefon bağlanınca bu telefondaki oturum kapanır. *Bu telefonu kaldır* anahtarı da siler; yeniden eşleştirmede yeni anahtar üretilir. *Numarayı ayır* yanlış yazılan numarayı bu hesaptan ayırır (telefon eski öğrenciden kaldırılır, anahtar sıfırlanır), ardından doğru numara yazılır.
 6. **gönder:** Giriş yapılmışsa makbuz `submitCheckin`'e gider. Sonuç *Burda!*, *Listede yoksun* ya da *Zaten kayıtlısın*. Ağ yoksa makbuz telefonda kalır ve kendiliğinden yeniden gönderilir: makbuzdan sonra 1, 2, 3, 5 ve 8 sn, ardından 10 sn'de bir ve uygulama öne geldiğinde. Ağ yokken ilk hatada durur. *Gönder* düğmesi elle dener. Kesin reddedilen makbuz silinir.
 
 Ekranda her adımın süresi, hello deneme sayısı ve cihazın ret sebebi (anahtar yok, saat yok, süre doldu…) görünür. *Telefonda bekleyen makbuz* satırındaki kopyala düğmesi makbuzları telefonun açık anahtarıyla birlikte JSON olarak verir; backend doğrulamasını elle denemek için.
@@ -35,8 +36,8 @@ Ekranda her adımın süresi, hello deneme sayısı ve cihazın ret sebebi (anah
    ```bash
    cd firebase && npm --prefix functions run build && firebase emulators:start --only auth,firestore,functions --project demo-burda
    ```
-2. Test verisini yükle: cihazın `key new` çıktısı ve uygulamanın kopyaladığı `pubKey` ile (`firebase/functions/scripts/seed-emulator.mjs`). Etkinlik 4 saat açık kalır.
-3. Uygulamada *Sunucu (emulator)* bölümüne Mac'in adresini yaz, *Bağlan ve giriş yap* (test hesabı alanlarda hazır).
+2. Test verisini yükle: cihazın `key new` çıktısıyla (`firebase/functions/scripts/seed-emulator.mjs`). Test hesabı öğrenciye bağlı gelmez; panelde 2026000 numaralı bir öğrenci vardır. Etkinlik 4 saat açık kalır.
+3. Uygulamada *Sunucu (emulator)* bölümüne Mac'in adresini yaz, *Bağlan ve giriş yap* (test hesabı alanlarda hazır), numara olarak 2026000 yaz, *Numarayı bağla*.
 4. *Yoklama ver*.
 
 ## Çalıştırma

@@ -42,6 +42,9 @@ enum BurdaChannels {
         switch call.method {
         case "publicKey":
           result(FlutterStandardTypedData(bytes: try PhoneKey.publicKey()))
+        case "reset":
+          PhoneKey.reset()
+          result(nil)
         case "sign":
           let args = call.arguments as? [String: Any] ?? [:]
           guard let data = (args["data"] as? FlutterStandardTypedData)?.data else {
@@ -123,6 +126,16 @@ enum PhoneKey {
       throw err!.takeRetainedValue() as Error
     }
     return k
+  }
+
+  // Anahtarı siler; bir sonraki istekte yenisi üretilir. Kaldırılan telefonun yeniden eşleşmesi için.
+  static func reset() {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassKey,
+      kSecAttrApplicationTag as String: tag,
+      kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+    ]
+    SecItemDelete(query as CFDictionary)
   }
 
   // 65 baytlık ham nokta (X9.63).

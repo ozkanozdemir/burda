@@ -63,6 +63,11 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
   bool _busy = false;
   int _pending = 0;
   String? _backendState;
+  // Hesap: öğrenci numarası ve bu telefonun eşleşmesi (claimStudentNo, registerPhone).
+  final _no = TextEditingController();
+  String? _sid;
+  String? _accountNote;
+  bool _accountBusy = false;
   final _history = <_Attempt>[];
   Timer? _timer;
   bool _flushing = false;
@@ -86,7 +91,31 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _flush();
+    if (state != AppLifecycleState.resumed) return;
+    _checkSession();
+    _flush();
+  }
+
+  /// Oturum hâlâ geçerli mi? Numara başka hesaba bağlandıysa belirteç iptal edilmiştir (K18).
+  Future<void> _checkSession() async {
+    if (backend.user == null) return;
+    try {
+      final c = await backend.claims(refresh: true);
+      if (_sid != null && c['sid'] != _sid) await _signedOutBy('account');
+    } catch (_) {
+      await _signedOutBy('account');
+    }
+  }
+
+  /// Başka hesap ya da başka telefon bağlandı: bu telefondaki oturumu kapat (K18).
+  Future<void> _signedOutBy(String reason) async {
+    await backend.signOut();
+    if (!mounted) return;
+    setState(() {
+      _sid = null;
+      _accountNote = null;
+      _backendState = 'Oturum kapatıldı: ${_reason(reason)}';
+    });
   }
 
   Future<void> _refreshPending() async {
@@ -102,8 +131,89 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
       setState(() => _backendState = 'giriş yapıldı: ${backend.user?.email}');
     } catch (e) {
       setState(() => _backendState = 'giriş olmadı: $e');
+      return;
     }
+    // Hesap bir öğrenciye bağlıysa telefonu eşleştir; değilse numara istenir.
+    final c = await backend.claims(refresh: true);
+    setState(() => _sid = c['sid'] as String?);
+    if (_sid != null) await _pair();
   }
+
+  Future<void> _account(Future<String?> Function() job) async {
+    setState(() => _accountBusy = true);
+    String? note;
+    try {
+      note = await job();
+    } on backend.CallError catch (e) {
+      note = 'Olmadı: ${_reason(e.reason)}';
+    } catch (e) {
+      note = 'Olmadı: $e';
+    }
+    if (!mounted) return;
+    setState(() {
+      _accountBusy = false;
+      if (note != null) _accountNote = note;
+    });
+  }
+
+  /// Öğrenci numarasını hesaba bağlar, ardından telefonu eşleştirir.
+  Future<void> _claimNo() => _account(() async {
+    final r = await backend.claimStudentNo(_no.text.trim());
+    setState(() => _sid = r['sid'] as String);
+    final kicked = (r['signedOut'] as int? ?? 0) > 0;
+    final paired = await _pairNote();
+    return '${r['status'] == 'created' ? 'Yeni öğrenci kaydı açıldı' : 'Numara bağlandı'}'
+        '${kicked ? ', önceki hesabın oturumu kapatıldı' : ''}. $paired';
+  });
+
+  Future<void> _pair() => _account(_pairNote);
+
+  /// Telefonun anahtarını öğrenciye kaydeder (registerPhone). Önceki telefon kaldırılır (K18).
+  /// Bu telefonun anahtarı daha önce kaldırılmışsa yeni anahtar üretilir.
+  Future<String> _pairNote() async {
+    Future<Map<String, dynamic>> register() async {
+      final key = await phoneKey();
+      return backend.registerPhone(base64.encode(key.point), 'deneme telefonu');
+    }
+
+    Map<String, dynamic> r;
+    var fresh = false;
+    try {
+      r = await register();
+    } on backend.CallError catch (e) {
+      if (e.reason != 'removed') rethrow;
+      await resetPhoneKey();
+      fresh = true;
+      r = await register();
+    }
+    final replaced = (r['replaced'] as int? ?? 0) > 0;
+    return 'Bu telefon eşleşti (${(r['keyId'] as String).substring(0, 8)}…)'
+        '${fresh ? ', yeni anahtarla' : ''}'
+        '${replaced ? '; önceki telefon kaldırıldı' : ''}.';
+  }
+
+  /// Numarayı bu hesaptan ayırır. Önce bu telefon eski öğrenciden kaldırılır ve anahtarı silinir;
+  /// yoksa yeni numarada telefon "başka öğrenciye kayıtlı" diye reddedilirdi.
+  Future<void> _unlink() => _account(() async {
+    final sid = _sid!;
+    try {
+      await backend.removePhone((await phoneKey()).id);
+    } on backend.CallError catch (e) {
+      if (e.reason != 'phone') rethrow; // bu telefon zaten bu öğrencide değil
+    }
+    await resetPhoneKey();
+    await backend.unlinkSelf(sid);
+    setState(() => _sid = null);
+    return 'Numara ayrıldı. Doğru numarayı yaz.';
+  });
+
+  /// Bu telefonu kaldırır ve anahtarını siler; yeniden eşleşmek için yeni anahtar üretilir.
+  Future<void> _unpair() => _account(() async {
+    final key = await phoneKey();
+    await backend.removePhone(key.id);
+    await resetPhoneKey();
+    return 'Bu telefon kaldırıldı. Makbuz vermek için yeniden eşleştir.';
+  });
 
   // Makbuzu gönderir; gönderilen ya da kesin reddedilen makbuz telefondan çıkar.
   Future<void> _send(_Attempt a) async {
@@ -115,12 +225,17 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
       ..submit = s
       ..submitMs = sw.elapsedMilliseconds;
     if (!s.retry) await Receipts.remove(rc['nonce'] as String);
+    if (_kicks.contains(s.reason)) await _signedOutBy(s.reason!);
   }
+
+  // Bu ret sebepleri telefonun ya da hesabın artık bu öğrenciye bağlı olmadığını söyler (K18).
+  static const _kicks = {'account', 'phone'};
 
   /// Bekleyen makbuzları gönderir. Ağ yoksa ilk geçici hatada durur, makbuzlar telefonda kalır.
   /// Zamanlayıcı, uygulamanın öne gelmesi, yeni makbuz sonrası kısa aralıklar ve Gönder düğmesi çağırır.
   Future<void> _flush({bool manual = false}) async {
-    if (_flushing || backend.user == null) return;
+    // _busy: yeni makbuz alınıp gönderiliyor; aynı makbuz iki yoldan birden gönderilmesin.
+    if (_flushing || _busy || backend.user == null) return;
     final pending = await Receipts.all();
     if (pending.isEmpty) {
       if (manual) _toast('Bekleyen makbuz yok');
@@ -129,6 +244,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     _flushing = true;
     var sent = 0, rejected = 0, kept = 0;
     String? lastReason;
+    String? kicked;
     try {
       for (final rc in pending) {
         final sw = Stopwatch()..start();
@@ -156,6 +272,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
           sent++;
         } else {
           rejected++;
+          kicked ??= _kicks.contains(s.reason) ? s.reason : null;
         }
       }
     } finally {
@@ -171,6 +288,7 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     }
     if (mounted) setState(() {});
     _refreshPending();
+    if (kicked != null) await _signedOutBy(kicked);
   }
 
   // Yeni makbuz gönderilemediyse kısa aralıklarla tekrar dene: telefon ev WiFi'sine birkaç saniyede döner.
@@ -188,12 +306,12 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
     final a = _Attempt(
       await getReceipt(ssid: _ssid.text.trim(), pass: _pass.text),
     );
+    if (!mounted) return;
+    // Kart göndermeden önce listede olsun: sonradan otomatik gönderilirse o da güncellenir.
+    setState(() => _history.insert(0, a));
     if (a.receipt.ok && backend.user != null) await _send(a);
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _history.insert(0, a);
-    });
+    setState(() => _busy = false);
     _refreshPending();
     if (a.submit?.retry ?? false) _retrySoon();
   }
@@ -305,6 +423,49 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
               ),
             ],
           ),
+          if (signedIn) ...[
+            const SizedBox(height: 8),
+            Text('Hesap', style: Theme.of(context).textTheme.titleSmall),
+            if (_sid == null) ...[
+              TextField(
+                controller: _no,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Öğrenci numarası',
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: _accountBusy ? null : _claimNo,
+                child: const Text('Numarayı bağla'),
+              ),
+            ] else ...[
+              Text('Öğrenci: $_sid'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: _accountBusy ? null : _pair,
+                    child: const Text('Telefonu eşleştir'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _accountBusy ? null : _unpair,
+                    child: const Text('Bu telefonu kaldır'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _accountBusy ? null : _unlink,
+                    child: const Text('Numarayı ayır'),
+                  ),
+                ],
+              ),
+            ],
+            if (_accountNote != null)
+              Text(_accountNote!, style: Theme.of(context).textTheme.bodySmall),
+            TextButton(
+              onPressed: () => _signedOutBy('signout'),
+              child: const Text('Çıkış yap'),
+            ),
+          ],
           const SizedBox(height: 12),
           FilledButton(
             onPressed: _busy ? null : _run,
@@ -389,9 +550,19 @@ const _reasons = {
   'expired': 'Makbuzun süresi doldu (48 sa)',
   'device': 'Cihaz bu derste değil ya da devre dışı',
   'tag': 'Makbuz bu cihazdan değil',
-  'phone': 'Bu telefon hesabına kayıtlı değil',
+  'phone': 'Bu telefon artık hesabına bağlı değil',
   'sig': 'Telefon imzası tutmuyor',
   'window': 'Yoklama penceresi dışında',
+  'account': 'Numara başka bir hesaba bağlandı',
+  'signout': 'çıkış yapıldı',
+  // hesap ve telefon
+  'already-linked': 'Bu hesap başka bir öğrenci numarasına bağlı',
+  'format:no': 'Numara geçerli değil',
+  'duplicate': 'Bu numarada iki öğrenci var; bölümüne başvur',
+  'inst': 'Hesap başka bir üniversiteye bağlı',
+  'taken': 'Bu telefon başka bir öğrenciye kayıtlı',
+  'removed': 'Bu telefonun anahtarı kaldırılmış',
+  'student': 'Öğrenci kaydı bulunamadı',
 };
 
 String _reason(String r) => _reasons[r] ?? r;
