@@ -109,21 +109,22 @@ async function writeSummaries(db: Firestore, ctx: Ctx, statuses: Map<string, Sta
   for (let i = 0; i < entries.length; i += 200) {
     const chunk = entries.slice(i, i + 200);
     const refs = chunk.map(([sid]) => db.doc(`institutions/${ctx.inst}/students/${sid}/courses/${courseId}`));
-    const snaps = await db.getAll(...refs);
-    const batch = db.batch();
-    chunk.forEach(([, status], j) => {
-      const sessions = { ...((snaps[j].data()?.sessions ?? {}) as Record<string, Status>) };
-      if (status) sessions[ctx.eventId] = status;
-      else delete sessions[ctx.eventId]; // ör. listeden çıkarıldı ve kaydı yok
-      batch.set(refs[j], {
-        courseId,
-        termId: ctx.event.termId ?? null,
-        sessions,
-        ...summaryFrom(sessions, ctx.planned, ctx.absenceLimitPct),
-        updatedAt: Timestamp.now(),
+    // Oku-yaz işlem içinde: aynı öğrencinin iki oturumu aynı anda özetlenirse biri ötekinin yazdığını ezmesin.
+    await db.runTransaction(async (tx) => {
+      const snaps = await tx.getAll(...refs);
+      chunk.forEach(([, status], j) => {
+        const sessions = { ...((snaps[j].data()?.sessions ?? {}) as Record<string, Status>) };
+        if (status) sessions[ctx.eventId] = status;
+        else delete sessions[ctx.eventId]; // ör. listeden çıkarıldı ve kaydı yok
+        tx.set(refs[j], {
+          courseId,
+          termId: ctx.event.termId ?? null,
+          sessions,
+          ...summaryFrom(sessions, ctx.planned, ctx.absenceLimitPct),
+          updatedAt: Timestamp.now(),
+        });
       });
     });
-    await batch.commit();
   }
 }
 
@@ -161,8 +162,15 @@ export async function closeDueEvents(db: Firestore, now = Date.now(), limit = 20
   for (const e of due.docs) {
     const inst = e.ref.parent.parent?.id;
     if (!inst || e.ref.parent.parent?.parent.id !== 'institutions') continue;
+    // Önce kapanır (kapandıktan sonra gelen kayıt summarizeStudent'a düşsün), sonra özetlenir. Özetleme yarıda kalırsa
+    // eski durumuna döner: bir sonraki çalışmada yeniden denenir. Bir oturumun hatası ötekileri durdurmaz.
     await e.ref.update({ status: 'closed', closedAt: Timestamp.fromMillis(now) });
-    await summarizeEvent(db, inst, e.id);
+    try {
+      await summarizeEvent(db, inst, e.id);
+    } catch (err) {
+      await e.ref.update({ status: e.data().status, closedAt: FieldValue.delete() });
+      console.error(`closeDueEvents: ${inst}/${e.id} özetlenemedi`, err);
+    }
   }
   return due.size;
 }

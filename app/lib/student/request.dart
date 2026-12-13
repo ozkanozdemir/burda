@@ -27,6 +27,17 @@ class _RequestScreenState extends State<RequestScreen> {
   bool _busy = false;
   String? _error;
 
+  /// Bu derse daha önce gönderilmiş istek (öğrenci başına bir istek; ikincisini kurallar reddeder).
+  Doc? _sent;
+
+  @override
+  void initState() {
+    super.initState();
+    myRequest(widget.event['id'] as String).then((r) {
+      if (mounted && r != null) setState(() => _sent = r);
+    }, onError: (_) {});
+  }
+
   Future<void> _send() async {
     setState(() {
       _busy = true;
@@ -198,9 +209,23 @@ class _RequestScreenState extends State<RequestScreen> {
                 ],
               ),
             ),
+            if (_sent != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: AppNote(
+                  _sent!['status'] == 'open'
+                      ? 'Bu ders için isteğin öğretmenine gönderildi; öğretmen bakınca kapanır.'
+                      : 'Bu ders için isteğine öğretmenin baktı.',
+                  icon: 'check',
+                ),
+              ),
             SizedBox(
               width: double.infinity,
-              child: BButton('Gönder', busy: _busy, onPressed: _send),
+              child: BButton(
+                'Gönder',
+                busy: _busy,
+                onPressed: _sent == null ? _send : null,
+              ),
             ),
           ],
         ),

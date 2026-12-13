@@ -103,6 +103,17 @@ Future<void> sendRequest(String eventId, String reason, String? note) => _inst
       'status': 'open',
     });
 
+/// Bu derse gönderilmiş istek (yoksa null). İnternet yoksa telefondaki kopyadan okunur.
+Future<Doc?> myRequest(String eventId) async {
+  final d = await _inst
+      .collection('events')
+      .doc(eventId)
+      .collection('requests')
+      .doc(_sid)
+      .get();
+  return d.data();
+}
+
 const requestReasons = [
   (
     'cannot-connect',

@@ -13,7 +13,15 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentData,
+  type DocumentReference,
+  type Firestore,
+  type Query,
+  type QueryDocumentSnapshot,
+} from 'firebase-admin/firestore';
 
 import type { Caller } from './checkin.js';
 import { DEFAULT_OPEN_BEFORE_MIN } from './checkin.js';
@@ -153,12 +161,22 @@ export async function todayCore(
   const instRef = db.doc(`institutions/${inst}`);
   const off = TZ_OFFSET_MIN * 60_000;
   const dayStart = Math.floor((now + off) / DAY) * DAY - off;
-  const snap = await instRef
-    .collection('events')
-    .where('startAt', '>=', Timestamp.fromMillis(dayStart))
-    .where('startAt', '<', Timestamp.fromMillis(dayStart + DAY))
-    .get();
-  const live = snap.docs.filter((x) => x.data().status !== 'cancelled' && (ms(x.data().endAt) ?? 0) > now);
+  // Yalnızca çağıranı ilgilendiren oturumlar okunur (kurumun bütün günü değil): öğretmenin dersleri, bölüm yöneticisinin
+  // bölümleri, öğrencinin listesinde olduğu dersler. Kurum yöneticisi bütün günü görür. Dizinler: firestore.indexes.json.
+  const events = instRef.collection('events');
+  const day = (q: Query) => q.where('startAt', '>=', Timestamp.fromMillis(dayStart)).where('startAt', '<', Timestamp.fromMillis(dayStart + DAY));
+  const roles = caller.token.inst === inst ? list(caller.token.roles) : [];
+  const queries: Query[] = [];
+  if (caller.token.admin === true || roles.includes('inst_admin')) queries.push(day(events));
+  else {
+    if (roles.includes('instructor')) queries.push(day(events.where('instructorUids', 'array-contains', caller.uid)));
+    const depts = roles.includes('dept_admin') ? list(caller.token.depts) : [];
+    for (let i = 0; i < depts.length; i += 30) queries.push(day(events.where('departmentId', 'in', depts.slice(i, i + 30))));
+    if (typeof sid === 'string') queries.push(day(events.where('roster', 'array-contains', sid)));
+  }
+  const byId = new Map<string, QueryDocumentSnapshot>();
+  for (const snap of await Promise.all(queries.map((q) => q.get()))) for (const d of snap.docs) byId.set(d.id, d);
+  const live = [...byId.values()].filter((x) => x.data().status !== 'cancelled' && (ms(x.data().endAt) ?? 0) > now);
   const teach = staff ? live.filter((x) => canLoad(caller, inst, x.data())) : [];
   const attend = typeof sid === 'string' ? live.filter((x) => list(x.data().roster).includes(sid)) : [];
 

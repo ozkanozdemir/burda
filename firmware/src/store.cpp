@@ -34,11 +34,24 @@ void begin() {
                 (unsigned long)((LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024));
 }
 
+// Kayıt dönüşümlü: dosya kMaxBytes'ı geçince bir öncekinin (issued.old.tsv) yerine geçer, yenisi açılır.
+// ~60 bayt/satır: dosya başına ~4000 makbuz, iki dosya en az birkaç haftalık yedek tutar ve LittleFS dolmaz.
+constexpr const char *kIssuedOld = "/issued.old.tsv";
+constexpr size_t kMaxBytes = 256 * 1024;
+
 void appendIssued(const String &eventId, const String &phoneKeyId, int64_t deviceTime) {
   if (!ok) return;
   Lock l;
   File f = LittleFS.open(kIssued, "a");
   if (!f) return;
+  if (f.size() > kMaxBytes) {
+    f.close();
+    LittleFS.remove(kIssuedOld);
+    LittleFS.rename(kIssued, kIssuedOld);
+    count = 0;
+    f = LittleFS.open(kIssued, "a");
+    if (!f) return;
+  }
   f.printf("%s\t%s\t%lld\n", eventId.c_str(), phoneKeyId.c_str(), (long long)deviceTime);
   f.close();
   count++;
@@ -68,6 +81,7 @@ void clearIssued() {
   if (!ok) return;
   Lock l;
   LittleFS.remove(kIssued);
+  LittleFS.remove(kIssuedOld);
   count = 0;
 }
 

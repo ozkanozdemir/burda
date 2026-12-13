@@ -153,6 +153,14 @@ describe('planEvents ve buildRoster (emulator)', { skip: !host && 'FIRESTORE_EMU
     assert.equal((await planCourse(db, 'dpu', 'bm305', NOW)).cancelled, 4);
   });
 
+  it('yoklaması açılmış oturumu iptal etmez', async () => {
+    await planCourse(db, 'dpu', 'bm305', NOW);
+    await db.doc(`${D}/courses/bm305`).delete();
+    const open = (await ev('bm305-2026-12-15-1000'))!.startAt.toMillis() - 5 * 60_000; // başlamasına 5 dk, pencere açık
+    assert.equal((await planCourse(db, 'dpu', 'bm305', open)).cancelled, 3);
+    assert.equal((await ev('bm305-2026-12-15-1000'))!.status, 'planned');
+  });
+
   it('kurum ve ders yoklama kuralları oturuma geçer', async () => {
     await db.doc(`${D}/courses/bm305`).update({ lateAfterMin: 20 });
     await planCourse(db, 'dpu', 'bm305', NOW);

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../backend.dart' as backend;
 import '../device.dart' show Receipts;
@@ -69,18 +71,51 @@ class _StudentTodayState extends State<StudentToday>
     if (s == AppLifecycleState.resumed) _load(quiet: true);
   }
 
+  // Son alınan liste telefonda saklanır: sınıfta internet yoksa da ders ve cihazın ağı görünür, yoklama verilir
+  // (makbuz telefonda bekler). Yalnızca bugünün listesi kullanılır.
+  String get _cacheKey => 'today.${backend.user?.uid}';
+  int? _offlineAt; // liste telefondan geldiyse alındığı an
+
+  String _day(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${d.year}-${d.month}-${d.day}';
+  }
+
   Future<void> _load({bool quiet = false}) async {
     _pendingRc = await Receipts.all();
     try {
       final r = await backend.today();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      (await SharedPreferences.getInstance()).setString(
+        _cacheKey,
+        jsonEncode({'at': now, 'attend': r.attend}),
+      );
       if (!mounted) return;
       setState(() {
         _lessons = r.attend;
         _error = null;
+        _offlineAt = null;
       });
       _follow(_hero);
     } catch (e) {
-      if (mounted && !quiet) setState(() => _error = errorText(e));
+      if (!mounted) return;
+      final cached = (await SharedPreferences.getInstance()).getString(
+        _cacheKey,
+      );
+      final c = cached == null ? null : jsonDecode(cached) as Map;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (c != null && _day(c['at'] as int) == _day(now)) {
+        if (!mounted) return;
+        setState(() {
+          _lessons = (c['attend'] as List)
+              .map((x) => Map<String, dynamic>.from(x as Map))
+              .toList();
+          _offlineAt = c['at'] as int;
+          _error = null;
+        });
+      } else if (!quiet) {
+        setState(() => _error = errorText(e));
+      }
     }
   }
 
@@ -171,6 +206,11 @@ class _StudentTodayState extends State<StudentToday>
         title: _title(e),
         room: e['roomId'] as String?,
         event: e,
+        // Kalabalık sınıfta ikinci cihaz: ilki bulunamaz ya da cevap vermezse sıradaki denenir.
+        more: [
+          for (final x in devices.skip(1))
+            (ssid: x['ssid'] as String, pass: (x['psk'] as String?) ?? ''),
+        ],
       ),
     );
   }
@@ -198,10 +238,43 @@ class _StudentTodayState extends State<StudentToday>
   }
 
   Future<void> _run(Target target) async {
+    // Öğretmen de olan öğrenci telefonu eşleştirmeden öğretmen ekranlarına geçer; yoklamadan önce eşleştirir.
+    if (!Session.instance.paired && !await _pairFirst()) return;
+    if (!mounted) return;
     await showCheckin(context, target);
     // Kayıt Firestore'dan gelir; gönderilemediyse makbuz telefonda bekler.
     final rc = await Receipts.all();
     if (mounted) setState(() => _pendingRc = rc);
+  }
+
+  Future<bool> _pairFirst() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Bu telefonu eşleştir'),
+        content: const Text(
+          'Yoklamayı eşleşmiş telefon verir. Bu telefon öğrenci numarana eşleştirilecek; başka telefonun varsa o kaldırılır.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Eşleştir'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    try {
+      await Session.instance.pair();
+      return true;
+    } catch (e) {
+      _toast(errorText(e));
+      return false;
+    }
   }
 
   void _toast(String s) =>
@@ -236,6 +309,10 @@ class _StudentTodayState extends State<StudentToday>
           lesson: hero,
           taken: _takenOf(hero['id'] as String),
           onCheckin: () => _checkin(hero),
+        ),
+      if (_offlineAt != null)
+        StripeNote(
+          'İnternet yok: liste ${hm(_offlineAt!)} itibarıyla. Yoklama verebilirsin, makbuz telefonda bekler.',
         ),
       if (s.pending > 0)
         StripeNote(

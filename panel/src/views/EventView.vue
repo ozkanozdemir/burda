@@ -42,7 +42,9 @@ const canEdit = computed(() => {
   const e = event.value;
   if (!e || e.status === 'cancelled') return false;
   if (session.instAdmin || session.roles.includes('dept_admin')) return true;
-  const days = session.instDoc?.editWindowDays;
+  // Alan yoksa 14 gün (PROJE.md), null sınırsız.
+  const inst = session.instDoc ?? {};
+  const days = 'editWindowDays' in inst ? inst.editWindowDays : 14;
   return days == null || Date.now() < ms(e.endAt) + days * 86_400_000;
 });
 

@@ -79,7 +79,13 @@ export async function refreshClaims(db: Firestore, auth: AuthLike, uid: string, 
     return 'no-user'; // hesap henüz yok (ör. cihaz provisionDevice'tan önce); açılınca yeniden tetiklenir
   }
   const old = (user.customClaims ?? {}) as Claims;
-  const next = await computeClaims(db, uid, inst ?? old.inst);
+  let next = await computeClaims(db, uid, inst ?? old.inst);
+  // Bir kişi tek kuruma bağlıdır: başka bir kurumun belgesi (ör. o kurumun yöneticisinin açtığı üyelik) kişiyi mevcut
+  // kurumundan koparmasın. Mevcut kurumda rolü kaldıkça o kurumda kalır; kalmadıysa yenisine geçer.
+  if (inst && old.inst && old.inst !== inst) {
+    const stay = await computeClaims(db, uid, old.inst);
+    if (stay.roles?.length) next = stay;
+  }
   if (same(sorted(old as Record<string, unknown>), sorted(next as Record<string, unknown>))) return 'unchanged';
 
   await auth.setCustomUserClaims(uid, Object.keys(next).length ? next : null);

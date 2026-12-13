@@ -90,11 +90,13 @@ service cloud.firestore {
                     || (mine(inst) && has('advisor') && resource.data.get('advisorUid', '') == request.auth.uid);
         // Panel öğrenci açar ve düzenler; telefonlar ve bağlı hesaplar yalnızca Functions'tan
         // (registerPhone, claimStudentNo, unlinkStudentAccount).
-        allow create: if (instAdmin(inst) || (mine(inst) && has('dept_admin')))
+        // Bölüm yöneticisi yalnızca kendi bölümünün öğrencisini açar ve düzenler (başka bölüme de taşıyamaz).
+        function ownDept(d) { return mine(inst) && has('dept_admin') && d.get('departmentId', '') in request.auth.token.get('depts', []); }
+        allow create: if (instAdmin(inst) || ownDept(request.resource.data))
                       && request.resource.data.get('phones', []).size() == 0
                       && request.resource.data.get('authUids', []).size() == 0
                       && request.resource.data.get('phoneKeyIds', []).size() == 0;
-        allow update: if (instAdmin(inst) || (mine(inst) && has('dept_admin')))
+        allow update: if (instAdmin(inst) || (ownDept(resource.data) && ownDept(request.resource.data)))
                       && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phones', 'phoneKeyIds', 'authUids']);
         allow delete: if false;
 
@@ -128,11 +130,13 @@ service cloud.firestore {
       match /events/{eventId} {
         function ev() { return get(/databases/$(database)/documents/institutions/$(inst)/events/$(eventId)).data; }
         function instData() { return get(instPath(inst)).data; }
-        // Öğretmen etkinlikten sonra editWindowDays gün düzeltebilir; sonrası bölüm ve kurum yöneticisinin.
+        // Öğretmen etkinlikten sonra editWindowDays gün düzeltebilir (alan yoksa 14, null sınırsız); sonrası bölüm ve
+        // kurum yöneticisinin.
         function inWindow() {
+          let days = instData().get('editWindowDays', 14);
           return manages(inst, ev())
-              || instData().get('editWindowDays', null) == null
-              || request.time < ev().endAt + duration.value(instData().editWindowDays, 'd');
+              || days == null
+              || request.time < ev().endAt + duration.value(days, 'd');
         }
 
         allow read:   if canManage(inst, resource.data)

@@ -143,6 +143,17 @@ describe('setClaims (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST yok' 
     assert.deepEqual(auth.claims.get('u-murat'), { inst: 'dpu', roles: ['advisor', 'instructor'] });
   });
 
+  it('başka kurumun üyeliği kişiyi mevcut kurumundan koparmaz; mevcut kurumda rolü kalmayınca geçer', async () => {
+    const auth = new FakeAuth(['u-murat']);
+    await refreshClaims(db, auth, 'u-murat', 'dpu');
+    await db.doc('institutions/baska/members/u-murat').set({ roles: ['inst_admin'] });
+    assert.equal(await refreshClaims(db, auth, 'u-murat', 'baska'), 'unchanged');
+    assert.equal(auth.claims.get('u-murat')?.inst, 'dpu');
+    await db.doc(`${D}/members/u-murat`).delete();
+    assert.equal(await refreshClaims(db, auth, 'u-murat', 'baska'), 'revoked');
+    assert.deepEqual(auth.claims.get('u-murat'), { inst: 'baska', roles: ['inst_admin'] });
+  });
+
   it('hesabı olmayan kullanıcıda hata vermez', async () => {
     assert.equal(await refreshClaims(db, new FakeAuth([]), 'burda-B204', 'dpu'), 'no-user');
   });

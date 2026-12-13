@@ -69,10 +69,29 @@ Future<({String id, Uint8List point})> phoneKey() async {
 /// Telefonun anahtarını siler; bir sonraki phoneKey() yenisini üretir.
 Future<void> resetPhoneKey() => _key.invokeMethod('reset');
 
+// Telefon aynı anda tek cihaz ağına bağlanabilir. Android'de iki bağlanma isteği üst üste gelirse ikincisi hiç
+// dönmeyebiliyor: makbuz ve yükleme sırayla yapılır.
+Future<void> _wifiQueue = Future.value();
+
+Future<T> _exclusive<T>(Future<T> Function() job) {
+  final run = _wifiQueue.then((_) => job());
+  _wifiQueue = run.then((_) {}, onError: (_) {});
+  return run;
+}
+
 /// [onStep]: adım bitince adı ve başından beri geçen ms ('ağ', 'hello', 'imza', 'makbuz'); ekran ilerlemeyi gösterir.
 /// [eventId]: öğrencinin dersi; cihaz başka bir dersi tutuyorsa makbuz alınmaz ('event'), yanlış derse yazılmasın.
 /// Verilmezse (etiketteki numarayla bağlanan, listede olmayan öğrenci) cihazdaki derse alınır.
 Future<ReceiptResult> getReceipt({
+  required String ssid,
+  required String pass,
+  String? eventId,
+  void Function(String step, int ms)? onStep,
+}) => _exclusive(
+  () => _getReceipt(ssid: ssid, pass: pass, eventId: eventId, onStep: onStep),
+);
+
+Future<ReceiptResult> _getReceipt({
   required String ssid,
   required String pass,
   String? eventId,
@@ -196,6 +215,12 @@ Future<LoadResult> loadEvent({
   required String ssid,
   required String pass,
   required Map<String, dynamic> ticket,
+}) => _exclusive(() => _loadEvent(ssid: ssid, pass: pass, ticket: ticket));
+
+Future<LoadResult> _loadEvent({
+  required String ssid,
+  required String pass,
+  required Map<String, dynamic> ticket,
 }) async {
   final sw = Stopwatch()..start();
   try {
@@ -245,7 +270,21 @@ Future<LoadResult> loadEvent({
 
 /// Telefonda bekleyen makbuzlar. Faz 2'de internet gelince submitCheckin'e gönderilecek (48 saat geçerli).
 class Receipts {
-  static const _k = 'pendingReceipts';
+  /// Makbuzların sahibi öğrenci (Session yazar). Kuyruk öğrenci başınadır.
+  static String? owner;
+  static const _legacy = 'pendingReceipts';
+  static String get _k => '$_legacy.${owner ?? '-'}';
+
+  /// Öğrenci başına kuyruktan önceki ortak kuyruk: ilk açılan öğrenciye geçer.
+  static Future<void> adoptLegacy() async {
+    final p = await SharedPreferences.getInstance();
+    final old = p.getString(_legacy);
+    if (old == null) return;
+    final mine = await all();
+    final moved = (jsonDecode(old) as List).cast<Map<String, dynamic>>();
+    await p.setString(_k, jsonEncode([...mine, ...moved]));
+    await p.remove(_legacy);
+  }
 
   static Future<List<Map<String, dynamic>>> all() async {
     final p = await SharedPreferences.getInstance();

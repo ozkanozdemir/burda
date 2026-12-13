@@ -92,8 +92,11 @@ class _TestPageState extends State<TestPage> with WidgetsBindingObserver {
       final c = await backend.claims(refresh: true);
       if (_sid != null && c['sid'] != _sid) await _signedOutBy('account');
       if (mounted) setState(() => _roles = _rolesOf(c));
+    } on FirebaseAuthException catch (e) {
+      // İnternet yoksa belirteç tazelenemez; bu oturumun bittiği anlamına gelmez.
+      if (e.code != 'network-request-failed') await _signedOutBy('account');
     } catch (_) {
-      await _signedOutBy('account');
+      // ağ yok: sonra yeniden denenir
     }
   }
 

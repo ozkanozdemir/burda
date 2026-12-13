@@ -33,7 +33,7 @@ key new            # anahtar üretir, NVS'e yazar, base64'ünü bir kez gösteri
 time 1765540000    # unix saniye; Mac'te: date +%s
 ```
 
-`key new` anahtarı yalnızca o an gösterir; yeniden çalıştırmak anahtarı değiştirir (`kv` bir artar). `selftest` sahte bir telefon için makbuz üretir. `help` bütün komutları listeler.
+`key new` anahtarı yalnızca o an gösterir. Anahtar varken yeniden üretmek cihazı panelden yeniden kurulana kadar kullanılamaz yapar; bu yüzden `key new onay` ister (`kv` bir artar). Seri kayıtta ağ şifresi gösterilmez, şifre taşıyan komutlar (`ap`, `sta`, `eap`) şifresiz yansıtılır. `selftest` sahte bir telefon için makbuz üretir. `help` bütün komutları listeler.
 
 ## Protokol
 
@@ -63,7 +63,7 @@ GET /api/stats → sayaçlar ve süreler (ms), "issued": makbuz kaydı sayısı
 
 - **Bilet** (`POST /api/event`): `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`, saatler epoch ms. Cihaz `deviceId`'nin kendisi, `kv`'nin güncel sürüm olduğuna (`device`, `kv`), etikete (`tag`, sabit zamanlı), dersin bitmediğine (`ended`), son kabul edilen biletten yeni olduğuna (`stale`; aynı bilet yeniden kabul edilir) ve biletin 15 dakikadan eski olmadığına (`stale`) bakar. Cihazın RTC'si yok, her açılışta saatsiz başlar: bilet doğrulanınca saat biletin `issuedAt`'ine kurulur (`timeSource: "ticket"`); saat geride kalmışsa ileri alınır, geri alınmaz. Böylece öğretmenin ilk yüklemesiyle cihaz makbuz verebilir hâle gelir. Kabul edilince oturum, saatleri ve biletin zamanı NVS'e yazılır; oturum değiştiyse nonce'lar silinir. Cevaptaki `proof = base64(HMAC-SHA256(K_cihaz, "ok1|kv|deviceId|eventId|issuedAt"))` yükleme onayıdır: telefon backend'e (`deviceLoaded`) iletir, backend cihazı ancak bu onay tutarsa oturuma ekler. Seri `event <id>` hâlâ çalışır (saatleri bilinmez).
 
-- **Nonce** tek kullanımlıktır, 30 sn geçerlidir. Cihaz hello anındaki saati ve kaynağını nonce'la birlikte saklar; makbuzdaki `deviceTime` budur.
+- **Nonce** tek kullanımlıktır, 30 sn geçerlidir. Halkada 64 nonce durur; bir telefonun aynı anda en çok 4 bekleyen nonce'u olur, fazlası kendi en eskisinin yerine yazılır (tek telefon öteki telefonların nonce'larını silemez). Makbuz kaydı (`/issued.tsv`) 256 KB'ı geçince `/issued.old.tsv` olur, yenisi açılır. Cihaz hello anındaki saati ve kaynağını nonce'la birlikte saklar; makbuzdaki `deviceTime` budur.
 - **phoneKeyId:** ham açık anahtarın (65 baytlık X9.63 noktası; Android'in 91 baytlık SPKI'sinin son 65 baytı) SHA-256 özetinin ilk 16 baytı, küçük harf hex. Cihaz yalnızca biçimi kontrol eder.
 - **phoneSig:** telefonun `deviceId|eventId|nonce|deviceTime` metnini (UTF-8, `deviceTime` ondalık ms) kendi anahtarıyla imzalaması. ECDSA P-256 + SHA-256, DER, base64.
   - iOS: `SecKeyCreateSignature(.ecdsaSignatureMessageX962SHA256)`.

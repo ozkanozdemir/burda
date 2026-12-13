@@ -283,7 +283,7 @@ institutions/{inst}/
 | **Mazeretli** | Öğretim elemanı mazeret kabul etti | `status: "excused"`, kayıt yoksa `source: "manual"` belge |
 | **Listede yok** | Kayıt var, öğrenci listede değil (§6) | `listed: false`; *Derse ekle* ile Burda ya da Geç'e döner |
 
-- **`status` boşsa** durum saatten hesaplanır. Elle düzeltme `status` alanını yazar ve saatin önüne geçer. `submitCheckin` `status` yazmaz. Geç kalma gönderme anına değil makbuzdaki cihaz saatine göre hesaplanır.
+- **`status` boşsa** durum saatten hesaplanır. Elle düzeltme `status` alanını yazar ve saatin önüne geçer. `submitCheckin` `status` yazmaz; tek istisna: öğretmen makbuz gelmeden *Gelmedi* yaptıysa (ör. öğrencinin telefonu internetsizdi) gelen geçerli makbuz kaydı günceller, `status`'u boşaltır, `receipt-after-absent` işareti koyar ve düzeltme izine `by: "system"` satırı yazar. Öğretmen isterse yeniden düzeltir. Başka elle durumlar (Mazeretli, Burda, Geç) makbuzla değişmez. Geç kalma gönderme anına değil makbuzdaki cihaz saatine göre hesaplanır.
 - **Devam oranı** = (Burda + Geç) / (işlenen oturum − Mazeretli). Geç devam sayılır. Mazeretli oturum hem paydan düşer hem devamsızlık hakkını kullanmaz.
 - **Devamsızlık hakkı** = ⌊dersin dönemdeki oturum sayısı × `absenceLimitPct`⌋. Örnek: 14 haftalık, haftada bir oturumlu derste %30 → 4 hak. `notifyNearLimit` açıksa son hakta öğrenciye bildirim gider.
 - **Düzeltme izi.** Kayıt silinmez. Her düzeltme `edits` alt koleksiyonuna değişmez bir satır yazar: önceki ve yeni durum, gerekçe, not, kim, ne zaman. Kayıttaki `reason`, `editedBy`, `editedAt` son düzeltmeyi gösterir. Panel listesindeki kaynak sütunu bunu okur: *Elle · telefonu yanında değildi*.
@@ -291,9 +291,9 @@ institutions/{inst}/
 - **Süre.** Öğretim elemanı etkinliğin bitişinden sonra `editWindowDays` gün (varsayılan 14) içinde düzeltebilir. Sonrası bölüm ya da kurum yöneticisinindir. `null` sınır koymaz.
 - **Öğrenci görür.** Her düzeltme öğrenciye bildirim olarak gider ve uygulamadaki Ders detayında görünür. Öğrenci yanlış gördüğü kaydı *Öğretmene bildir* ile sorar.
 
-**Kurallar:** `firebase/firestore.rules`, testleri `firebase/functions/src/test/rules.test.ts` (Firestore emulator, 18 senaryo). Özet:
+**Kurallar:** `firebase/firestore.rules`, testleri `firebase/functions/src/test/rules.test.ts` (Firestore emulator). Özet:
 
-- Kimlik ve rol custom claim'lerden gelir: `{ inst, roles[], admin?, depts?, sid? }`. Her yol `institutions/{inst}` altında; tokendeki `inst` eşleşmezse erişim yok. Sistem yöneticisi (`admin`) her kuruma erişir, kurum açar.
+- Kimlik ve rol custom claim'lerden gelir: `{ inst, roles[], admin?, depts?, sid? }`. Bir kişi tek kuruma bağlıdır: başka kurumun belgesi kişiyi mevcut kurumundan koparmaz, mevcut kurumda rolü kalmayınca yenisine geçer. Bölüm yöneticisi yalnızca kendi bölümünün öğrencisini açar ve düzenler. Her yol `institutions/{inst}` altında; tokendeki `inst` eşleşmezse erişim yok. Sistem yöneticisi (`admin`) her kuruma erişir, kurum açar.
 - **Öğretmen** kendi derslerini ve etkinliklerini yönetir. Güncellemede eski ve yeni veri birlikte kontrol edilir: başkasının dersine kendini ekleyemez. **Bölüm yöneticisi** `depts` içindeki bölümlerin derslerini ve etkinliklerini yönetir, düzeltme süresi geçmiş kayıtları da düzeltir.
 - **Yoklama:** makbuzlu kaydı yalnızca `submitCheckin` yazar. Panel yalnızca `source: "manual"` kayıt açar (makbuz taşıyamaz) ve düzeltmede yalnızca `status`, `reason`, `note`, `editedBy`, `editedAt`, `listed`, `flags` değişir; makbuz, saat ve kaynak değişmez. Öğretmen etkinlikten sonra `editWindowDays` gün düzeltir. Kayıt silinmez, düzeltme izi (`edits`) yalnızca eklenir.
 - **Öğrenci** kendi belgesini, listesinde olduğu etkinlikleri, kayıtlı olduğu dersleri, kendi yoklamasını ve devam özetini okur; yoklama yazamaz, telefonlarını değiştiremez; kendi adına *Öğretmene bildir* açar. Kurumun `network` belgesini (cihaz ağ adı ve şifresi) indirir.

@@ -317,7 +317,8 @@ void printStatus(Print &out) {
     Lock l;
     n = activeCount();
   }
-  out.printf("  ağ          %s (şifre %s)\n", settings.apSsid.c_str(), settings.apPass.c_str());
+  // Şifre seri kayda yazılmaz (kayıtlar paylaşılabilir); veritabanında durur (network/current).
+  out.printf("  ağ          %s (şifre %u karakter)\n", settings.apSsid.c_str(), (unsigned)settings.apPass.length());
   out.printf("  IP / kanal  %s / %u\n", WiFi.softAPIP().toString().c_str(), (unsigned)WiFi.channel());
   out.printf("  bağlı       %u / %u\n", n, settings.maxConn);
   out.printf("  düşürme     kayıttan %u ms, boşta %u ms sonra\n", settings.kickMs, settings.idleMs);

@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 
 import '../backend.dart' show CallError;
 
@@ -40,7 +41,14 @@ const reasons = {
   'busy': 'Cihazda bitmemiş başka bir ders yüklü',
 };
 
-String reasonText(String r) => reasons[r] ?? r;
+/// Sebebin Türkçesi. Bilinmeyen sebep ham hâliyle değil, anlaşılır bir cümleyle ve kısa koduyla gösterilir.
+String reasonText(String r) {
+  if (reasons[r] case final t?) return t;
+  if (r.startsWith('ağ')) return 'İnternete ya da sunucuya ulaşılamadı; biraz sonra tekrar dene';
+  if (r.startsWith('format:')) return 'İstek geçersiz (${r.substring(7)})';
+  if (r.startsWith('giriş')) return 'Giriş yapılmamış';
+  return 'Bir sorun oldu (${r.length > 40 ? r.substring(0, 40) : r})';
+}
 
 const _auth = {
   'invalid-email': 'E-posta geçersiz',
@@ -56,7 +64,11 @@ const _auth = {
 
 /// Her hatayı kullanıcının okuyacağı bir cümleye çevirir.
 String errorText(Object e) => switch (e) {
-  FirebaseAuthException(:final code) => _auth[code] ?? code,
+  FirebaseAuthException(:final code) => _auth[code] ?? 'Giriş yapılamadı ($code)',
   CallError(:final reason) => reasonText(reason),
-  _ => '$e',
+  FirebaseException(code: 'permission-denied') => 'Bu bilgiyi görmeye yetkin yok',
+  FirebaseException(code: 'unavailable') =>
+    'İnternete ya da sunucuya ulaşılamadı; biraz sonra tekrar dene',
+  FirebaseException(:final code) => 'Bir sorun oldu ($code)',
+  _ => 'Bir sorun oldu (${e.runtimeType})',
 };

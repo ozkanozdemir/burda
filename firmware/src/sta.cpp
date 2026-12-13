@@ -1,5 +1,7 @@
 #include "sta.h"
 
+#include <esp_sntp.h>
+
 #include <HTTPClient.h>
 #include <WiFi.h>
 
@@ -27,9 +29,14 @@ void runTest() {
                 WiFi.localIP().toString().c_str(), WiFi.RSSI(), (unsigned)WiFi.channel(), (unsigned long)(millis() - tStart));
   Serial.println("[sta] AP de bu kanala geçti (R9)");
 
+  // getLocalTime saat zaten geçerliyse (elle ya da biletle kurulmuş) NTP cevap vermeden de true döner; kaynak "ntp"
+  // ancak SNTP gerçekten eşitlenince yazılır.
+  sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
   configTzTime("<+03>-3", "pool.ntp.org", "time.google.com");
+  uint32_t t0 = millis();
+  while (sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED && millis() - t0 < 8000) delay(100);
   struct tm t;
-  if (getLocalTime(&t, 8000)) {
+  if (sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED && getLocalTime(&t, 0)) {
     timekeep::noteNtp();
     Serial.printf("[sta] NTP tamam: %04d-%02d-%02d %02d:%02d:%02d\n", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
                   t.tm_hour, t.tm_min, t.tm_sec);

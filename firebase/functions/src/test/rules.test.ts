@@ -214,6 +214,19 @@ describe('Firestore kuralları (emulator)', { skip: !host && 'FIRESTORE_EMULATOR
       await assertFails(setDoc(doc(m, `${D}/events/yeni/attendance/s-y`), { instId: 'dpu', studentId: 's-y', source: 'manual', receipt: { tag: 'x' }, editedBy: 'u-murat' }));
     });
 
+    it('kurumda süre yazılı değilse 14 gün geçerlidir; null sınır koymaz', async () => {
+      const p = `${D}/events/eski/attendance/s-ali`;
+      const fix = (c: string) => updateDoc(doc(db(c), p), { status: 'excused', reason: 'x', editedBy: `u-${c}` });
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore() as unknown as Firestore, D), { name: 'DPÜ' });
+      });
+      await assertFails(fix('murat')); // 30 gün önce: 14 günü geçti
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore() as unknown as Firestore, D), { name: 'DPÜ', editWindowDays: null });
+      });
+      await assertSucceeds(fix('murat'));
+    });
+
     it('düzeltme süresi geçince düzeltemez; bölüm yöneticisi düzeltir', async () => {
       const p = `${D}/events/eski/attendance/s-ali`;
       await assertFails(updateDoc(doc(db('murat'), p), { status: 'excused', editedBy: 'u-murat' }));
@@ -264,6 +277,21 @@ describe('Firestore kuralları (emulator)', { skip: !host && 'FIRESTORE_EMULATOR
       await assertFails(updateDoc(doc(k, `${D}/students/s-ali`), { authUids: ['u-baskasi'] }));
       await assertFails(updateDoc(doc(k, `${D}/students/s-ali`), { phoneKeyIds: ['sahte'] }));
       await assertSucceeds(updateDoc(doc(k, `${D}/students/s-ali`), { advisorUid: 'u-baska-hoca' }));
+    });
+
+    it('bölüm yöneticisi yalnızca kendi bölümünün öğrencisini açar ve düzenler', async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const f = ctx.firestore() as unknown as Firestore;
+        await setDoc(doc(f, `${D}/students/s-bm`), { no: '10', departmentId: 'bm' });
+        await setDoc(doc(f, `${D}/students/s-ee`), { no: '11', departmentId: 'ee' });
+      });
+      const b = db('bolumBM');
+      await assertSucceeds(updateDoc(doc(b, `${D}/students/s-bm`), { advisorUid: 'u-danisman' }));
+      await assertFails(updateDoc(doc(b, `${D}/students/s-ee`), { advisorUid: 'u-danisman' }));
+      await assertFails(updateDoc(doc(b, `${D}/students/s-bm`), { departmentId: 'ee' })); // başka bölüme taşıyamaz
+      await assertSucceeds(setDoc(doc(b, `${D}/students/s-bm2`), { no: '12', departmentId: 'bm' }));
+      await assertFails(setDoc(doc(b, `${D}/students/s-ee2`), { no: '13', departmentId: 'ee' }));
+      await assertSucceeds(updateDoc(doc(db('kurum'), `${D}/students/s-ee`), { departmentId: 'bm' }));
     });
 
     it('kurumu yalnızca sistem yöneticisi açar', async () => {

@@ -65,7 +65,8 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     if (backend.user == null) return Stage.welcome;
     if (!staff && !consented) return Stage.consent;
     if (!staff && sid == null) return Stage.studentNo;
-    if (sid != null && !paired) return Stage.pair;
+    // Öğretmen de olan öğrenci eşleştirmeden öğretmen ekranlarına geçer; yoklama verirken eşleştirir.
+    if (sid != null && !paired && !staff) return Stage.pair;
     return Stage.home;
   }
 
@@ -116,6 +117,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _load({bool refresh = true}) async {
     final p = await SharedPreferences.getInstance();
     final uid = backend.user?.uid;
+    _uid = uid;
     try {
       claims = await backend.claims(refresh: refresh);
       await p.setString('claims.$uid', jsonEncode(claims));
@@ -128,6 +130,10 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     }
     consented = p.getBool('consent.$uid') ?? false;
     paired = sid != null && p.getString('paired.$sid') != null;
+    // Makbuzlar öğrenciye aittir: telefonda başka öğrenci oturum açarsa onunkileri göndermez (gönderse hesabı
+    // "account"/"phone" ile reddedilip oturumu kapanırdı). Eski ortak kuyruk ilk öğrenciye geçer.
+    Receipts.owner = sid;
+    if (sid != null) await Receipts.adoptLegacy();
     await refreshPending();
   }
 
@@ -153,6 +159,8 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> signOut() async {
     await backend.signOut();
+    Receipts.owner = null;
+    _uid = null;
     claims = const {};
     consented = false;
     paired = false;
@@ -261,18 +269,26 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Cihaza yüklenmiş ama backend'e henüz bildirilmemiş onaylar (öğretmen; internet yokken).
-  static const _kLoads = 'pendingLoads';
+  /// Cihaza yüklenmiş ama backend'e henüz bildirilmemiş onaylar (öğretmen; internet yokken). Hesaba aittir:
+  /// başka hesap gönderirse yetkisi olmadığı için kesin ret alır ve onay kaybolurdu.
+  String? _uid;
+  String get _kLoads => 'pendingLoads.${_uid ?? '-'}';
 
   Future<List<Map<String, dynamic>>> pendingLoads() async {
+    if (_uid == null) return [];
     final raw = (await SharedPreferences.getInstance()).getString(_kLoads);
     return raw == null
         ? []
         : (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
   }
 
-  Future<void> _saveLoads(List<Map<String, dynamic>> l) async =>
-      (await SharedPreferences.getInstance()).setString(_kLoads, jsonEncode(l));
+  Future<void> _saveLoads(List<Map<String, dynamic>> l) async {
+    if (_uid == null) return;
+    await (await SharedPreferences.getInstance()).setString(
+      _kLoads,
+      jsonEncode(l),
+    );
+  }
 
   /// Cihazın onayını telefona yazar; gönderilene kadar kalır (uygulama kapanırsa da kaybolmasın).
   Future<void> rememberLoad(Map<String, dynamic> load) async {

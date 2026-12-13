@@ -52,10 +52,12 @@ export async function submitCheckinCore(
     instRef.collection('students').doc(sid).get(),
   ]);
 
-  // Cihaz: etkin ve devre dışı bırakılmadan önce verilmiş makbuz.
+  // Cihaz: devre dışı bırakılmadan önce verilmiş makbuz geçerlidir (telefonda bekleyen makbuzlar kaybolmasın).
+  // Devre dışı ama ne zaman bırakıldığı bilinmiyorsa hiçbir makbuzu geçmez.
   const device = deviceSnap.data();
-  if (!device || device.enabled === false) throw new CheckinError('device', 'failed-precondition');
+  if (!device) throw new CheckinError('device', 'failed-precondition');
   const disabledAt = ms(device.disabledAt);
+  if (device.enabled === false && disabledAt === undefined) throw new CheckinError('device', 'failed-precondition');
   if (disabledAt !== undefined && r.deviceTime >= disabledAt) throw new CheckinError('device', 'failed-precondition');
 
   // Etkinlik: var, iptal edilmemiş, bu cihaz etkinliğin cihazlarından.
@@ -94,21 +96,35 @@ export async function submitCheckinCore(
   const listed = Array.isArray(event.roster) && event.roster.includes(sid);
   const attRef = eventRef.collection('attendance').doc(sid);
 
+  const fromReceipt = {
+    deviceId: r.deviceId,
+    deviceTime: Timestamp.fromMillis(r.deviceTime),
+    timeSource: r.timeSource,
+    receivedAt: FieldValue.serverTimestamp(),
+    phoneKeyId: r.phoneKeyId,
+    receipt: r,
+  };
+
   // Öğrenci başına tek kayıt; ikinci makbuz (tekrar ya da iki cihazlı sınıf) "already" alır.
   return db.runTransaction(async (tx) => {
     const existing = await tx.get(attRef);
     if (existing.exists) {
-      return { status: 'already', recordedAt: ms(existing.data()?.deviceTime) ?? r.deviceTime };
+      const x = existing.data()!;
+      // Öğretmen makbuz gelmeden "Gelmedi" yaptıysa (ör. öğrencinin telefonu internetsizdi): makbuz öğrencinin
+      // cihazın yanında olduğunu gösterir, kayıt makbuzla güncellenir, durum saatten hesaplanır. Düzeltme izine yazılır,
+      // öğretmen listede görür ve isterse yeniden düzeltir.
+      if (x.status === 'absent' && !x.receipt) {
+        tx.update(attRef, { ...fromReceipt, source: 'app', status: null, flags: FieldValue.arrayUnion('receipt-after-absent') });
+        tx.create(attRef.collection('edits').doc(), { from: 'absent', to: null, reason: 'Makbuz geldi', by: 'system', at: FieldValue.serverTimestamp() });
+        const wasListed = x.listed === true || listed;
+        return { status: wasListed ? 'ok' : 'unlisted', recordedAt: r.deviceTime };
+      }
+      return { status: 'already', recordedAt: ms(x.deviceTime) ?? r.deviceTime };
     }
     tx.create(attRef, {
       instId: inst,
       studentId: sid,
-      deviceId: r.deviceId,
-      deviceTime: Timestamp.fromMillis(r.deviceTime),
-      timeSource: r.timeSource,
-      receivedAt: FieldValue.serverTimestamp(),
-      phoneKeyId: r.phoneKeyId,
-      receipt: r,
+      ...fromReceipt,
       listed,
       flags: listed ? [] : ['unlisted'],
       source: 'app',

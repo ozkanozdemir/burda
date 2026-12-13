@@ -21,9 +21,13 @@ struct Nonce {
   bool used;
   int64_t deviceTime;
   const char *timeSource;
+  uint32_t ip;  // hello'yu isteyen telefon
 };
 
 constexpr int kNonces = 64;
+// Bir telefonun aynı anda bekleyen nonce sayısı: tek telefon hello'yu tekrarlayıp halkayı doldurursa öteki telefonların
+// nonce'ları silinir. Sınıra gelen telefonun yeni nonce'u kendi en eskisinin yerine yazılır.
+constexpr int kNoncesPerIp = 4;
 constexpr uint32_t kNonceTtlMs = 30000;
 constexpr size_t kMaxBody = 1024;
 
@@ -71,12 +75,26 @@ const char *notReady() {
   return nullptr;
 }
 
-const Nonce &newNonce() {
+const Nonce &newNonce(uint32_t ip) {
   uint8_t raw[16];
   esp_fill_random(raw, sizeof(raw));
   Lock l;
-  Nonce &n = nonces[nonceNext];
-  nonceNext = (nonceNext + 1) % kNonces;
+  // Bu telefonun bekleyen (süresi dolmamış, kullanılmamış) nonce'ları.
+  Nonce *oldest = nullptr;
+  int mine = 0;
+  for (auto &x : nonces) {
+    if (ip && x.at && x.ip == ip && !x.used && millis() - x.at <= kNonceTtlMs) {
+      mine++;
+      if (!oldest || (int32_t)(x.at - oldest->at) < 0) oldest = &x;
+    }
+  }
+  Nonce *slot = mine >= kNoncesPerIp ? oldest : nullptr;
+  if (!slot) {
+    slot = &nonces[nonceNext];
+    nonceNext = (nonceNext + 1) % kNonces;
+  }
+  Nonce &n = *slot;
+  n.ip = ip;
   for (int i = 0; i < 16; i++) sprintf(n.hex + i * 2, "%02x", raw[i]);
   n.at = millis();
   n.used = false;
@@ -146,8 +164,9 @@ const char *issue(const char *eventId, const char *nonce, const char *phoneKeyId
 
 esp_err_t onHello(httpd_req_t *req) {
   if (const char *r = notReady()) return fail(req, "503 Service Unavailable", r);
-  ap::noteHello(clientIp(req));
-  const Nonce &n = newNonce();
+  uint32_t ip = clientIp(req);
+  ap::noteHello(ip);
+  const Nonce &n = newNonce(ip);
   JsonDocument d;
   d["deviceId"] = settings.deviceId;
   d["eventId"] = settings.eventId;
@@ -336,7 +355,7 @@ void selftest(Print &out) {
     out.printf("[selftest] makbuz verilemez: %s\n", r);
     return;
   }
-  const Nonce &n = newNonce();
+  const Nonce &n = newNonce(0);
   String nonce = n.hex;
   JsonDocument d;
   // Sahte telefon: anahtar kimliği sıfırlar, imza "selftest" metninin base64'ü.

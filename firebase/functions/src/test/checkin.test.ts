@@ -5,7 +5,7 @@ import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:cry
 import { before, beforeEach, describe, it } from 'node:test';
 
 import { initializeApp } from 'firebase-admin/app';
-import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 
 import { submitCheckinCore, type Caller } from '../checkin.js';
 import { expectedTag, phoneKeyId, signedText, type Receipt } from '../receipt.js';
@@ -142,9 +142,26 @@ describe('submitCheckin (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST y
   });
 
   it('devre dışı cihazın sonraki makbuzunu reddeder, öncekini kabul eder', async () => {
-    await db.doc(`institutions/${INST}/devices/burda-B204`).update({ disabledAt: Timestamp.fromMillis(NOW - 30_000) });
+    await db.doc(`institutions/${INST}/devices/burda-B204`).update({ enabled: false, disabledAt: Timestamp.fromMillis(NOW - 30_000) });
     await rejects(call(student('s-ali'), receipt(ali, { deviceTime: NOW - 10_000 })), 'device');
     assert.equal((await call(student('s-ali'), receipt(ali, { deviceTime: NOW - 60_000 }))).status, 'ok');
+    // Ne zaman bırakıldığı bilinmeyen devre dışı cihaz hiçbir makbuzu geçirmez.
+    await db.doc(`institutions/${INST}/devices/burda-B204`).update({ disabledAt: FieldValue.delete() });
+    await rejects(call(student('s-ayse'), receipt(ayse, { deviceTime: NOW - 60_000 })), 'device');
+  });
+
+  it('öğretmen makbuzdan önce "Gelmedi" yaptıysa makbuz kaydı günceller ve izine yazar', async () => {
+    const att = db.doc(`institutions/${INST}/events/bm305-2026-12-08/attendance/s-ali`);
+    await att.set({ instId: INST, studentId: 's-ali', source: 'manual', status: 'absent', listed: true, flags: [], editedBy: 'u-hoca' });
+    const r = receipt(ali);
+    assert.deepEqual(await call(student('s-ali'), r), { status: 'ok', recordedAt: r.deviceTime });
+    const doc = (await att.get()).data()!;
+    assert.deepEqual([doc.status, doc.source, doc.flags, doc.receipt], [null, 'app', ['receipt-after-absent'], r]);
+    const edits = (await att.collection('edits').get()).docs.map((d) => d.data());
+    assert.deepEqual(edits.map((e) => [e.from, e.to, e.by]), [['absent', null, 'system']]);
+    // Elle verilmiş başka bir durum (ör. Mazeretli) makbuzla değişmez.
+    await att.set({ instId: INST, studentId: 's-ali', source: 'manual', status: 'excused', listed: true });
+    assert.equal((await call(student('s-ali'), receipt(ali))).status, 'already');
   });
 
   it('etkinliğin cihazı olmayan cihazdan gelen makbuzu reddeder', async () => {

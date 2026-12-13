@@ -21,9 +21,13 @@ class Target {
     required this.title,
     this.room,
     this.event,
+    this.more = const [],
   });
   final String ssid;
   final String pass;
+
+  /// Aynı oturuma yüklenmiş öteki cihazlar: ilki bulunamaz ya da cevap vermezse sırayla denenir.
+  final List<({String ssid, String pass})> more;
   final String title;
   final String? room;
 
@@ -77,26 +81,41 @@ class _CheckinSheetState extends State<_CheckinSheet> {
       _ms.clear();
       _active = 0;
     });
-    var last = 0;
-    final r = await getReceipt(
-      ssid: widget.target.ssid,
-      pass: widget.target.pass,
-      eventId: widget.target.event?['id'] as String?,
-      onStep: (step, ms) {
-        if (!mounted) return;
-        final i = switch (step) {
-          'ağ' => 0,
-          'makbuz' => 1,
-          _ => -1,
-        };
-        if (i < 0) return;
+    final nets = [
+      (ssid: widget.target.ssid, pass: widget.target.pass),
+      ...widget.target.more,
+    ];
+    late ReceiptResult r;
+    for (final n in nets) {
+      var last = 0;
+      if (mounted) {
         setState(() {
-          _ms[i] = ms - last;
-          last = ms;
-          _active = i + 1;
+          _ms.clear();
+          _active = 0;
         });
-      },
-    );
+      }
+      r = await getReceipt(
+        ssid: n.ssid,
+        pass: n.pass,
+        eventId: widget.target.event?['id'] as String?,
+        onStep: (step, ms) {
+          if (!mounted) return;
+          final i = switch (step) {
+            'ağ' => 0,
+            'makbuz' => 1,
+            _ => -1,
+          };
+          if (i < 0) return;
+          setState(() {
+            _ms[i] = ms - last;
+            last = ms;
+            _active = i + 1;
+          });
+        },
+      );
+      // Cihaz cevap verdiyse (makbuz ya da ret) başka cihaz denenmez; bulunamadı ya da cevapsızsa sıradaki.
+      if (r.ok || r.reason != null) break;
+    }
     if (!mounted) return;
     if (!r.ok) {
       setState(() {

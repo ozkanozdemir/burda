@@ -107,9 +107,12 @@ export function expandSchedule(courseId: string, schedule: unknown, courseRoomId
 }
 
 const ms = (t: unknown) => (t instanceof Timestamp ? t.toMillis() : undefined);
-/** planEvents'in yeniden yazabileceği oturum: gelecekte, planlanmış ya da programdan düşmüş, elle düzenlenmemiş. */
+/**
+ * planEvents'in yeniden yazabileceği oturum: yoklaması henüz açılmamış (startAt − openBeforeMin gelecekte), planlanmış ya
+ * da programdan düşmüş, elle düzenlenmemiş. Açılmış oturum (öğrenciler makbuz alıyor olabilir) iptal edilmez, kaymaz.
+ */
 const replannable = (e: DocumentData, now: number) =>
-  (ms(e.startAt) ?? 0) > now &&
+  (ms(e.startAt) ?? 0) - (typeof e.openBeforeMin === 'number' ? e.openBeforeMin : 10) * 60_000 > now &&
   e.kind !== 'makeup' &&
   e.edited !== true &&
   e.roomOverride !== true &&

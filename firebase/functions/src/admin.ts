@@ -77,10 +77,10 @@ export async function provisionDeviceCore(
 
   const instRef = db.doc(`institutions/${inst}`);
   const networkRef = instRef.collection('network').doc('current');
-  const [secret, sameNo, network] = await Promise.all([
+  // Ön kontrol: reddedilecek istek Auth hesabı açmasın (işlem içinde yeniden bakılır).
+  const [secret, sameNo] = await Promise.all([
     instRef.collection('deviceSecrets').doc(deviceId).get(),
     instRef.collection('devices').where('no', '==', no).get(),
-    networkRef.get(),
   ]);
   // Bir numara tek cihazda: etiket ve ağ adı karışmasın.
   if (sameNo.docs.some((x) => x.id !== deviceId)) throw new ApiError('no-taken', 'failed-precondition');
@@ -107,34 +107,41 @@ export async function provisionDeviceCore(
 
   // Yoklama ağının şifresi sabittir ve veritabanında durur (network/current; uygulamalar oradan alır, K14).
   // İstekte verilirse o, yoksa cihazın kayıtlı şifresi korunur; hiç yoksa bir kez üretilir.
-  const old = ((network.data()?.aps ?? []) as Record<string, unknown>[]).find((a) => a.deviceId === deviceId);
-  const psk = typeof d.psk === 'string' ? d.psk : typeof old?.psk === 'string' ? old.psk : randomBytes(9).toString('base64url');
-  const aps = ((network.data()?.aps ?? []) as Record<string, unknown>[]).filter((a) => a.deviceId !== deviceId);
-  aps.push({ deviceId, no, ssid, psk });
-
-  const batch = db.batch();
-  batch.set(networkRef, { aps }, { merge: true });
-  batch.set(instRef.collection('deviceSecrets').doc(deviceId), {
-    key: key.toString('base64'),
-    version: kv,
-    createdAt: Timestamp.now(),
+  // Numara, sürüm ve ağ listesi işlem içinde yeniden okunur: aynı anda iki kurulum aynı numarayı alamasın, ağ listesini
+  // birbirinin üstüne yazmasın.
+  const secretRef = instRef.collection('deviceSecrets').doc(deviceId);
+  const psk = await db.runTransaction(async (tx) => {
+    const [sec, same, net] = await Promise.all([
+      tx.get(secretRef),
+      tx.get(instRef.collection('devices').where('no', '==', no)),
+      tx.get(networkRef),
+    ]);
+    if (same.docs.some((x) => x.id !== deviceId)) throw new ApiError('no-taken', 'failed-precondition');
+    const cur = sec.data()?.version;
+    if (typeof cur === 'number' && (kv as number) <= cur) throw new ApiError('kv', 'failed-precondition');
+    const list = (net.data()?.aps ?? []) as Record<string, unknown>[];
+    const old = list.find((a) => a.deviceId === deviceId);
+    const psk = typeof d.psk === 'string' ? d.psk : typeof old?.psk === 'string' ? old.psk : randomBytes(9).toString('base64url');
+    const aps = [...list.filter((a) => a.deviceId !== deviceId), { deviceId, no, ssid, psk }];
+    tx.set(networkRef, { aps }, { merge: true });
+    tx.set(secretRef, { key: key.toString('base64'), version: kv, createdAt: Timestamp.now() });
+    tx.set(
+      instRef.collection('devices').doc(deviceId),
+      {
+        name: ssid,
+        no,
+        ssid,
+        roomId: FieldValue.delete(),
+        enabled: true,
+        disabledAt: FieldValue.delete(),
+        keyVersion: kv,
+        provisionedAt: Timestamp.now(),
+        provisionedBy: caller.uid,
+      },
+      { merge: true },
+    );
+    return psk;
   });
-  batch.set(
-    instRef.collection('devices').doc(deviceId),
-    {
-      name: ssid,
-      no,
-      ssid,
-      roomId: FieldValue.delete(),
-      enabled: true,
-      disabledAt: FieldValue.delete(),
-      keyVersion: kv,
-      provisionedAt: Timestamp.now(),
-      provisionedBy: caller.uid,
-    },
-    { merge: true },
-  );
-  await batch.commit();
 
   await refreshClaims(db, auth, deviceId, inst);
   return { deviceId, kv: kv as number, no: no as number, ssid, psk, email, password, status };

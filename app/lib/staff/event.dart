@@ -44,7 +44,11 @@ class _EventScreenState extends State<EventScreen> {
         .then((d) {
           if (mounted) {
             setState(() {
-              _editWindowDays = (d.data()?['editWindowDays'] as num?)?.toInt();
+              // Alan yoksa 14 gün (PROJE.md), null sınırsız.
+              final data = d.data() ?? const {};
+              _editWindowDays = data.containsKey('editWindowDays')
+                  ? (data['editWindowDays'] as num?)?.toInt()
+                  : 14;
               _windowLoaded = true;
             });
           }

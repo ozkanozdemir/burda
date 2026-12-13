@@ -21,7 +21,7 @@ const char *kHelp = R"(komutlar:
   stats [reset]               ölçüm sayaçları (R1)
   time <unix-sn>              saati yaz (panelin kurulumda yaptığı)
   key                         anahtar sürümü ve parmak izi
-  key new                     yeni cihaz anahtarı üret (bir kez gösterilir)
+  key new [onay]              yeni cihaz anahtarı üret (bir kez gösterilir; anahtar varsa onay ister)
   issued [n]                  son n makbuz kaydı
   issued clear                makbuz kaydını sil
   selftest                    sahte telefon için makbuz üret
@@ -98,7 +98,15 @@ void handle(const String &line) {
     }
     timekeep::setManual(sec);
     timekeep::print(Serial);
-  } else if (c == "key" && n == 2 && a[1] == "new") token::newKey(Serial);
+  } else if (c == "key" && n >= 2 && a[1] == "new") {
+    // Anahtar varsa yenilemek cihazı yeniden kurulana kadar kullanılamaz yapar: kazara yazılmasın.
+    if (token::hasKey() && !(n == 3 && a[2] == "onay")) {
+      Serial.println("Mevcut anahtar silinir; cihaz panelden yeniden kurulana kadar makbuz ve yükleme reddedilir.");
+      Serial.println("Onaylamak için: key new onay");
+      return;
+    }
+    token::newKey(Serial);
+  }
   else if (c == "key") token::printInfo(Serial);
   else if (c == "issued" && n == 2 && a[1] == "clear") {
     store::clearIssued();
@@ -158,7 +166,13 @@ void readSerial() {
     char ch = Serial.read();
     if (ch == '\r') continue;
     if (ch == '\n') {
-      Serial.printf("> %s\n", lineBuf.c_str());
+      // Şifre taşıyan komutlar (ap, sta, eap) seri kayda şifresiz yansıtılır.
+      String echo = lineBuf;
+      int sp = echo.lastIndexOf(' ');
+      if (sp > 0 && (echo.startsWith("ap ") || echo.startsWith("sta ") || echo.startsWith("eap ")) &&
+          echo.indexOf(' ') != sp)
+        echo = echo.substring(0, sp) + " ***";
+      Serial.printf("> %s\n", echo.c_str());
       handle(lineBuf);
       lineBuf = "";
     } else if (lineBuf.length() < 200) {
