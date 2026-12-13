@@ -3,6 +3,7 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 
 export const emulator = import.meta.env.VITE_EMULATOR === '1';
 
@@ -15,9 +16,21 @@ if (!config) throw new Error('VITE_FIREBASE_CONFIG yok: .env.production.local do
 export const app = initializeApp(config);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+export const functions = getFunctions(app, 'europe-west3');
 
 if (emulator) {
   const host = location.hostname;
   connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
   connectFirestoreEmulator(db, host, 8080);
+  connectFunctionsEmulator(functions, host, 5001);
 }
+
+/** Callable Function; hata ayrıntısındaki sebep (details.reason) e.reason olarak gelir. */
+export const call = async (name, data) => {
+  try {
+    return (await httpsCallable(functions, name)(data)).data;
+  } catch (e) {
+    e.reason = e.details?.reason ?? e.message;
+    throw e;
+  }
+};

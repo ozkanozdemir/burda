@@ -104,3 +104,101 @@ export function minutesText(m) {
   const h = Math.floor(m / 60);
   return m % 60 ? `${h} sa ${m % 60} dk` : `${h} sa`;
 }
+
+// ---------- dönem ve haftalık program (functions/src/plan.ts expandSchedule ile aynı kural) ----------
+const DAY_MS = 86_400_000;
+const utcDay = (iso) => Date.parse(`${iso}T00:00:00Z`);
+const isoOf = (t) => new Date(t).toISOString().slice(0, 10);
+
+export const WEEKDAYS = [
+  [1, 'Pazartesi'],
+  [2, 'Salı'],
+  [3, 'Çarşamba'],
+  [4, 'Perşembe'],
+  [5, 'Cuma'],
+  [6, 'Cumartesi'],
+  [7, 'Pazar'],
+];
+export const weekdayName = (d) => WEEKDAYS.find(([n]) => n === Number(d))?.[1] ?? '';
+
+/** Dönemin tatil günleri: "2026-10-29" ya da { start, end } aralığı. */
+export function holidayDays(holidays) {
+  const off = new Set();
+  for (const h of holidays ?? []) {
+    if (typeof h === 'string') off.add(h);
+    else if (h?.start && h?.end) for (let d = utcDay(h.start); d <= utcDay(h.end); d += DAY_MS) off.add(isoOf(d));
+  }
+  return off;
+}
+
+/** Haftalık saatlerden dönemin gelecekteki oturumları; tatile düşenler ayrı listede. */
+export function expandSchedule(slots, term, from = Date.now()) {
+  const sessions = [];
+  const holidays = [];
+  if (!term?.startDate || !term?.endDate) return { sessions, holidays };
+  const off = holidayDays(term.holidays);
+  for (let d = utcDay(term.startDate); d <= utcDay(term.endDate); d += DAY_MS) {
+    const date = isoOf(d);
+    const wd = ((new Date(d).getUTCDay() + 6) % 7) + 1;
+    for (const s of slots) {
+      if (Number(s.day) !== wd || !/^\d\d:\d\d$/.test(s.start ?? '')) continue;
+      const startAt = Date.parse(`${date}T${s.start}:00+03:00`);
+      if (startAt <= from) continue;
+      (off.has(date) ? holidays : sessions).push({ date, start: s.start, end: s.end, roomId: s.roomId, startAt });
+    }
+  }
+  sessions.sort((a, b) => a.startAt - b.startAt);
+  return { sessions, holidays };
+}
+
+/** "2027-02-15" → "15 Şubat". */
+export const shortDate = (iso) => dayShort.format(Date.parse(`${iso}T12:00:00+03:00`));
+export const termWeeks = (t) => (t?.startDate && t?.endDate ? Math.ceil((utcDay(t.endDate) - utcDay(t.startDate) + DAY_MS) / (7 * DAY_MS)) : 0);
+
+// editEvent'in ret sebepleri.
+export const EDIT_REASONS = {
+  started: 'Yoklaması açılmış oturum taşınamaz.',
+  past: 'Geçmiş bir saate taşınamaz.',
+  'makeup.past': 'Telafi geçmiş bir saatte olamaz.',
+  range: 'Bitiş başlangıçtan sonra olmalı; oturum en çok 8 saat.',
+  'makeup.range': 'Telafinin bitişi başlangıcından sonra olmalı; en çok 8 saat.',
+  far: 'Tarih bir yıldan ileride olamaz.',
+  room: 'Sınıf bulunamadı.',
+  taken: 'Bu oturumda yoklama kaydı var; iptal edilemez, yoklama listesinden düzeltin.',
+  closed: 'Oturum kapanmış ya da zaten iptal edilmiş.',
+  exists: 'Bu dersin aynı saatte bir telafisi zaten var.',
+  overlap: 'Bu saat dersin başka bir oturumuyla çakışıyor.',
+  role: 'Bu dersi yönetme yetkin yok.',
+  course: 'Ders bulunamadı.',
+  event: 'Oturum bulunamadı.',
+};
+export const editError = (e) => EDIT_REASONS[e.reason] ?? `Kaydedilemedi (${e.reason ?? e.code ?? e.message}).`;
+
+/** Zaman damgası → İstanbul'da "2026-12-17" ve "13:00". */
+export const localParts = (t) => ({ date: isoDay(t), time: hm.format(ms(t)) });
+
+// provisionDevice'ın ve kartın ret sebepleri.
+export const DEVICE_REASONS = {
+  'no-taken': 'Bu numara başka bir cihazda. Etiketteki numarayı kontrol edin.',
+  kv: 'Kartın anahtar sürümü kayıtlıdan eski; yeniden deneyin.',
+  account: 'Bu cihaz kimliği başka bir hesaba ait.',
+  inst: 'Bu cihaz başka bir kuruma kurulu.',
+  role: 'Cihaz kurmak için kurum yöneticisi olmalısınız.',
+  'format:no': 'Numara 1 ile 999 arasında olmalı.',
+  'format:key': 'Karttan anahtar okunamadı.',
+  'format:deviceId': 'Kartın kimliği okunamadı.',
+  'serial-timeout': 'Kart cevap vermedi. Kabloyu ve portu kontrol edip yeniden bağlanın.',
+  'serial-closed': 'Kart bağlantısı koptu. Yeniden bağlanın.',
+};
+export const deviceError = (e) => DEVICE_REASONS[e.reason] ?? (e.name === 'NotFoundError' ? 'Port seçilmedi.' : `Olmadı (${e.reason ?? e.code ?? e.message}).`);
+
+/** "3 dk önce", "dün 14:05" gibi. */
+export function ago(t, now = Date.now()) {
+  const v = ms(t);
+  if (v == null) return '—';
+  const s = Math.max(0, Math.round((now - v) / 1000));
+  if (s < 60) return `${s} sn önce`;
+  if (s < 3600) return `${Math.round(s / 60)} dk önce`;
+  if (isoDay(v) === isoDay(now)) return `bugün ${hm.format(v)}`;
+  return `${dayShort.format(v)} ${hm.format(v)}`;
+}

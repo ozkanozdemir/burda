@@ -156,8 +156,9 @@ function exportCsv() {
     <div class="ptop">
       <div class="t">
         <h3>{{ event.title }}</h3>
-        <span>{{ event.courseId?.toLocaleUpperCase('tr-TR') }} · {{ dayName(event.startAt) }} <span class="num">{{ range(event) }}</span> · {{ event.roomId }} · {{ state }}</span>
+        <span>{{ event.courseId?.toLocaleUpperCase('tr-TR') }} · {{ dayName(event.startAt) }} <span class="num">{{ range(event) }}</span> · {{ event.roomId }} · {{ state }}<template v-if="event.kind === 'makeup'"> · telafi</template><template v-if="event.status === 'cancelled' && event.cancelReason"> · {{ event.cancelReason === 'schedule' ? 'programdan çıktı' : event.cancelReason }}</template></span>
       </div>
+      <RouterLink v-if="canEdit && ['planned', 'open'].includes(event.status)" class="btn ghost sm" :to="`/oturum/${event.id}/duzenle`">Oturumu düzenle</RouterLink>
       <button class="btn ghost sm" @click="exportCsv"><Icon name="download" small />CSV indir</button>
     </div>
 

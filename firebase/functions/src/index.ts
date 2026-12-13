@@ -14,6 +14,8 @@ import { registerPhoneCore, removePhoneCore } from './phone.js';
 import { provisionDeviceCore, unlinkStudentAccountCore } from './admin.js';
 import * as plan from './plan.js';
 import { deviceLoadedCore, deviceTicketCore, todayCore } from './ticket.js';
+import { editEventCore } from './schedule.js';
+import { inviteMemberCore } from './members.js';
 import { closeDueEvents, summarizeStudent } from './summarize.js';
 
 initializeApp();
@@ -87,6 +89,19 @@ export const deviceLoaded = callable((c, d) => deviceLoadedCore(getFirestore(), 
 
 /** Hesabı öğrenciden ayırır (yanlış numara). İstek: { inst, sid, uid }. */
 export const unlinkStudentAccount = callable((c, d) => unlinkStudentAccountCore(getFirestore(), getAuth(), c, d));
+
+/**
+ * Tek oturumu taşır ya da iptal eder, telafi ya da ek oturum açar (PROJE.md §3.5 "Oturumu düzenle"). Haftalık programa dokunmaz.
+ * İstek: { inst, action: "move" | "cancel" | "add", eventId?, courseId?, date, start, end, roomId?, reason?, makeup? }.
+ * Cevap: { eventId?, makeupId? }.
+ */
+export const editEvent = callable((c, d) => editEventCore(getFirestore(), c, d));
+
+/**
+ * Kurum yöneticisi e-postayla kişi ekler; hesabı yoksa şifresiz açılır (PROJE.md §3.5 Ayarlar, K6).
+ * İstek: { inst, email, name?, roles, departmentIds? }. Cevap: { uid, created }.
+ */
+export const inviteMember = callable((c, d) => inviteMemberCore(getFirestore(), getAuth(), c, d));
 
 // ---------- setClaims (PROJE.md §3.4) ----------
 // Kurallar ve submitCheckin kimliği custom claim'lerden okur. Kaynak belgelerden biri değişince

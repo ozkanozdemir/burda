@@ -3,7 +3,9 @@
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Avatar from '../components/Avatar.vue';
-import { memberNames, watchCourseEvents, watchCourses, watchEnrollments } from '../data.js';
+import Icon from '../components/Icon.vue';
+import { session } from '../session.js';
+import { memberNames, setEnrollmentStatus, watchCourseEvents, watchCourses, watchEnrollments } from '../data.js';
 import { dayMonth, maskNo, phase, range } from '../format.js';
 
 const route = useRoute();
@@ -57,6 +59,19 @@ const avg = computed(() => {
 });
 const next = computed(() => sessions.value.find((s) => ['live', 'soon'].includes(phase(s))));
 const KIND = { alttan: 'Alttan', erasmus: 'Erasmus', diger: 'Diğer' };
+// Dersi düzenleyebilir ve listesini değiştirebilir (kurallardaki canManage).
+const canCreate = session.instAdmin || session.roles.some((r) => r === 'dept_admin' || r === 'instructor');
+const canManage = (c) =>
+  !!c && (session.instAdmin || (session.roles.includes('dept_admin') && (session.claims.depts ?? []).includes(c.departmentId)) || (c.instructorUids ?? []).includes(session.user.uid));
+const statusError = ref('');
+async function setStatus(r, status) {
+  statusError.value = '';
+  try {
+    await setEnrollmentStatus(course.value.id, r.id, status);
+  } catch (e) {
+    statusError.value = `Kaydedilemedi (${e.code ?? e.message}).`;
+  }
+}
 const STATUS = { active: ['chip ok', 'Aktif'], dropped: ['chip', 'Bıraktı'], frozen: ['chip late', 'Dondurdu'] };
 const sessChip = (s) => ({ live: ['chip live', 'Canlı'], soon: ['chip blue', 'Sırada'], done: ['chip ok', 'Bitti'], cancelled: ['chip', 'İptal'] })[phase(s)];
 </script>
@@ -64,6 +79,10 @@ const sessChip = (s) => ({ live: ['chip live', 'Canlı'], soon: ['chip blue', 'S
 <template>
   <div class="ptop">
     <div class="t"><h3>Dersler</h3><span>{{ courses.length }} ders</span></div>
+    <div class="acts">
+      <RouterLink class="btn ghost sm" :to="{ path: '/dersler/liste' }"><Icon name="users" small />Liste ekle</RouterLink>
+      <RouterLink v-if="canCreate" class="btn blue sm" to="/dersler/yeni"><Icon name="plus" small />Ders ekle</RouterLink>
+    </div>
   </div>
   <p v-if="error" class="err">{{ error }}</p>
   <div v-if="!courses.length && !error" class="card"><p class="empty">Görebildiğin ders yok. Ders öğretmen olarak eklendiğin ya da yönettiğin bölümde olduğunda burada görünür.</p></div>
@@ -85,7 +104,11 @@ const sessChip = (s) => ({ live: ['chip live', 'Canlı'], soon: ['chip blue', 'S
           <h4>{{ course.code }} · {{ course.name }}</h4>
           <p>{{ Object.values(teachers).join(', ') || 'Öğretmen atanmadı' }} · {{ schedule(course) }}</p>
         </div>
-        <span class="chip blue">{{ course.roomId }}</span>
+        <div class="acts" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="chip blue">{{ course.roomId }}</span>
+          <RouterLink v-if="canManage(course)" class="btn ghost sm" :to="`/dersler/${course.id}/duzenle`">Düzenle</RouterLink>
+          <RouterLink v-if="canManage(course)" class="btn ghost sm" :to="{ path: '/dersler/liste', query: { ders: course.id } }"><Icon name="users" small />Liste ekle</RouterLink>
+        </div>
       </div>
       <div class="facts">
         <div><b class="num">{{ active.length }}</b><span>Öğrenci</span></div>
@@ -114,13 +137,19 @@ const sessChip = (s) => ({ live: ['chip live', 'Canlı'], soon: ['chip blue', 'S
           <tbody>
             <tr v-for="r in roster" :key="r.id">
               <td><div class="nm"><Avatar :name="r.name ?? r.id" :size="32" /><div class="nx"><span>{{ r.name ?? r.id }}</span><i v-if="KIND[r.kind]" class="tag">{{ KIND[r.kind] }}</i><small class="num">{{ maskNo(r.no) }}</small></div></div></td>
-              <td><span :class="STATUS[r.status]?.[0] ?? 'chip'">{{ STATUS[r.status]?.[1] ?? r.status }}</span></td>
+              <td>
+                <select v-if="canManage(course)" class="rsel" :value="r.status" :aria-label="`${r.name ?? r.id} kayıt durumu`" @change="setStatus(r, $event.target.value)">
+                  <option v-for="(v, k) in STATUS" :key="k" :value="k">{{ v[1] }}</option>
+                </select>
+                <span v-else :class="STATUS[r.status]?.[0] ?? 'chip'">{{ STATUS[r.status]?.[1] ?? r.status }}</span>
+              </td>
               <td class="m">{{ r.source === 'obs' ? 'OBS' : 'Elle' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p v-if="!roster.length" class="empty">Listede öğrenci yok.</p>
+      <p v-if="statusError" class="err">{{ statusError }}</p>
+      <p v-if="!roster.length" class="empty">Listede öğrenci yok.<template v-if="canManage(course)"> <RouterLink :to="{ path: '/dersler/liste', query: { ders: course.id } }">Liste ekle</RouterLink></template></p>
     </div>
   </div>
 </template>

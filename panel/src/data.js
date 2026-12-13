@@ -2,17 +2,20 @@
 // dersleri ve oturumları, öğretmen instructorUids'inde olduklarını, bölüm yöneticisi bölümlerininkini sorgular.
 import {
   collection,
+  deleteDoc,
   doc,
   getDocs,
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   Timestamp,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db } from './firebase.js';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth, call, db } from './firebase.js';
 import { session } from './session.js';
 
 const instCol = (...path) => collection(db, 'institutions', session.inst, ...path);
@@ -134,3 +137,127 @@ export async function addToCourse(event, att) {
   b.update(instDoc('events', event.id, 'attendance', att.id), { listed: true, editedBy: uid, editedAt: serverTimestamp() });
   await b.commit();
 }
+
+// ---------- kurum verisi: bölümler, dönemler, sınıflar, kullanıcılar ----------
+
+/** Bir koleksiyonun bütün belgeleri, kimliğe ya da verilen alana göre sıralı. */
+const watchAll = (name, cb, by = 'id') =>
+  onSnapshot(
+    instCol(name),
+    (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a[by] ?? a.id).localeCompare(String(b[by] ?? b.id), 'tr'))),
+    () => cb([]),
+  );
+export const watchDepartments = (cb) => watchAll('departments', cb, 'name');
+export const watchTerms = (cb) => watchAll('terms', cb, 'startDate');
+export const watchRooms = (cb) => watchAll('rooms', cb, 'code');
+export const watchMembers = (cb) => watchAll('members', cb, 'name');
+
+export const watchCourse = (id, cb, onError) =>
+  onSnapshot(instDoc('courses', id), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), onError);
+
+/** Yeni ders (kimlik koddan ve dönemden: "bm309-2027-bahar") ya da var olan dersin güncellenmesi. planEvents oturumları üretir. */
+export async function saveCourse(id, data) {
+  if (id) {
+    await updateDoc(instDoc('courses', id), { ...data, updatedAt: serverTimestamp() });
+    return id;
+  }
+  const newId = `${slug(data.code)}-${data.termId}`;
+  await setDoc(instDoc('courses', newId), { ...data, createdBy: session.user.uid, updatedAt: serverTimestamp() });
+  return newId;
+}
+
+/** Firestore ve cihaz için güvenli kimlik parçası: küçük harf, Türkçe harfler sadeleşir. */
+export function slug(s) {
+  return String(s)
+    .toLocaleLowerCase('tr-TR')
+    .replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c])
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Kayıt değişikliklerini yazar (Liste ekle). Her değişiklik: { courseId, sid, no, name, departmentId, status, kind }.
+ * Kayıt silinmez; listeden çıkan "dropped" olur. buildRoster gelecekteki oturumların listesini yeniden yazar.
+ */
+export async function applyEnrollments(changes) {
+  const uid = session.user.uid;
+  for (let i = 0; i < changes.length; i += 400) {
+    const b = writeBatch(db);
+    for (const c of changes.slice(i, i + 400)) {
+      b.set(
+        instDoc('courses', c.courseId, 'enrollments', c.sid),
+        {
+          instId: session.inst,
+          studentId: c.sid,
+          no: c.no ?? null,
+          name: c.name ?? null,
+          departmentId: c.departmentId ?? null,
+          status: c.status,
+          kind: c.kind ?? null,
+          source: 'manual',
+          addedBy: uid,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+    }
+    await b.commit();
+  }
+}
+
+/** Öğrenci numaralarına karşılık gelen öğrenci belgeleri (yalnızca yöneticiler okuyabilir; okuyamazsa boş). */
+export async function studentsByNo(nos) {
+  const out = new Map();
+  for (let i = 0; i < nos.length; i += 30) {
+    const snap = await getDocs(query(instCol('students'), where('no', 'in', nos.slice(i, i + 30)))).catch(() => null);
+    for (const d of snap?.docs ?? []) out.set(String(d.data().no), { id: d.id, ...d.data() });
+  }
+  return out;
+}
+
+/** Dersin bütün kayıtları (bir kez okunur; Liste ekle önizlemesi için). */
+export async function enrollmentsOf(courseId) {
+  const snap = await getDocs(instCol('courses', courseId, 'enrollments'));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/** Tek kaydın durumu: aktif, bıraktı, dondurdu. */
+export const setEnrollmentStatus = (courseId, sid, status) =>
+  updateDoc(instDoc('courses', courseId, 'enrollments', sid), { status, addedBy: session.user.uid, updatedAt: serverTimestamp() });
+
+// ---------- oturumlar: taşı, iptal et, telafi (editEvent Function'ı; kurallar istemciye kapalı) ----------
+export const moveEvent = (eventId, w) => call('editEvent', { inst: session.inst, action: 'move', eventId, ...w });
+export const cancelEvent = (eventId, reason, makeup) => call('editEvent', { inst: session.inst, action: 'cancel', eventId, reason, ...(makeup ? { makeup } : {}) });
+export const addEvent = (courseId, w) => call('editEvent', { inst: session.inst, action: 'add', courseId, ...w });
+
+// ---------- cihazlar ----------
+export const watchDevices = (cb) =>
+  onSnapshot(
+    instCol('devices'),
+    (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.no ?? 1e9) - (b.no ?? 1e9) || a.id.localeCompare(b.id))),
+    () => cb([]),
+  );
+export const watchDevice = (id, cb) => onSnapshot(instDoc('devices', id), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), () => cb(null));
+export const watchNetwork = (cb) => onSnapshot(instDoc('network', 'current'), (s) => cb(s.data() ?? null), () => cb(null));
+
+/** Kaybolan ya da çalınan cihaz: bu andan sonraki makbuzları reddedilir, öncekiler geçerli kalır (submitCheckin). */
+export const disableDevice = (id) => updateDoc(instDoc('devices', id), { enabled: false, disabledAt: serverTimestamp(), disabledBy: session.user.uid });
+
+/** Cihazı kurar ya da anahtarını yeniler. Anahtar karttan gelir, burada saklanmaz. */
+export const provisionDevice = ({ deviceId, key, kv, no }) => call('provisionDevice', { inst: session.inst, deviceId, key, kv, no });
+
+// ---------- ayarlar (kurum yöneticisi; kurallar yazmayı yalnızca ona açar) ----------
+export const saveInstitution = (fields) => updateDoc(instDoc(), { ...fields, updatedAt: serverTimestamp() });
+export const saveDepartment = (id, data) => setDoc(instDoc('departments', id), data, { merge: true });
+export const saveTerm = (id, data) => setDoc(instDoc('terms', id), data, { merge: true });
+export const saveRoom = (id, data) => setDoc(instDoc('rooms', id), data, { merge: true });
+
+/** E-postayla kişi ekler (hesabı yoksa açılır) ve yeni hesaba şifre belirleme bağlantısı gönderir. */
+export async function inviteMember({ email, name, roles, departmentIds }) {
+  const r = await call('inviteMember', { inst: session.inst, email, name, roles, departmentIds });
+  if (r.created) await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+  return r;
+}
+export const updateMember = (uid, data) => updateDoc(instDoc('members', uid), { ...data, updatedAt: serverTimestamp() });
+export const removeMember = (uid) => deleteDoc(instDoc('members', uid));
+export const resendInvite = (email) => sendPasswordResetEmail(auth, email);

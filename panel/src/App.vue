@@ -11,11 +11,17 @@ const router = useRouter();
 const solo = computed(() => route.meta.solo || !session.user);
 const instName = computed(() => (session.claims.admin && !session.inst ? 'Bütün kurumlar' : session.instDoc?.name ?? session.inst ?? ''));
 
-const items = [
+const items = computed(() =>
+  [
   { to: '/', name: 'today', label: 'Bugün', icon: 'home' },
+  { to: '/etkinlikler', name: 'events', label: 'Etkinlikler', icon: 'cal' },
   { to: '/dersler', name: 'courses', label: 'Dersler', icon: 'book' },
-];
-const active = (it) => route.name === it.name || (it.name === 'courses' && route.name === 'event');
+  { to: '/cihazlar', name: 'devices', label: 'Cihazlar', icon: 'device', admin: true },
+  { to: '/ayarlar', name: 'settings', label: 'Ayarlar', icon: 'gear', admin: true },
+  ].filter((it) => !it.admin || session.instAdmin),
+);
+const GROUP = { events: ['event', 'event-new', 'event-edit'], courses: ['course-new', 'course-list', 'course-edit'], devices: ['device', 'device-add'] };
+const active = (it) => route.name === it.name || (GROUP[it.name] ?? []).includes(route.name);
 
 async function out() {
   await logout();
