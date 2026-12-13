@@ -8,6 +8,7 @@
 
 #include "ap.h"
 #include "api.h"
+#include "power.h"
 #include "settings.h"
 #include "sta.h"
 #include "store.h"
@@ -19,7 +20,7 @@ namespace {
 const char *kHelp = R"(komutlar:
   status                      genel durum
   stats [reset]               ölçüm sayaçları (R1)
-  time <unix-sn>              saati yaz (panelin kurulumda yaptığı)
+  time <unix-sn>              saati yaz (panelin kurulumda yaptığı; DS3231'e de yazılır)
   key                         anahtar sürümü ve parmak izi
   key new [onay]              yeni cihaz anahtarı üret (bir kez gösterilir; anahtar varsa onay ister)
   issued [n]                  son n makbuz kaydı
@@ -73,6 +74,7 @@ void printStatus() {
   ap::printStatus(Serial);
   sta::printStatus(Serial);
   timekeep::print(Serial);
+  power::print(Serial);
   token::printInfo(Serial);
   Serial.printf("  bellek      heap %lu KB, PSRAM %lu KB boş\n", (unsigned long)(ESP.getFreeHeap() / 1024),
                 (unsigned long)(ESP.getFreePsram() / 1024));
@@ -166,6 +168,7 @@ void readSerial() {
     char ch = Serial.read();
     if (ch == '\r') continue;
     if (ch == '\n') {
+      power::touch();
       // Şifre taşıyan komutlar (ap, sta, eap) seri kayda şifresiz yansıtılır.
       String echo = lineBuf;
       int sp = echo.lastIndexOf(' ');
@@ -185,12 +188,17 @@ void readSerial() {
 
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(0);  // yerel USB: bilgisayar bağlı değilken yazmak beklemesin
+#endif
   for (uint32_t t = millis(); !Serial && millis() - t < 2000;) delay(10);
   setenv("TZ", "<+03>-3", 1);
   tzset();
 
   Serial.println("\nburda firmware — Faz 1 (makbuz)");
   settingsLoad();
+  timekeep::begin();
+  power::begin();
   token::begin();
   store::begin();
   ap::begin();
@@ -203,6 +211,8 @@ void setup() {
 void loop() {
   ap::loop();
   sta::loop();
+  timekeep::loop();
+  power::loop();
   readSerial();
   delay(10);
 }

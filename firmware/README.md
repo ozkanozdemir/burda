@@ -9,18 +9,38 @@ ESP32-S3 N16R8 · PlatformIO · Arduino-ESP32 3.3 (ESP-IDF 5.5). Şu anki kapsam
 | Yoklama ağı | `src/ap.cpp` | WPA2 SoftAP (`burda-TEST`), en çok 10 telefon. Her telefonun zaman çizelgesini tutar: bağlandı → IP aldı → hello → makbuz → ayrıldı. Makbuzdan `kick` ms (3 sn), makbuz almazsa bağlandıktan `idle` ms (10 sn) sonra düşürür. Art arda iki kez boşta düşürülen telefon 1 dakika boyunca bağlanır bağlanmaz düşürülür (ağı Ayarlar'da kayıtlı telefon, R5). MAC yalnızca RAM'de durur. |
 | HTTP API | `src/api.cpp` | `esp_http_server`, 192.168.4.1:80. `/api/hello`, `/api/token`, `/api/event`, `/api/stats`. DNS ve captive portal yok. Soket dolunca en eski bağlantı kapanır (R2). |
 | Makbuz | `src/token.cpp` | Cihaz anahtarı (`K_cihaz`, 32 bayt, NVS), ders anahtarı türetme ve makbuz etiketi (HMAC-SHA256). |
-| Saat | `src/timekeep.cpp` | Saat kaynağı: `ntp` (okul ağı), `manual` (seri/USB) ya da `ticket` (öğretmenin yüklediği imzalı bilet). Saat yoksa makbuz verilmez. Yeniden başlatınca saat kaybolur, ilk yüklemeyle geri gelir; DS3231 gelince `rtc` eklenecek. |
+| Güç | `src/power.cpp` | Yalnızca pilli kartta (`env:t7s3`): pil gerilimi (GPIO2, 100k/100k bölücü), yeşil durum ışığı (GPIO17), ders yokken 30 dk kimse bağlanmazsa ya da pil 3,3 V'un altına inerse derin uyku. Uyandırmak için güç düğmesi kapatılıp açılır. Ayrıntı: `../hardware/README.md`. |
+| Saat | `src/timekeep.cpp`, `src/rtc.cpp` | Saat kaynağı: `rtc` (açılışta DS3231'den), `ntp` (okul ağı), `manual` (seri/USB) ya da `ticket` (öğretmenin yüklediği imzalı bilet). NTP, elle ya da biletle kurulan saat DS3231'e de yazılır; saat başı cihaz saatinin kayması DS3231'e göre düzeltilir. Saat yoksa makbuz verilmez. DS3231 yoksa ya da pili yoksa yeniden başlatınca saat kaybolur, ilk yüklemeyle geri gelir. |
 | Makbuz kaydı | `src/store.cpp` | LittleFS'te verilen makbuzların yalnızca eklemeli kaydı: `eventId`, `phoneKeyId`, `deviceTime`. Öğrenci verisi yok (PROJE.md §5, yedek). |
 | Okul ağı | `src/sta.cpp` | WPA2-Personal ya da eduroam (PEAP) denemesi: bağlanma süresi, RSSI, NTP, internetin gerçekten açık olup olmadığı (R8, K3). |
 | Ayarlar | `src/settings.cpp` | NVS'te ağ adı, şifre, etkinlik, kick ve idle süreleri, verici gücü. |
 
-**Henüz yok:** DS3231, dönemin etkinlikleri ve etkinlik penceresi (etkinlik şimdilik `event` komutuyla elle verilir, AP hep açık), admin sayfası, LED durumu, Firebase'e bağlanma. Bunlar Faz 1'in devamı ve Faz 2.
+**Henüz yok:** dönemin etkinlikleri ve etkinlik penceresi (etkinlik şimdilik `event` komutuyla elle verilir, AP hep açık), admin sayfası, LED durumu, Firebase'e bağlanma. Bunlar Faz 1'in devamı ve Faz 2.
+
+## DS3231 saat modülü
+
+Makbuzun saati cihazdan gelir (K17); cihaz internete hiç çıkmayabileceği için saatini elektrik kesintisinde de korumalı.
+
+| DS3231 | ESP32-S3 |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SDA | GPIO8 |
+| SCL | GPIO9 |
+
+Adres 0x68; saat UTC tutulur. İsteğe bağlı OLED aynı I2C hattına bağlanır.
+
+- **Pil:** Elektrik kesilince DS3231 kendiliğinden düğme pile geçer ve saymayı sürdürür (birkaç µA; CR2032 yıllarca yeter). Yaygın ZS-042 modülünde pil yuvası kartın arka yüzündedir. Bu modülün şarj devresi şarj edilebilir LIR2032 içindir: CR2032 takılacaksa şarj direnci ya da diyotu sökülür. Pil yuvası olmayan modülde VBAT ucuna yuva lehimlenebilir.
+- **Pil yoksa ya da bittiyse:** Osilatör durur, DS3231 bunu OSF bayrağıyla bildirir. Cihaz o saati kullanmaz (`status`: "DS3231 saati durmuş"); saat NTP, `time` ya da öğretmenin ilk yüklemesiyle kurulur ve bayrak silinir.
+- **Doğruluk:** DS3231 sıcaklık dengelidir, yılda yaklaşık bir dakika kayar. `status`'taki `rtc` satırı DS3231 ile cihaz saati arasındaki farkı ve yonga sıcaklığını gösterir.
+- Tarih dönüşümü masaüstünde sınanır: `c++ -std=c++17 -I src host_test/rtc_regs_test.cpp -o /tmp/rtc && /tmp/rtc`
 
 ## Kurulum
 
 ```bash
 cd firmware
-pio run -t upload
+pio run -e burda -t upload    # geliştirme kartı (DevKitC, UART portu)
+pio run -e t7s3 -t upload     # ürün kartı (LILYGO T7-S3, pilli; yerel USB)
 pio device monitor
 ```
 
@@ -61,7 +81,7 @@ POST /api/event   (öğretmenin "Cihaza yükle"si; bileti backend deviceTicket i
 GET /api/stats → sayaçlar ve süreler (ms), "issued": makbuz kaydı sayısı
 ```
 
-- **Bilet** (`POST /api/event`): `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`, saatler epoch ms. Cihaz `deviceId`'nin kendisi, `kv`'nin güncel sürüm olduğuna (`device`, `kv`), etikete (`tag`, sabit zamanlı), dersin bitmediğine (`ended`), son kabul edilen biletten yeni olduğuna (`stale`; aynı bilet yeniden kabul edilir) ve biletin 15 dakikadan eski olmadığına (`stale`) bakar. Cihazın RTC'si yok, her açılışta saatsiz başlar: bilet doğrulanınca saat biletin `issuedAt`'ine kurulur (`timeSource: "ticket"`); saat geride kalmışsa ileri alınır, geri alınmaz. Böylece öğretmenin ilk yüklemesiyle cihaz makbuz verebilir hâle gelir. Kabul edilince oturum, saatleri ve biletin zamanı NVS'e yazılır; oturum değiştiyse nonce'lar silinir. Cevaptaki `proof = base64(HMAC-SHA256(K_cihaz, "ok1|kv|deviceId|eventId|issuedAt"))` yükleme onayıdır: telefon backend'e (`deviceLoaded`) iletir, backend cihazı ancak bu onay tutarsa oturuma ekler. Seri `event <id>` hâlâ çalışır (saatleri bilinmez).
+- **Bilet** (`POST /api/event`): `tag = base64(HMAC-SHA256(K_cihaz, "evt1|kv|deviceId|eventId|startAt|endAt|issuedAt"))`, saatler epoch ms. Cihaz `deviceId`'nin kendisi, `kv`'nin güncel sürüm olduğuna (`device`, `kv`), etikete (`tag`, sabit zamanlı), dersin bitmediğine (`ended`), son kabul edilen biletten yeni olduğuna (`stale`; aynı bilet yeniden kabul edilir) ve biletin 15 dakikadan eski olmadığına (`stale`) bakar. DS3231'i olmayan ya da pili biten cihaz saatsiz başlar: bilet doğrulanınca saat biletin `issuedAt`'ine kurulur (`timeSource: "ticket"`); saat geride kalmışsa ileri alınır, geri alınmaz. Böylece öğretmenin ilk yüklemesiyle cihaz makbuz verebilir hâle gelir. Kabul edilince oturum, saatleri ve biletin zamanı NVS'e yazılır; oturum değiştiyse nonce'lar silinir. Cevaptaki `proof = base64(HMAC-SHA256(K_cihaz, "ok1|kv|deviceId|eventId|issuedAt"))` yükleme onayıdır: telefon backend'e (`deviceLoaded`) iletir, backend cihazı ancak bu onay tutarsa oturuma ekler. Seri `event <id>` hâlâ çalışır (saatleri bilinmez).
 
 - **Nonce** tek kullanımlıktır, 30 sn geçerlidir. Halkada 64 nonce durur; bir telefonun aynı anda en çok 4 bekleyen nonce'u olur, fazlası kendi en eskisinin yerine yazılır (tek telefon öteki telefonların nonce'larını silemez). Makbuz kaydı (`/issued.tsv`) 256 KB'ı geçince `/issued.old.tsv` olur, yenisi açılır. Cihaz hello anındaki saati ve kaynağını nonce'la birlikte saklar; makbuzdaki `deviceTime` budur.
 - **phoneKeyId:** ham açık anahtarın (65 baytlık X9.63 noktası; Android'in 91 baytlık SPKI'sinin son 65 baytı) SHA-256 özetinin ilk 16 baytı, küçük harf hex. Cihaz yalnızca biçimi kontrol eder.
@@ -91,4 +111,4 @@ GET /api/stats → sayaçlar ve süreler (ms), "issued": makbuz kaydı sayısı
 - Okul ağına bağlanınca AP o ağın kanalına geçer ve bağlı telefonlar kopar (R9). `sta` denemesini yoklama testiyle aynı anda yapmayın.
 - `eap` komutu sunucu sertifikasını doğrulamaz. Kendi asıl şifreniz yerine deneme hesabı kullanın. Okul ağı bilgileri kaydedilmez.
 - DHCP kira süresi 1 dakikaya indirildi. Varsayılan (120 dk, 100 adreslik havuz) kalabalık bir derste tükenirdi.
-- Saat yeniden başlatınca kaybolur; her açılıştan sonra `time` gerekir (DS3231 gelene kadar).
+- DS3231'i ya da pili olmayan cihazda saat yeniden başlatınca kaybolur; `time` ya da öğretmenin ilk yüklemesi gerekir.

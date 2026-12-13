@@ -52,7 +52,8 @@ sequenceDiagram
 | Parça | Not |
 |---|---|
 | ESP32-S3 N16R8 (DevKitC-1 veya benzeri) | 16 MB flash, 8 MB octal PSRAM. Octal PSRAM nedeniyle **GPIO35–37 kullanılamaz**, derlemede bellek tipi `qio_opi` seçilmeli. |
-| DS3231 RTC modülü (I2C, pilli) — **zorunlu** (K17) | Makbuzdaki saat cihazdan gelir, geç kalma ve "derste miydi" kararı buna dayanır. Cihaz internete hiç çıkmayabileceği için saatini pille korur. |
+| Ürün (prototip): LILYGO T7-S3 + 2500 mAh LiPo + 3D baskı kutu | Aynı N16R8 modül; LiPo şarjı, güç düğmesi ve reset kartta. Pille birkaç gün; ders yokken cihaz kendini uyutur. Reset kutuda iğne deliğinden basılır. Parçalar, bağlantı, kutu ve montaj: `hardware/README.md` (2026-12-13). Seri üretimde (50+) tek kart (PCB). |
+| DS3231 RTC modülü (I2C, pilli) — **zorunlu** (K17) | Makbuzdaki saat cihazdan gelir, geç kalma ve "derste miydi" kararı buna dayanır. Cihaz internete hiç çıkmayabileceği için saatini pille korur. Bağlantı SDA GPIO8, SCL GPIO9 (`firmware/README.md`). Pil yoksa ya da bittiyse elektrik kesilince saat durur; DS3231 bunu bildirir, cihaz o saati kullanmaz ve saatini ilk yüklemeyle kurar. |
 | 0.96" SSD1306 / 1.3" SH1106 OLED (I2C) — isteğe bağlı | Sınıf kodu, açık etkinlik, kayıt sayısı, eşitleme durumu. QR gerekmez, ağa uygulama bağlanır. |
 | Kart üstü RGB LED | En azından durum göstergesi (hazır / etkinlik açık / eşitleniyor / hata). Pin karta göre değişir (GPIO48 veya 38). |
 | 5 V USB adaptör | Pil şart değil. Kayıtlar flash'ta olduğu için elektrik kesintisinde kayıp olmaz. USB aynı zamanda kurulum kanalıdır (§3.5 Cihazlar). |
