@@ -80,19 +80,7 @@ class WelcomeScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: BButton(
-                'Google ile devam et',
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Google ile giriş yakında. Şimdilik e-postayla devam et.',
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            const SizedBox(width: double.infinity, child: _GoogleButton()),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
@@ -220,6 +208,36 @@ class _Pill extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Google hesabıyla giriş; hesap yoksa açılır. Öğrenci numarası sonra bağlanır (studentNo adımı).
+class _GoogleButton extends StatefulWidget {
+  const _GoogleButton();
+  @override
+  State<_GoogleButton> createState() => _GoogleButtonState();
+}
+
+class _GoogleButtonState extends State<_GoogleButton> {
+  bool _busy = false;
+
+  Future<void> _go() async {
+    setState(() => _busy = true);
+    try {
+      await Session.instance.signInWithGoogle();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorText(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BButton('Google ile devam et', busy: _busy, onPressed: _go);
 }
 
 /// E-postayla giriş ve hesap açma (aynı ekranda), şifre sıfırlama.

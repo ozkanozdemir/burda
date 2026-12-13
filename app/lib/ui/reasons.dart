@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
+import 'package:google_sign_in/google_sign_in.dart'
+    show GoogleSignInException, GoogleSignInExceptionCode;
 
 import '../backend.dart' show CallError;
 
@@ -44,7 +46,9 @@ const reasons = {
 /// Sebebin Türkçesi. Bilinmeyen sebep ham hâliyle değil, anlaşılır bir cümleyle ve kısa koduyla gösterilir.
 String reasonText(String r) {
   if (reasons[r] case final t?) return t;
-  if (r.startsWith('ağ')) return 'İnternete ya da sunucuya ulaşılamadı; biraz sonra tekrar dene';
+  if (r.startsWith('ağ')) {
+    return 'İnternete ya da sunucuya ulaşılamadı; biraz sonra tekrar dene';
+  }
   if (r.startsWith('format:')) return 'İstek geçersiz (${r.substring(7)})';
   if (r.startsWith('giriş')) return 'Giriş yapılmamış';
   return 'Bir sorun oldu (${r.length > 40 ? r.substring(0, 40) : r})';
@@ -60,13 +64,27 @@ const _auth = {
   'network-request-failed': 'İnternet yok',
   'too-many-requests': 'Çok fazla deneme; biraz sonra tekrar dene',
   'operation-not-allowed': 'Bu giriş yolu kapalı',
+  'account-exists-with-different-credential':
+      'Bu e-postayla başka yolla açılmış hesap var; e-postayla giriş yap',
+  'user-disabled': 'Bu hesap kapatılmış',
+  'missing-id-token': 'Google girişi tamamlanamadı; tekrar dene',
 };
 
 /// Her hatayı kullanıcının okuyacağı bir cümleye çevirir.
 String errorText(Object e) => switch (e) {
-  FirebaseAuthException(:final code) => _auth[code] ?? 'Giriş yapılamadı ($code)',
+  FirebaseAuthException(:final code) =>
+    _auth[code] ?? 'Giriş yapılamadı ($code)',
   CallError(:final reason) => reasonText(reason),
-  FirebaseException(code: 'permission-denied') => 'Bu bilgiyi görmeye yetkin yok',
+  GoogleSignInException(:final code) => switch (code) {
+    GoogleSignInExceptionCode.interrupted =>
+      'Google girişi yarıda kaldı; tekrar dene',
+    GoogleSignInExceptionCode.clientConfigurationError ||
+    GoogleSignInExceptionCode.providerConfigurationError =>
+      'Google girişi bu telefonda ayarlı değil',
+    _ => 'Google girişi yapılamadı (${code.name})',
+  },
+  FirebaseException(code: 'permission-denied') =>
+    'Bu bilgiyi görmeye yetkin yok',
   FirebaseException(code: 'unavailable') =>
     'İnternete ya da sunucuya ulaşılamadı; biraz sonra tekrar dene',
   FirebaseException(:final code) => 'Bir sorun oldu ($code)',

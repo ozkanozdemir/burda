@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'firebase_options.dart';
 
@@ -76,7 +77,53 @@ Future<void> signUp(String email, String password) async {
   await cred.user!.getIdToken(true);
 }
 
-Future<void> signOut() => FirebaseAuth.instance.signOut();
+bool _googleReady = false;
+
+Future<GoogleSignIn> _google() async {
+  final g = GoogleSignIn.instance;
+  if (!_googleReady) {
+    // İstemci kimlikleri yapılandırmadan gelir: iOS'ta Info.plist (GIDClientID), Android'de google-services.json
+    // (default_web_client_id).
+    await g.initialize();
+    _googleReady = true;
+  }
+  return g;
+}
+
+/// Google hesabıyla giriş; hesap yoksa açılır. Kullanıcı hesap seçmeden vazgeçerse false döner.
+Future<bool> signInWithGoogle() async {
+  final GoogleSignInAccount account;
+  try {
+    account = await (await _google()).authenticate();
+  } on GoogleSignInException catch (e) {
+    if (e.code == GoogleSignInExceptionCode.canceled) return false;
+    rethrow;
+  }
+  final idToken = account.authentication.idToken;
+  if (idToken == null) {
+    throw FirebaseAuthException(code: 'missing-id-token');
+  }
+  final cred = await FirebaseAuth.instance.signInWithCredential(
+    GoogleAuthProvider.credential(idToken: idToken),
+  );
+  await cred.user!.getIdToken(true);
+  return true;
+}
+
+/// Google'la girilmişse Google oturumu da kapanır: telefonu sonra kullanan öğrenci hesap seçebilsin.
+Future<void> signOut() async {
+  final google =
+      FirebaseAuth.instance.currentUser?.providerData.any(
+        (p) => p.providerId == 'google.com',
+      ) ??
+      false;
+  await FirebaseAuth.instance.signOut();
+  if (google) {
+    try {
+      await (await _google()).signOut();
+    } catch (_) {}
+  }
+}
 
 /// Şifre sıfırlama e-postası gönderir.
 Future<void> resetPassword(String email) =>

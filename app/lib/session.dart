@@ -154,6 +154,17 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Google hesabıyla giriş. Kullanıcı vazgeçerse false döner, mevcut durum değişmez.
+  Future<bool> signInWithGoogle() async {
+    if (backend.user != null) await backend.signOut();
+    kickReason = null;
+    if (!await backend.signInWithGoogle()) return false;
+    claims = const {};
+    await _load();
+    notifyListeners();
+    return true;
+  }
+
   Future<void> resetPassword(String email) =>
       backend.resetPassword(email.trim());
 
