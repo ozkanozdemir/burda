@@ -467,10 +467,12 @@ const roomChanged = (r) => roomEdits[r.id] && (roomEdits[r.id].building.trim() !
             </tbody>
           </table>
         </div>
-        <div v-if="session.instAdmin" class="row2" style="margin-top:14px;grid-template-columns:120px minmax(0,1fr) 110px auto;align-items:end">
-          <div class="fld"><label for="r-kod">Kod</label><div class="inp"><input id="r-kod" v-model="room.code" class="num" placeholder="B204" maxlength="20"></div></div>
-          <div class="fld"><label for="r-bina">Bina</label><div class="inp"><input id="r-bina" v-model="room.building" placeholder="Mühendislik Fakültesi" maxlength="80"></div></div>
-          <div class="fld"><label for="r-kap">Kapasite</label><div class="inp"><input id="r-kap" v-model.number="room.capacity" type="number" min="1" class="num" placeholder="70"></div></div>
+        <!-- Örnek yazılar mevcut sınıfa benzemesin: B204 / Mühendislik / 70 dolu bir satır gibi görünüp ekleme satırını gizliyordu. -->
+        <h5 v-if="session.instAdmin" style="margin:18px 0 0;font-size:14px;font-weight:800">Yeni sınıf</h5>
+        <div v-if="session.instAdmin" class="row2" style="margin-top:8px;grid-template-columns:120px minmax(0,1fr) 110px auto;align-items:end">
+          <div class="fld"><label for="r-kod">Kod</label><div class="inp"><input id="r-kod" v-model="room.code" class="num" placeholder="ör. A101" maxlength="20"></div></div>
+          <div class="fld"><label for="r-bina">Bina</label><div class="inp"><input id="r-bina" v-model="room.building" placeholder="ör. Fen-Edebiyat Fakültesi" maxlength="80"></div></div>
+          <div class="fld"><label for="r-kap">Kapasite</label><div class="inp"><input id="r-kap" v-model.number="room.capacity" type="number" min="1" class="num" placeholder="ör. 40"></div></div>
           <button class="padd" :disabled="!room.code.trim()" @click="addRoom"><Icon name="plus" />Sınıf ekle</button>
         </div>
         <p class="help" style="margin-top:10px">Dersin haftalık saatleri ve oturumlar sınıfa göre planlanır. Cihaz sınıfa bağlı değildir; öğretmen derse götürür.</p>

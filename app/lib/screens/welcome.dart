@@ -2,6 +2,7 @@ import 'dart:io' show exit;
 
 import 'package:flutter/material.dart';
 
+import '../email_hint.dart';
 import '../session.dart';
 import '../ui/reasons.dart';
 import '../ui/theme.dart';
@@ -254,6 +255,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   String? _error;
 
+  @override
+  void initState() {
+    super.initState();
+    _email.addListener(
+      () => setState(() {}),
+    ); // yazım önerisi yazdıkça güncellenir
+  }
+
   Future<void> _go() async {
     setState(() {
       _busy = true;
@@ -342,6 +351,25 @@ class _LoginScreenState extends State<LoginScreen> {
                     keyboard: TextInputType.emailAddress,
                     autofill: const [AutofillHints.email],
                   ),
+                  if (emailSuggestion(_email.text) case final fix?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8, left: 4),
+                      child: GestureDetector(
+                        onTap: () => _email.text = fix,
+                        child: Text.rich(
+                          TextSpan(
+                            style: t(13.5, w: FontWeight.w600, c: C.muted),
+                            children: [
+                              TextSpan(
+                                text: fix,
+                                style: t(13.5, w: FontWeight.w800, c: C.brandD),
+                              ),
+                              const TextSpan(text: ' mi demek istedin?'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 14),
                   AppField(
                     label: 'Şifre',

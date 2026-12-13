@@ -35,4 +35,16 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+// Panel yeniden yayımlanınca açık sekmedeki eski sayfa artık sunucuda olmayan parçayı ister ("Failed to fetch dynamically
+// imported module"): gidilecek sayfa tam yüklenir, yeni sürüm gelir. Döngü olmasın diye 10 sn'de en çok bir kez.
+router.onError((err, to) => {
+  if (!/dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(String(err?.message))) return;
+  let last = 0;
+  try {
+    last = Number(sessionStorage.getItem('chunkReload')) || 0;
+    sessionStorage.setItem('chunkReload', String(Date.now()));
+  } catch {}
+  if (Date.now() - last > 10_000) window.location.assign(to?.fullPath ?? window.location.href);
+});
+
 createApp(App).use(router).mount('#app');

@@ -5,6 +5,8 @@
 //   Dokunulmayanlar: geçmiş ya da başlamış oturumlar, telafiler (kind: "makeup") ve panelde elle düzenlenenler
 //   (edited: true ya da roomOverride: true; "Oturumu düzenle" bunları yazar).
 //   Programdan çıkan oturum silinmez: status "cancelled", cancelReason "schedule" olur (cihaz düştüğünü görür).
+//   Öğretmen ve bölüm (oturumu kimin görüp cihaza yükleyeceği) ise bitmemiş BÜTÜN oturumlara yazılır: telafiler, elle
+//   düzenlenenler ve sürmekte olanlar dahil. Yoksa derse sonradan atanan öğretmen önceden açılmış telafiyi hiç görmez.
 // buildRoster: dersin aktif kayıtlarından gelecekteki oturumların katılımcı listesini (roster) yeniden yazar.
 //
 // Saat: Türkiye 2016'dan beri yaz saati uygulamıyor; Europe/Istanbul sabit UTC+3. Saatler UTC tutulur.
@@ -131,11 +133,12 @@ export interface PlanResult {
 export async function planCourse(db: Firestore, inst: string, courseId: string, now = Date.now()): Promise<PlanResult> {
   const instRef = db.doc(`institutions/${inst}`);
   const events = instRef.collection('events');
-  const [courseSnap, existingSnap] = await Promise.all([
+  // Bir gün öncesinden: sürmekte olan oturumlar da gelsin (öğretmen/bölüm için). Planlama yalnızca başlamamışlara bakar.
+  const [courseSnap, recentSnap] = await Promise.all([
     instRef.collection('courses').doc(courseId).get(),
-    events.where('courseId', '==', courseId).where('startAt', '>', Timestamp.fromMillis(now)).get(),
+    events.where('courseId', '==', courseId).where('startAt', '>', Timestamp.fromMillis(now - DAY)).get(),
   ]);
-  const existing = new Map(existingSnap.docs.map((d) => [d.id, d.data()]));
+  const existing = new Map(recentSnap.docs.filter((d) => (ms(d.data().startAt) ?? 0) > now).map((d) => [d.id, d.data()]));
   const course = courseSnap.data();
   const result: PlanResult = { created: 0, updated: 0, cancelled: 0, unchanged: 0 };
 
@@ -166,11 +169,13 @@ export async function planCourse(db: Firestore, inst: string, courseId: string, 
 
   const writes: [string, Record<string, unknown>][] = [];
   const wantedIds = new Set<string>();
+  const kept = new Set<string>(); // unchanged sayılanlar
   for (const w of wanted) {
     wantedIds.add(w.id);
     const old = existing.get(w.id);
     if (old && !replannable(old, now)) {
       result.unchanged++;
+      kept.add(w.id);
       continue; // elle düzenlenmiş ya da başlamış
     }
     const doc = {
@@ -185,6 +190,7 @@ export async function planCourse(db: Firestore, inst: string, courseId: string, 
     const changed = !old || Object.entries(doc).some(([k, v]) => !same(old[k] instanceof Timestamp ? old[k].toMillis() : old[k], v instanceof Timestamp ? v.toMillis() : v));
     if (!changed) {
       result.unchanged++;
+      kept.add(w.id);
       continue;
     }
     // Cihaz sınıfa bağlı değil: öğretmen dersten önce IT'den aldığı cihaza yükler (deviceTicket), cihaz o an eklenir.
@@ -198,6 +204,19 @@ export async function planCourse(db: Firestore, inst: string, courseId: string, 
     if (wantedIds.has(id) || !replannable(old, now) || old.status === 'cancelled') continue;
     writes.push([id, { status: 'cancelled', cancelReason: 'schedule', updatedAt: Timestamp.fromMillis(now) }]);
     result.cancelled++;
+  }
+  // Öğretmen ve bölüm: yukarıda yazılmayan, bitmemiş, iptal ya da kapanmamış her oturuma.
+  if ('instructorUids' in base) {
+    const written = new Set(writes.map(([id]) => id));
+    const access = { instructorUids: base.instructorUids, departmentId: base.departmentId };
+    for (const d of recentSnap.docs) {
+      const e = d.data();
+      if (written.has(d.id) || (ms(e.endAt) ?? 0) <= now || e.status === 'cancelled' || e.status === 'closed') continue;
+      if (same(e.instructorUids ?? [], access.instructorUids) && same(e.departmentId ?? null, access.departmentId)) continue;
+      writes.push([d.id, { ...access, updatedAt: Timestamp.fromMillis(now) }]);
+      result.updated++;
+      if (kept.delete(d.id)) result.unchanged--;
+    }
   }
 
   for (let i = 0; i < writes.length; i += 400) {

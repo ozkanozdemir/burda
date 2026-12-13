@@ -233,6 +233,7 @@ esp_err_t onToken(httpd_req_t *req) {
 }
 
 constexpr int64_t kTicketMaxAgeMs = 15 * 60 * 1000;  // telefon bileti yüklemeden hemen önce alır
+constexpr int64_t kTicketAgeCapMs = 2 * 60 * 1000;   // telefonun bildirdiği bilet yaşı en çok bu kadar sayılır
 
 bool isId(const char *s) {
   if (!s) return false;
@@ -275,7 +276,15 @@ const char *loadTicket(JsonDocument &in, const char **status) {
 
   // Bilet sunucunun imzaladığı anı taşır: RTC'siz cihaz açılışta saatsizdir, geride kalan saat de ileri alınır
   // (geri alınmaz). Son kabul edilenden eski bilet buraya gelemez.
-  timekeep::noteTicket(issuedAt);
+  // ageMs: telefonun bileti aldıktan sonra geçen süre (imzanın dışında). Ağa katılmak ve iOS'un "Katıl" sorusu 10–60 sn
+  // sürer; yalnızca issuedAt ile saat o kadar geride kalırdı. Yalnızca yeni bilette ve en çok kTicketAgeCapMs kabul edilir:
+  // tekrar oynatılan bilet saati ileri itemez, yalan söyleyen telefon da en çok bu kadar itebilir.
+  int64_t age = 0;
+  if (in["ageMs"].is<int64_t>() && issuedAt > settings.ticketAt) {
+    age = in["ageMs"].as<int64_t>();
+    age = age < 0 ? 0 : age > kTicketAgeCapMs ? kTicketAgeCapMs : age;
+  }
+  timekeep::noteTicket(issuedAt + age);
 
   int64_t now = timekeep::nowMs();
   if (endAt <= now) return "ended";

@@ -242,10 +242,12 @@ Future<LoadResult> _loadEvent({
     final end = DateTime.now().add(const Duration(seconds: 10));
     while (res == null && DateTime.now().isBefore(end)) {
       try {
+        // ageMs: bilet alınalı bu kadar oldu (ağa katılmak 10–60 sn sürer). Cihaz saatini biletin imza anına bu
+        // süreyi ekleyerek kurar; yoksa saati o kadar geride kalır. İmzanın dışında; cihaz en çok 2 dk sayar.
         res = await _send(
           'POST',
           '/api/event',
-          ticket,
+          {...ticket, 'ageMs': sw.elapsedMilliseconds},
           connectTimeout: const Duration(milliseconds: 500),
         );
       } catch (e) {

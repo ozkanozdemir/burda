@@ -140,6 +140,27 @@ describe('planEvents ve buildRoster (emulator)', { skip: !host && 'FIRESTORE_EMU
     assert.equal((await ev('bm305-2026-12-01-1000'))!.status, 'closed');
   });
 
+  it('öğretmen ve bölüm bitmemiş bütün oturumlara geçer: telafi, elle düzenlenmiş, sürmekte olan', async () => {
+    await planCourse(db, 'dpu', 'bm305', NOW);
+    await db.doc(`${D}/events/bm305-2026-12-15-1000`).update({ roomId: 'A201', roomOverride: true });
+    const old = { courseId: 'bm305', instructorUids: [], departmentId: 'bm' };
+    await db.doc(`${D}/events/bm305-telafi`).set({ ...old, kind: 'makeup', status: 'planned', startAt: Timestamp.fromMillis(NOW + 3 * 86_400_000), endAt: Timestamp.fromMillis(NOW + 3 * 86_400_000 + 3_600_000) });
+    await db.doc(`${D}/events/bm305-surer`).set({ ...old, kind: 'makeup', status: 'planned', startAt: Timestamp.fromMillis(NOW - 600_000), endAt: Timestamp.fromMillis(NOW + 3_000_000) });
+    await db.doc(`${D}/events/bm305-bitti`).set({ ...old, kind: 'makeup', status: 'planned', startAt: Timestamp.fromMillis(NOW - 7_200_000), endAt: Timestamp.fromMillis(NOW - 3_600_000) });
+    await db.doc(`${D}/events/bm305-iptal`).set({ ...old, kind: 'makeup', status: 'cancelled', startAt: Timestamp.fromMillis(NOW + 86_400_000), endAt: Timestamp.fromMillis(NOW + 90_000_000) });
+    await db.doc(`${D}/courses/bm305`).update({ instructorUids: ['u-murat', 'u-ayse'] });
+    const r = await planCourse(db, 'dpu', 'bm305', NOW);
+    // 3 planlı salı yeniden yazılır; elle düzenlenmiş salı, telafi ve sürmekte olan yalnızca öğretmen alır.
+    assert.deepEqual(r, { created: 0, updated: 6, cancelled: 0, unchanged: 0 });
+    for (const id of ['bm305-2026-12-22-1000', 'bm305-2026-12-15-1000', 'bm305-telafi', 'bm305-surer']) {
+      assert.deepEqual((await ev(id))!.instructorUids, ['u-murat', 'u-ayse'], id);
+    }
+    assert.equal((await ev('bm305-2026-12-15-1000'))!.roomId, 'A201'); // elle düzenleme korunur
+    assert.deepEqual((await ev('bm305-bitti'))!.instructorUids, []); // bitmiş oturuma dokunulmaz
+    assert.deepEqual((await ev('bm305-iptal'))!.instructorUids, []);
+    assert.deepEqual(await planCourse(db, 'dpu', 'bm305', NOW), { created: 0, updated: 0, cancelled: 0, unchanged: 4 });
+  });
+
   it('tatil eklenince o günün oturumu iptal olur', async () => {
     await planCourse(db, 'dpu', 'bm305', NOW);
     await db.doc(`${D}/terms/2026-guz`).update({ holidays: [...TERM.holidays!, '2026-12-22'] });
