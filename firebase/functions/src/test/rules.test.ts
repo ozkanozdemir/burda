@@ -157,9 +157,14 @@ describe('Firestore kuralları (emulator)', { skip: !host && 'FIRESTORE_EMULATOR
     });
 
     it('kendi adına "Öğretmene bildir" açar', async () => {
-      await assertSucceeds(setDoc(doc(db('ali'), `${D}/events/yeni/requests/s-ali`), { reason: 'baglanamadim', status: 'open' }));
-      await assertFails(setDoc(doc(db('ali'), `${D}/events/yeni/requests/s-veli`), { reason: 'baglanamadim', status: 'open' }));
-      await assertFails(setDoc(doc(db('veli'), `${D}/events/yeni/requests/s-veli`), { reason: 'x', status: 'closed' }));
+      await assertSucceeds(setDoc(doc(db('ali'), `${D}/events/yeni/requests/s-ali`), { reason: 'cannot-connect', note: 'Ön sıradaydım', status: 'open' }));
+      await assertFails(setDoc(doc(db('ali'), `${D}/events/yeni/requests/s-veli`), { reason: 'cannot-connect', status: 'open' }));
+      await assertFails(setDoc(doc(db('veli'), `${D}/events/yeni/requests/s-veli`), { reason: 'cannot-connect', status: 'closed' }));
+      await assertFails(setDoc(doc(db('veli'), `${D}/events/yeni/requests/s-veli`), { reason: 'baska', status: 'open' }));
+      await assertFails(setDoc(doc(db('veli'), `${D}/events/yeni/requests/s-veli`), { reason: 'excuse', note: 'x'.repeat(501), status: 'open' }));
+      // İkinci istek (üzerine yazma) ve kendi isteğini kapatma olmaz.
+      await assertFails(setDoc(doc(db('ali'), `${D}/events/yeni/requests/s-ali`), { reason: 'excuse', status: 'open' }));
+      await assertFails(updateDoc(doc(db('ali'), `${D}/events/yeni/requests/s-ali`), { status: 'closed', closedBy: 'u-ali' }));
     });
   });
 
@@ -204,6 +209,23 @@ describe('Firestore kuralları (emulator)', { skip: !host && 'FIRESTORE_EMULATOR
       await assertFails(updateDoc(doc(m, p), { source: 'manual', editedBy: 'u-murat' }));
       await assertFails(deleteDoc(doc(m, p)));
       await assertFails(updateDoc(doc(db('kemal'), p), { status: 'absent', editedBy: 'u-kemal' }));
+    });
+
+    it('"Öğretmene bildir" isteğini görür ve kapatır; isteği değiştiremez', async () => {
+      const p = `${D}/events/yeni/requests/s-ali`;
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore() as unknown as Firestore, p), { reason: 'cannot-connect', note: null, status: 'open' });
+      });
+      const m = db('murat');
+      await assertSucceeds(getDoc(doc(m, p)));
+      await assertFails(getDoc(doc(db('kemal'), p)));
+      await assertFails(updateDoc(doc(m, p), { status: 'closed', closedBy: 'u-kemal' }));
+      await assertFails(updateDoc(doc(m, p), { status: 'gone', closedBy: 'u-murat' }));
+      await assertFails(updateDoc(doc(m, p), { reason: 'excuse', status: 'closed', closedBy: 'u-murat' }));
+      await assertFails(updateDoc(doc(db('kemal'), p), { status: 'closed', closedBy: 'u-kemal' }));
+      await assertSucceeds(updateDoc(doc(m, p), { status: 'fixed', closedBy: 'u-murat', closedAt: Timestamp.now() }));
+      await assertFails(updateDoc(doc(m, p), { status: 'closed', closedBy: 'u-murat' })); // kapanmış istek yeniden kapanmaz
+      await assertFails(deleteDoc(doc(m, p)));
     });
 
     it('elle kayıt açar ama makbuzlu kayıt taklit edemez', async () => {

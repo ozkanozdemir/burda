@@ -147,7 +147,9 @@ class _StaffTodayState extends State<StaffToday> {
 
   /// Cihazdaki öteki dersin yerine bu ders yüklensin mi? details: deviceTicket'ın busy cevabı.
   Future<bool> _confirmReplace(Map<String, dynamic> o) async {
-    final title = '${o['title'] ?? o['eventId'] ?? 'başka bir ders'}'.split(' · ').first;
+    final title = '${o['title'] ?? o['eventId'] ?? 'başka bir ders'}'
+        .split(' · ')
+        .first;
     final start = o['startAt'] is int ? hm(o['startAt'] as int) : '';
     final end = o['endAt'] is int ? hm(o['endAt'] as int) : '';
     final open = o['open'] == true;
@@ -374,6 +376,14 @@ class _LiveState extends State<_Live> {
               ),
             ],
           ),
+          if (v.openRequests > 0) ...[
+            const SizedBox(height: 10),
+            RequestsCard(
+              view: v,
+              canEdit: e['status'] != 'cancelled',
+              onlyOpen: true,
+            ),
+          ],
           const SizedBox(height: 10),
           // Cihaza yükle
           BoxCard(

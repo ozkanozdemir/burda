@@ -8,6 +8,7 @@ import {
   query,
   serverTimestamp,
   Timestamp,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -76,6 +77,15 @@ export const watchAttendance = (eventId, cb, onError) =>
 export const watchIssued = (eventId, cb) =>
   onSnapshot(instCol('events', eventId, 'issued'), (s) => cb(s.docs.map((d) => d.id)), () => cb([]));
 
+/** Öğretmene bildir istekleri (öğrenci başına bir istek, belge kimliği öğrencinin kimliği). Okunamazsa boş. */
+export const watchRequests = (eventId, cb) =>
+  onSnapshot(instCol('events', eventId, 'requests'), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
+
+const closed = (status) => ({ status, closedBy: session.user.uid, closedAt: serverTimestamp() });
+
+/** İsteği kapatır: "closed" (Kapat) ya da "fixed" (öğrencinin kaydı düzeltildi). */
+export const closeRequest = (eventId, sid, status = 'closed') => updateDoc(instDoc('events', eventId, 'requests', sid), closed(status));
+
 export const watchEnrollments = (courseId, cb, onError) =>
   onSnapshot(instCol('courses', courseId, 'enrollments'), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
 
@@ -89,7 +99,7 @@ export async function memberNames(uids) {
  * Elle düzeltme (PROJE.md §4.1): kayıt silinmez; durum, gerekçe ve not yazılır, edits'e değişmez bir satır eklenir.
  * Kaydı olmayan öğrenci için source: "manual" kayıt açılır.
  */
-export async function correct(event, sid, att, { to, from, reason, note, no, name }) {
+export async function correct(event, sid, att, { to, from, reason, note, no, name, fixRequest = false }) {
   const uid = session.user.uid;
   const ref = instDoc('events', event.id, 'attendance', sid);
   const b = writeBatch(db);
@@ -100,6 +110,8 @@ export async function correct(event, sid, att, { to, from, reason, note, no, nam
     b.set(ref, { instId: session.inst, studentId: sid, source: 'manual', listed: true, flags: [], no: no ?? null, name: name ?? null, ...fields });
   }
   b.set(doc(collection(ref, 'edits')), { from: from ?? null, to, reason, note: note || null, by: uid, at: serverTimestamp() });
+  // Öğrencinin açık "Öğretmene bildir" isteği aynı yazımda "Düzeltildi" olarak kapanır.
+  if (fixRequest) b.update(instDoc('events', event.id, 'requests', sid), closed('fixed'));
   await b.commit();
 }
 

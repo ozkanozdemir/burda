@@ -176,8 +176,15 @@ service cloud.firestore {
           allow read:   if canManage(inst, ev()) || (isStudent(inst) && sid == request.auth.token.sid);
           allow create: if isStudent(inst) && sid == request.auth.token.sid
                         && request.resource.data.keys().hasOnly(['reason', 'note', 'createdAt', 'status'])
+                        && request.resource.data.reason in ['cannot-connect', 'wrong-record', 'excuse']
+                        && (request.resource.data.get('note', null) == null
+                            || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
                         && request.resource.data.status == 'open';
-          allow update: if canManage(inst, ev()) && onlyChanges(['status', 'closedBy', 'closedAt']);
+          // Kapatıldı ya da Düzeltildi (öğrencinin kaydı düzeltilince); kim kapattığı kendisi olmalı.
+          allow update: if canManage(inst, ev()) && onlyChanges(['status', 'closedBy', 'closedAt'])
+                        && resource.data.status == 'open'
+                        && request.resource.data.status in ['closed', 'fixed']
+                        && request.resource.data.closedBy == request.auth.uid;
           allow delete: if false;
         }
 

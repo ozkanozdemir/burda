@@ -119,6 +119,31 @@ Stream<List<String>> watchIssued(String eventId) => _inst
     .map((s) => s.docs.map((d) => d.id).toList())
     .handleError((_) {});
 
+/// Öğretmene bildir istekleri (PROJE.md §3.5): öğrenci başına bir istek, belge kimliği öğrencinin kimliği. Okunamazsa boş.
+Stream<List<Doc>> watchRequests(String eventId) => _inst
+    .collection('events')
+    .doc(eventId)
+    .collection('requests')
+    .snapshots()
+    .map((s) => s.docs.map(_doc).toList())
+    .handleError((_) {});
+
+/// İsteği kapatır: "closed" (Kapat) ya da "fixed" (öğrencinin kaydı düzeltildi).
+Future<void> closeRequest(
+  String eventId,
+  String sid, {
+  String status = 'closed',
+}) => _requestRef(eventId, sid).update(_closed(status));
+
+DocumentReference<Doc> _requestRef(String eventId, String sid) =>
+    _inst.collection('events').doc(eventId).collection('requests').doc(sid);
+
+Map<String, Object> _closed(String status) => {
+  'status': status,
+  'closedBy': _uid,
+  'closedAt': FieldValue.serverTimestamp(),
+};
+
 Stream<List<Doc>> watchEnrollments(String courseId) => _inst
     .collection('courses')
     .doc(courseId)
@@ -154,6 +179,7 @@ Future<void> correct(
   String? note,
   String? no,
   String? name,
+  bool fixRequest = false,
 }) async {
   final ref = _inst
       .collection('events')
@@ -191,6 +217,10 @@ Future<void> correct(
     'by': _uid,
     'at': FieldValue.serverTimestamp(),
   });
+  // Öğrencinin açık "Öğretmene bildir" isteği aynı yazımda "Düzeltildi" olarak kapanır.
+  if (fixRequest) {
+    b.update(_requestRef(event['id'] as String, sid), _closed('fixed'));
+  }
   await b.commit();
 }
 
@@ -324,11 +354,18 @@ class EventRow {
 }
 
 class EventView {
-  EventView(this.event, this.attendance, this.enrollments, this.issued);
+  EventView(
+    this.event,
+    this.attendance,
+    this.enrollments,
+    this.issued, [
+    this.requests = const [],
+  ]);
   final Doc event;
   final List<Doc> attendance;
   final List<Doc> enrollments;
   final List<String> issued;
+  final List<Doc> requests;
 
   late final List<EventRow> rows = () {
     final roster = {
@@ -361,6 +398,23 @@ class EventView {
       .where((r) => r.att?['reason'] != null || r.att?['source'] == 'manual')
       .length;
 
+  /// Öğretmene bildir istekleri: açıklar önce, sonra kapananlar; aynı grupta eskisi üstte.
+  late final List<RequestRow> requestRows = () {
+    final byId = {for (final r in rows) r.sid: r};
+    return [for (final q in requests) RequestRow(q, byId[q['id']])]..sort(
+      (a, b) => a.open != b.open
+          ? (a.open ? -1 : 1)
+          : (a.at ?? 1 << 52) - (b.at ?? 1 << 52),
+    );
+  }();
+  int get openRequests => requestRows.where((q) => q.open).length;
+  Doc? openRequestOf(String sid) {
+    for (final q in requestRows) {
+      if (q.sid == sid && q.open) return q.req;
+    }
+    return null;
+  }
+
   /// Yolda: cihaz makbuz verdi (issued), telefon henüz göndermedi.
   int get waiting {
     final sent = attendance
@@ -371,6 +425,20 @@ class EventView {
   }
 }
 
+/// Öğretmene bildir isteği ve öğrencinin yoklama listesindeki satırı (listede ve kaydı yoksa null).
+class RequestRow {
+  RequestRow(this.req, this.row);
+  final Doc req;
+  final EventRow? row;
+  String get sid => req['id'] as String;
+  bool get open => req['status'] == 'open';
+
+  /// Ad listeden; listede yoksa numara (öğrenci belgesinin kimliği `n-<numara>`).
+  String get name =>
+      row?.name ?? (sid.startsWith('n-') ? sid.substring(2) : sid);
+  int? get at => req['createdAt'] == null ? null : ms(req['createdAt']);
+}
+
 /// Oturumu, kayıtlarını, dersin listesini ve makbuz kaydını birlikte dinler.
 Stream<EventView?> watchEventView(String id) {
   late final StreamController<EventView?> c;
@@ -378,10 +446,12 @@ Stream<EventView?> watchEventView(String id) {
   var att = <Doc>[];
   var enr = <Doc>[];
   var iss = <String>[];
+  var req = <Doc>[];
   String? course;
   final subs = <StreamSubscription>[];
   StreamSubscription? enrSub;
-  void emit() => c.add(event == null ? null : EventView(event!, att, enr, iss));
+  void emit() =>
+      c.add(event == null ? null : EventView(event!, att, enr, iss, req));
   c = StreamController<EventView?>(
     onListen: () {
       subs.add(
@@ -408,6 +478,12 @@ Stream<EventView?> watchEventView(String id) {
       subs.add(
         watchIssued(id).listen((v) {
           iss = v;
+          emit();
+        }),
+      );
+      subs.add(
+        watchRequests(id).listen((v) {
+          req = v;
           emit();
         }),
       );

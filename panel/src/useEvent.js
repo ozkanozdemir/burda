@@ -1,7 +1,7 @@
-// Bir oturumun canlı verisi: oturum, yoklama kayıtları, dersin listesi ve cihazın makbuz kaydı.
+// Bir oturumun canlı verisi: oturum, yoklama kayıtları, dersin listesi, cihazın makbuz kaydı ve Öğretmene bildir istekleri.
 // Bugün ekranı ve yoklama listesi aynı satırları kullanır.
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { watchAttendance, watchEnrollments, watchEvent, watchIssued } from './data.js';
+import { watchAttendance, watchEnrollments, watchEvent, watchIssued, watchRequests } from './data.js';
 import { classify, ms } from './format.js';
 
 export function useEvent(idRef) {
@@ -9,6 +9,7 @@ export function useEvent(idRef) {
   const attendance = ref([]);
   const enrollments = ref([]);
   const issued = ref([]);
+  const requests = ref([]);
   const error = ref('');
   const loading = ref(true);
   let offs = [];
@@ -29,6 +30,7 @@ export function useEvent(idRef) {
       attendance.value = [];
       enrollments.value = [];
       issued.value = [];
+      requests.value = [];
       error.value = '';
       if (!id) return;
       loading.value = true;
@@ -47,6 +49,7 @@ export function useEvent(idRef) {
         ),
         watchAttendance(id, (v) => (attendance.value = v), fail),
         watchIssued(id, (v) => (issued.value = v)),
+        watchRequests(id, (v) => (requests.value = v)),
       );
     },
     { immediate: true },
@@ -91,5 +94,17 @@ export function useEvent(idRef) {
     return issued.value.filter((k) => !sent.has(k)).length;
   });
 
-  return { event, attendance, enrollments, rows, counts, waiting, error, loading };
+  // Öğretmene bildir: açıklar önce, sonra kapananlar; aynı grupta eskisi üstte. Ad listeden, listede yoksa numara
+  // (öğrenci belgesinin kimliği n-<numara>).
+  const requestRows = computed(() => {
+    const byId = new Map(rows.value.map((r) => [r.sid, r]));
+    return requests.value
+      .map((q) => {
+        const row = byId.get(q.id) ?? null;
+        return { ...q, sid: q.id, row, open: q.status === 'open', name: row?.name ?? (q.id.startsWith('n-') ? q.id.slice(2) : q.id), at: ms(q.createdAt) };
+      })
+      .sort((a, b) => (a.open === b.open ? (a.at ?? 9e15) - (b.at ?? 9e15) : a.open ? -1 : 1));
+  });
+
+  return { event, attendance, enrollments, rows, counts, waiting, requestRows, error, loading };
 }

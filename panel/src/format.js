@@ -95,6 +95,10 @@ export function phase(e, now = Date.now()) {
 
 export const REASONS = ['Telefonu yanında değildi', 'Cihaz sorunu', 'Belgeli mazeret', 'Diğer'];
 
+// Öğretmene bildir seçenekleri (uygulamadaki requestReasons) ve düzeltme kutusunun bu seçeneğe göre ilk değerleri.
+export const REQUEST_REASONS = { 'cannot-connect': 'Sınıftayım, bağlanamadım', 'wrong-record': 'Kaydım yanlış görünüyor', excuse: 'Mazeretim var' };
+export const REQUEST_FIX = { 'cannot-connect': ['present', 'Cihaz sorunu'], excuse: ['excused', 'Belgeli mazeret'], 'wrong-record': [null, 'Diğer'] };
+
 export function minutesText(m) {
   if (m < 60) return `${m} dk`;
   const h = Math.floor(m / 60);

@@ -212,12 +212,12 @@ class _RequestScreenState extends State<RequestScreen> {
             if (_sent != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: AppNote(
-                  _sent!['status'] == 'open'
-                      ? 'Bu ders için isteğin öğretmenine gönderildi; öğretmen bakınca kapanır.'
-                      : 'Bu ders için isteğine öğretmenin baktı.',
-                  icon: 'check',
-                ),
+                child: AppNote(switch (_sent!['status']) {
+                  'open' =>
+                    'Bu ders için isteğin öğretmenine gönderildi; öğretmen bakınca kapanır.',
+                  'fixed' => 'Öğretmenin isteğine baktı ve kaydını düzeltti.',
+                  _ => 'Öğretmenin isteğine baktı ve kapattı.',
+                }, icon: 'check'),
               ),
             SizedBox(
               width: double.infinity,

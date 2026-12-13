@@ -1,8 +1,10 @@
 <script setup>
 // Bugün (PROJE.md §3.5): bugünkü dersler ve açık dersin canlı yoklaması.
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import Avatar from '../components/Avatar.vue';
+import RequestsCard from '../components/RequestsCard.vue';
 import { session } from '../session.js';
 import { addToCourse, watchEventsBetween } from '../data.js';
 import { useEvent } from '../useEvent.js';
@@ -32,7 +34,9 @@ const focus = computed(
     null,
 );
 const focusId = computed(() => focus.value?.id ?? null);
-const { event, rows, counts, waiting } = useEvent(focusId);
+const { event, rows, counts, waiting, requestRows } = useEvent(focusId);
+const router = useRouter();
+const openRequests = computed(() => requestRows.value.filter((q) => q.open).length);
 const live = computed(() => event.value && phase(event.value, now.value) === 'live');
 
 const first = computed(() => (session.name || '').split(/\s+/).filter((w) => !/^(dr|doç|prof|öğr)\.?$/i.test(w))[0] ?? '');
@@ -159,6 +163,15 @@ const via = (r) => (r.att.source === 'manual' ? `Elle · ${(r.att.reason ?? 'dü
         <div class="st3 bad"><small>Henüz yok</small><span class="v num">{{ absentNow }}</span><span>{{ counts.excused ? `${counts.excused} mazeretli hariç` : 'Listede olup gelmeyen' }}</span></div>
       </div>
     </div>
+
+    <RequestsCard
+      v-if="openRequests"
+      :event-id="event.id"
+      :requests="requestRows"
+      :can-edit="event.status !== 'cancelled'"
+      only-open
+      @fix="(q) => router.push({ path: `/oturum/${event.id}`, query: { istek: q.sid } })"
+    />
 
     <div class="feedgrid">
       <div class="card">

@@ -1,16 +1,18 @@
 <script setup>
-// Oturum ayrıntısı, yoklama listesi (PROJE.md §3.5, §4.1): bütün liste, durum süzgeci, elle düzeltme ve Derse ekle.
-import { computed, ref, watch } from 'vue';
+// Oturum ayrıntısı, yoklama listesi (PROJE.md §3.5, §4.1): bütün liste, durum süzgeci, elle düzeltme, Derse ekle ve
+// Öğretmene bildir istekleri.
+import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import Avatar from '../components/Avatar.vue';
+import RequestsCard from '../components/RequestsCard.vue';
 import { session } from '../session.js';
 import { addToCourse, correct } from '../data.js';
 import { useEvent } from '../useEvent.js';
-import { dayName, isoDay, maskNo, ms, phase, range, REASONS, STATUS, timeSec } from '../format.js';
+import { dayName, isoDay, maskNo, ms, phase, range, REASONS, REQUEST_FIX, REQUEST_REASONS, STATUS, timeSec } from '../format.js';
 
 const route = useRoute();
-const { event, rows, counts, error, loading } = useEvent(computed(() => route.params.id));
+const { event, rows, counts, requestRows, error, loading } = useEvent(computed(() => route.params.id));
 
 const FILTERS = [
   ['all', 'Tümü'],
@@ -64,15 +66,35 @@ const saving = ref(false);
 const saveError = ref('');
 const flash = ref(null);
 const selRow = computed(() => rows.value.find((r) => r.sid === sel.value) ?? null);
-function pick(r) {
+// Seçili öğrencinin açık isteği: kutuda görünür; Gelmedi dışında bir duruma düzeltilince "Düzeltildi" olarak kapanır.
+const selReq = computed(() => requestRows.value.find((q) => q.sid === sel.value && q.open) ?? null);
+/** [q]: Düzelt istekten geldi, kutu istekteki seçeneğe göre dolar. */
+function pick(r, q = null) {
   if (r.status === 'unlisted') return;
   sel.value = r.sid;
-  to.value = r.status === 'present' ? 'late' : 'present';
-  reason.value = r.att?.reason && REASONS.includes(r.att.reason) ? r.att.reason : REASONS[0];
+  const [presetTo, presetReason] = (q && REQUEST_FIX[q.reason]) || [];
+  to.value = presetTo ?? (r.status === 'present' ? 'late' : 'present');
+  reason.value = presetReason ?? (r.att?.reason && REASONS.includes(r.att.reason) ? r.att.reason : REASONS[0]);
   note.value = '';
   saveError.value = '';
 }
 watch(() => route.params.id, () => (sel.value = null));
+
+const fixBox = ref(null);
+function fixFrom(q) {
+  filter.value = 'all';
+  pick(q.row, q);
+  nextTick(() => fixBox.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+}
+// Bugün ekranındaki Düzelt buraya ?istek=<öğrenci> ile gelir: liste yüklenince o isteğin kutusu açılır.
+watch(
+  () => [route.query.istek, requestRows.value.length],
+  () => {
+    const q = requestRows.value.find((x) => x.sid === route.query.istek && x.open && x.row);
+    if (q && sel.value !== q.sid) fixFrom(q);
+  },
+  { immediate: true },
+);
 
 async function save() {
   const r = selRow.value;
@@ -80,7 +102,15 @@ async function save() {
   saving.value = true;
   saveError.value = '';
   try {
-    await correct(event.value, r.sid, r.att, { to: to.value, from: r.status, reason: reason.value, note: note.value.trim(), no: r.no, name: r.name });
+    await correct(event.value, r.sid, r.att, {
+      to: to.value,
+      from: r.status,
+      reason: reason.value,
+      note: note.value.trim(),
+      no: r.no,
+      name: r.name,
+      fixRequest: !!selReq.value && to.value !== 'absent',
+    });
     flash.value = r.sid;
     sel.value = null;
     setTimeout(() => (flash.value = null), 2400);
@@ -140,6 +170,8 @@ function exportCsv() {
       </div>
     </div>
 
+    <RequestsCard v-if="requestRows.length" :event-id="event.id" :requests="requestRows" :can-edit="canEdit" @fix="fixFrom" />
+
     <div class="hscroll">
       <div class="seg">
         <button v-for="[k, label] in FILTERS" :key="k" :aria-pressed="filter === k" @click="filter = k">{{ label }}<span class="ct num">{{ countOf(k) }}</span></button>
@@ -167,11 +199,12 @@ function exportCsv() {
         <p v-if="!shown.length" class="empty">Bu süzgeçte kayıt yok.</p>
       </div>
 
-      <aside class="card fix" aria-live="polite">
+      <aside ref="fixBox" class="card fix" aria-live="polite">
         <div class="card-h"><h4>Kaydı düzelt</h4></div>
         <template v-if="selRow">
           <div class="who1"><Avatar :name="selRow.name" :size="44" /><div><b>{{ selRow.name }}</b><small class="num">{{ maskNo(selRow.no) }}</small></div></div>
           <p class="fnow">Şu an <span :class="['chip', STATUS[selRow.status]?.chip]">{{ STATUS[selRow.status]?.label }}</span></p>
+          <p v-if="selReq" class="pend"><Icon name="hand" small /><span>Öğrenci bildirdi: {{ REQUEST_REASONS[selReq.reason] ?? selReq.reason }}<template v-if="selReq.note"> · “{{ selReq.note }}”</template>. Gelmedi dışında bir duruma düzeltince istek kapanır.</span></p>
           <div class="fld">
             <span id="lb-fs" class="lb">Yeni durum</span>
             <div class="opts" role="group" aria-labelledby="lb-fs">

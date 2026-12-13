@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../backend.dart' show institution;
 import '../session.dart';
+import '../student/data.dart' show requestReasons;
 import '../ui/reasons.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -169,6 +170,10 @@ class _EventScreenState extends State<EventScreen> {
                   ],
                 ),
               ),
+              if (v.requests.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                RequestsCard(view: v, canEdit: can),
+              ],
               const SizedBox(height: 14),
               SizedBox(
                 height: 40,
@@ -206,7 +211,7 @@ class _EventScreenState extends State<EventScreen> {
                       InkWell(
                         borderRadius: BorderRadius.circular(16),
                         onTap: can && r.status != Status.unlisted
-                            ? () => _correct(v, r)
+                            ? () => showCorrectSheet(context, v, r)
                             : null,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -320,39 +325,212 @@ class _EventScreenState extends State<EventScreen> {
       ),
     );
   }
+}
 
-  Future<void> _correct(EventView v, EventRow r) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
-      ),
-      builder: (_) => _CorrectSheet(view: v, row: r),
-    );
-    if (saved == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${r.name}: kaydedildi')));
+/// Düzeltme kutusunu açar. Öğrencinin açık "Öğretmene bildir" isteği varsa kutuda görünür; kayıt Gelmedi dışında bir
+/// duruma düzeltilince istek "Düzeltildi" olarak kapanır. [fromRequest]: kutu istekteki seçeneğe göre doldurulur.
+Future<void> showCorrectSheet(
+  BuildContext context,
+  EventView v,
+  EventRow r, {
+  bool fromRequest = false,
+}) async {
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+    ),
+    builder: (_) => _CorrectSheet(
+      view: v,
+      row: r,
+      request: v.openRequestOf(r.sid),
+      fromRequest: fromRequest,
+    ),
+  );
+  if (saved == true && context.mounted) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('${r.name}: kaydedildi')));
+  }
+}
+
+String requestLabel(Object? reason) => requestReasons
+    .firstWhere((x) => x.$1 == reason, orElse: () => ('', '$reason', ''))
+    .$2;
+
+/// İstekteki seçeneğe göre düzeltme kutusunun ilk değerleri: yeni durum (null: varsayılan) ve gerekçe.
+const _fromRequest = {
+  'cannot-connect': ('present', 'Cihaz sorunu'),
+  'excuse': ('excused', 'Belgeli mazeret'),
+  'wrong-record': (null, 'Diğer'),
+};
+
+/// Öğretmene bildir (DESIGN.md): öğrencilerin uygulamadan gönderdiği istekler, yoklama listesinin üstünde.
+/// Düzelt öğrenciyi düzeltme kutusuna gerekçesiyle getirir, Kapat isteği kapatır. [onlyOpen]: kapananlar gösterilmez.
+class RequestsCard extends StatefulWidget {
+  const RequestsCard({
+    super.key,
+    required this.view,
+    required this.canEdit,
+    this.onlyOpen = false,
+  });
+  final EventView view;
+  final bool canEdit;
+  final bool onlyOpen;
+  @override
+  State<RequestsCard> createState() => _RequestsCardState();
+}
+
+class _RequestsCardState extends State<RequestsCard> {
+  final _closing = <String>{};
+
+  Future<void> _close(RequestRow q) async {
+    setState(() => _closing.add(q.sid));
+    try {
+      await closeRequest(widget.view.event['id'] as String, q.sid);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kapatılamadı: ${errorText(e)}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _closing.remove(q.sid));
     }
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.view;
+    final list = v.requestRows
+        .where((q) => q.open || !widget.onlyOpen)
+        .toList();
+    return BoxCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Öğretmene bildir · ${v.openRequests} açık istek',
+            style: t(17, w: FontWeight.w800, ls: -.015, num: true),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Öğrenciler uygulamadan gönderdi',
+            style: t(12.5, w: FontWeight.w600, c: C.muted),
+          ),
+          const SizedBox(height: 8),
+          for (final (i, q) in list.indexed) ...[
+            if (i > 0) const Divider(height: 1, color: C.line, indent: 46),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  ToneAv(q.name, size: 36),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(q.name, style: t(14.5, w: FontWeight.w800)),
+                        Text(
+                          [
+                            requestLabel(q.req['reason']),
+                            if ('${q.req['note'] ?? ''}'.isNotEmpty)
+                              '“${q.req['note']}”',
+                            if (q.at != null) hm(q.at!),
+                          ].join(' · '),
+                          style: t(
+                            13,
+                            w: FontWeight.w600,
+                            c: q.open ? C.ink2 : C.muted,
+                            num: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  if (!q.open)
+                    Chip2(
+                      q.req['status'] == 'fixed' ? 'Düzeltildi' : 'Kapatıldı',
+                    )
+                  else if (widget.canEdit) ...[
+                    if (q.row != null && q.row!.status != Status.unlisted)
+                      _LinkButton(
+                        'Düzelt',
+                        onTap: () => showCorrectSheet(
+                          context,
+                          v,
+                          q.row!,
+                          fromRequest: true,
+                        ),
+                      ),
+                    _LinkButton(
+                      'Kapat',
+                      onTap: _closing.contains(q.sid) ? null : () => _close(q),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Satır içi metin düğmesi (panelin .lbtn'i): 32px, mavi yazı, basınca açık mavi zemin.
+class _LinkButton extends StatelessWidget {
+  const _LinkButton(this.label, {this.onTap});
+  final String label;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(999),
+    highlightColor: C.brandS,
+    child: Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      alignment: Alignment.center,
+      child: Text(
+        label,
+        style: t(13, w: FontWeight.w700, c: onTap == null ? C.muted : C.brandD),
+      ),
+    ),
+  );
 }
 
 /// Düzeltme: şu anki durum, durum seçici (2×2), gerekçe, not.
 class _CorrectSheet extends StatefulWidget {
-  const _CorrectSheet({required this.view, required this.row});
+  const _CorrectSheet({
+    required this.view,
+    required this.row,
+    this.request,
+    this.fromRequest = false,
+  });
   final EventView view;
   final EventRow row;
+  final Doc? request;
+  final bool fromRequest;
   @override
   State<_CorrectSheet> createState() => _CorrectSheetState();
 }
 
 class _CorrectSheetState extends State<_CorrectSheet> {
-  late String _to = widget.row.status == Status.present ? 'late' : 'present';
-  late String _reason = correctionReasons.contains(widget.row.att?['reason'])
-      ? widget.row.att!['reason'] as String
-      : correctionReasons.first;
+  late final _preset = widget.fromRequest
+      ? _fromRequest[widget.request?['reason']]
+      : null;
+  late String _to =
+      _preset?.$1 ?? (widget.row.status == Status.present ? 'late' : 'present');
+  late String _reason =
+      _preset?.$2 ??
+      (correctionReasons.contains(widget.row.att?['reason'])
+          ? widget.row.att!['reason'] as String
+          : correctionReasons.first);
   final _note = TextEditingController();
   bool _saving = false;
   String? _error;
@@ -381,6 +559,7 @@ class _CorrectSheetState extends State<_CorrectSheet> {
         note: _note.text,
         no: r.no,
         name: r.name,
+        fixRequest: widget.request != null && _to != 'absent',
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -421,6 +600,15 @@ class _CorrectSheetState extends State<_CorrectSheet> {
               StatusChip(r.status),
             ],
           ),
+          if (widget.request case final q?) ...[
+            const SizedBox(height: 14),
+            AppNote(
+              'Öğrenci bildirdi: ${requestLabel(q['reason'])}'
+              '${'${q['note'] ?? ''}'.isEmpty ? '' : ' · “${q['note']}”'}. '
+              'Gelmedi dışında bir duruma düzeltince istek kapanır.',
+              icon: 'hand',
+            ),
+          ],
           const SizedBox(height: 18),
           Text('Yeni durum', style: t(13.5, w: FontWeight.w800)),
           const SizedBox(height: 8),
