@@ -1,9 +1,17 @@
 #pragma once
 #include <Arduino.h>
 
-// DS3231 pilli saat (PROJE.md §2, K17). I2C: SDA GPIO8, SCL GPIO9, adres 0x68; saat UTC tutulur.
+// DS3231 pilli saat (PROJE.md §2, K17). I2C adres 0x68; saat UTC tutulur. Uçlar karta göre (platformio.ini):
+// DevKitC ve T7-S3'te SDA GPIO8, SCL GPIO9; T-Display-S3'te ekran 8/9'u kullanır, SDA GPIO18, SCL GPIO17.
 // Elektrik kesilince modül düğme pile geçer ve saymayı sürdürür. Pil biterse osilatör durur, DS3231 bunu OSF
 // bayrağıyla bildirir: o saat kullanılmaz, saat yeniden yazılınca bayrak silinir.
+#ifndef BURDA_I2C_SDA
+#define BURDA_I2C_SDA 8
+#endif
+#ifndef BURDA_I2C_SCL
+#define BURDA_I2C_SCL 9
+#endif
+
 namespace rtc {
 
 bool begin();                   // I2C'yi açar, modülü arar

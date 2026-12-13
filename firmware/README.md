@@ -9,7 +9,8 @@ ESP32-S3 N16R8 · PlatformIO · Arduino-ESP32 3.3 (ESP-IDF 5.5). Şu anki kapsam
 | Yoklama ağı | `src/ap.cpp` | WPA2 SoftAP (`burda-TEST`), en çok 10 telefon. Her telefonun zaman çizelgesini tutar: bağlandı → IP aldı → hello → makbuz → ayrıldı. Makbuzdan `kick` ms (3 sn), makbuz almazsa bağlandıktan `idle` ms (10 sn) sonra düşürür. Art arda iki kez boşta düşürülen telefon 1 dakika boyunca bağlanır bağlanmaz düşürülür (ağı Ayarlar'da kayıtlı telefon, R5). MAC yalnızca RAM'de durur. |
 | HTTP API | `src/api.cpp` | `esp_http_server`, 192.168.4.1:80. `/api/hello`, `/api/token`, `/api/event`, `/api/stats`. DNS ve captive portal yok. Soket dolunca en eski bağlantı kapanır (R2). |
 | Makbuz | `src/token.cpp` | Cihaz anahtarı (`K_cihaz`, 32 bayt, NVS), ders anahtarı türetme ve makbuz etiketi (HMAC-SHA256). |
-| Güç | `src/power.cpp` | Yalnızca pilli kartta (`env:t7s3`): pil gerilimi (GPIO2, 100k/100k bölücü), yeşil durum ışığı (GPIO17), ders yokken 30 dk kimse bağlanmazsa ya da pil 3,3 V'un altına inerse derin uyku. Uyandırmak için güç düğmesi kapatılıp açılır. Ayrıntı: `../hardware/README.md`. |
+| Güç | `src/power.cpp` | Yalnızca pilli kartlarda (`env:tdisplays3`, `env:t7s3`): pil gerilimi (100k/100k bölücü), ders yokken 30 dk kimse bağlanmazsa ya da pil 3,3 V'un altında kalırsa derin uyku. T-Display-S3'te iki düğme açar, 2 sn basılı tutmak kapatır; T7-S3'te kartın güç düğmesi ve yeşil durum ışığı. Ayrıntı: `../hardware/README.md`. |
+| Ekran | `src/screen.cpp` | Yalnızca T-Display-S3: cihazın adı, pil, durum (hazır / saat yok / anahtar yok / ders yok), kurulu ders ve saatleri, saat, makbuz ve bağlı telefon sayısı. 30 sn sonra söner; düğme, yeni telefon ya da makbuz yakar. Arduino_GFX. |
 | Saat | `src/timekeep.cpp`, `src/rtc.cpp` | Saat kaynağı: `rtc` (açılışta DS3231'den), `ntp` (okul ağı), `manual` (seri/USB) ya da `ticket` (öğretmenin yüklediği imzalı bilet). NTP, elle ya da biletle kurulan saat DS3231'e de yazılır; saat başı cihaz saatinin kayması DS3231'e göre düzeltilir. Saat yoksa makbuz verilmez. DS3231 yoksa ya da pili yoksa yeniden başlatınca saat kaybolur, ilk yüklemeyle geri gelir. |
 | Makbuz kaydı | `src/store.cpp` | LittleFS'te verilen makbuzların yalnızca eklemeli kaydı: `eventId`, `phoneKeyId`, `deviceTime`. Öğrenci verisi yok (PROJE.md §5, yedek). |
 | Okul ağı | `src/sta.cpp` | WPA2-Personal ya da eduroam (PEAP) denemesi: bağlanma süresi, RSSI, NTP, internetin gerçekten açık olup olmadığı (R8, K3). |
@@ -40,7 +41,8 @@ Adres 0x68; saat UTC tutulur. İsteğe bağlı OLED aynı I2C hattına bağlanı
 ```bash
 cd firmware
 pio run -e burda -t upload    # geliştirme kartı (DevKitC, UART portu)
-pio run -e t7s3 -t upload     # ürün kartı (LILYGO T7-S3, pilli; yerel USB)
+pio run -e tdisplays3 -t upload   # ürün kartı (LILYGO T-Display-S3, ekranlı, pilli; yerel USB)
+pio run -e t7s3 -t upload     # ekransız pilli kart (LILYGO T7-S3; yerel USB)
 pio device monitor
 ```
 

@@ -88,7 +88,7 @@ void print(Print &out) {
   }
   int64_t s = 0;
   if (!rtc::present()) {
-    out.println("  rtc         DS3231 yok (SDA GPIO8, SCL GPIO9); saat yeniden başlatınca kaybolur");
+    out.printf("  rtc         DS3231 yok (SDA GPIO%d, SCL GPIO%d); saat yeniden başlatınca kaybolur\n", BURDA_I2C_SDA, BURDA_I2C_SCL);
   } else if (rtc::stopped()) {
     out.println("  rtc         DS3231 saati durmuş (pil bitti ya da hiç kurulmadı); saat yazılınca düzelir");
   } else if (!rtc::read(&s)) {

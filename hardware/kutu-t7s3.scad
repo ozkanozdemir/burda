@@ -1,7 +1,7 @@
 // burda cihaz kutusu: LILYGO T7-S3 + 2500 mAh LiPo (104050) + DS3231. Ayrıntı: README.md
 //
-// İki parça: gövde ve kapak. Basmak için:  openscad -D 'parca="govde"' -o govde.stl kutu.scad
-//                                          openscad -D 'parca="kapak"' -o kapak.stl kutu.scad
+// İki parça: gövde ve kapak. Basmak için:  openscad -D 'parca="govde"' -o t7s3-govde.stl kutu-t7s3.scad
+//                                          openscad -D 'parca="kapak"' -o t7s3-kapak.stl kutu-t7s3.scad
 // Ölçüler milimetre. Kart ölçüleri LILYGO'nun T7S3-V1.1.dxf çiziminden; ilk baskıdan sonra kartı oturtup
 // "ince ayar" bölümündeki değerlerle düzeltin.
 //

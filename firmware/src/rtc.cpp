@@ -8,7 +8,7 @@ namespace rtc {
 namespace {
 
 constexpr uint8_t kAddr = 0x68;
-constexpr int kSda = 8, kScl = 9;
+constexpr int kSda = BURDA_I2C_SDA, kScl = BURDA_I2C_SCL;
 constexpr uint8_t kRegTime = 0x00, kRegControl = 0x0E, kRegStatus = 0x0F, kRegTemp = 0x11;
 constexpr uint8_t kOsf = 0x80;
 

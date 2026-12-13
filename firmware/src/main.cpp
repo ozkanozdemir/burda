@@ -9,6 +9,7 @@
 #include "ap.h"
 #include "api.h"
 #include "power.h"
+#include "screen.h"
 #include "settings.h"
 #include "sta.h"
 #include "store.h"
@@ -199,6 +200,7 @@ void setup() {
   settingsLoad();
   timekeep::begin();
   power::begin();
+  screen::begin();
   token::begin();
   store::begin();
   ap::begin();
@@ -213,6 +215,7 @@ void loop() {
   sta::loop();
   timekeep::loop();
   power::loop();
+  screen::loop();
   readSerial();
   delay(10);
 }
