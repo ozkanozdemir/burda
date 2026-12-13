@@ -141,7 +141,7 @@ Backend'de (internet varken, Firebase Auth ile)
 
 ### 3.4 Firebase
 
-- **Proje:** `burda-yoklama` (kuruldu 2026-12-08). Blaze planında. Firestore `(default)` veritabanı `europe-west3`'te. **2026-12-12'de yayınlandı:** `firestore.rules`, 7 indeks ve 16 Function (2. nesil, `europe-west3`, Node 22). Artifact Registry'de 1 günden eski derleme imajları kendiliğinden silinir. Kalan: bütçe uyarısı, ilk sistem yöneticisinin (`admins/{uid}`) konsoldan eklenmesi, uygulamanın gerçek proje ayarları (`flutterfire configure`). Auth'ta e-posta/şifre ve Google açık; Google onay ekranında görünen ad "burda" (§10 K10).
+- **Proje:** `burda-yoklama` (kuruldu 2026-12-08). Blaze planında. Firestore `(default)` veritabanı `europe-west3`'te. **2026-12-12'de yayınlandı:** `firestore.rules`, 7 indeks ve 16 Function (2. nesil, `europe-west3`, Node 22). Artifact Registry'de 1 günden eski derleme imajları kendiliğinden silinir. Kalan: bütçe uyarısı, ilk sistem yöneticisinin (`admins/{uid}`) konsoldan eklenmesi, uygulamanın gerçek proje ayarları (`flutterfire configure`). Auth'ta e-posta/şifre ve Google açık; Google onay ekranında görünen ad "burda" (§10 K10). Android'de Google girişi, uygulamayı imzalayan anahtarın SHA-1'ini ister: 2026-12-13'te geliştirme makinesinin debug anahtarı Firebase'deki Android uygulamasına eklendi (release de şimdilik bu anahtarla imzalanıyor). Google Play'e çıkarken Play'in uygulama imzalama anahtarının SHA-1'i de eklenir ve `google-services.json` yeniden indirilir.
 - **Tek proje, çok kurum.** Her kurumun verisi `institutions/{inst}` altındadır (§4). Ayrı proje isteyen kurum için aynı kod ayrı bir projeye kurulabilir.
 - **Auth**
   - Panel kullanıcıları: Google hesabıyla ya da e-posta/şifreyle giriş.
