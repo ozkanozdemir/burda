@@ -9,6 +9,8 @@ import '../backend.dart' as backend;
 import '../device.dart' show Receipts;
 import '../session.dart';
 import '../student/data.dart' show watchMyAttendance;
+import '../student/notices.dart';
+import '../student/notices_screen.dart';
 import '../ui/reasons.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -47,6 +49,7 @@ class _StudentTodayState extends State<StudentToday>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NoticeCenter.instance.ensure();
     _load();
     _attSub = watchMyAttendance().listen((v) {
       if (mounted) setState(() => _att = v);
@@ -286,7 +289,23 @@ class _StudentTodayState extends State<StudentToday>
     final hero = _hero;
     final others = (_lessons ?? const []).where((e) => e != hero).toList();
     final children = <Widget>[
-      if (!widget.embedded) Header(name: s.name),
+      if (!widget.embedded)
+        Header(
+          name: s.name,
+          trailing: s.sid == null
+              ? null
+              : ListenableBuilder(
+                  listenable: NoticeCenter.instance,
+                  builder: (context, _) => RoundButton(
+                    'bell',
+                    label: 'Bildirimler',
+                    dot: NoticeCenter.instance.unread > 0,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const NoticesScreen()),
+                    ),
+                  ),
+                ),
+        ),
       if (_error != null)
         Text(
           _error!,
@@ -360,8 +379,9 @@ class _StudentTodayState extends State<StudentToday>
 
 /// Selamlama satırı: avatar, "Günaydın, Elif", tarih.
 class Header extends StatelessWidget {
-  const Header({super.key, required this.name});
+  const Header({super.key, required this.name, this.trailing});
   final String name;
+  final Widget? trailing;
   @override
   Widget build(BuildContext context) {
     final h = DateTime.now().hour;
@@ -398,6 +418,7 @@ class Header extends StatelessWidget {
             ],
           ),
         ),
+        ?trailing,
       ],
     );
   }

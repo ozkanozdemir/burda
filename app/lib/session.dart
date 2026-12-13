@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -197,7 +198,10 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> pair() async {
     Future<Map<String, dynamic>> register() async {
       final key = await phoneKey();
-      return backend.registerPhone(base64.encode(key.point), 'telefon');
+      return backend.registerPhone(
+        base64.encode(key.point),
+        Platform.isIOS ? 'iPhone' : 'Android telefon',
+      );
     }
 
     Map<String, dynamic> r;
@@ -219,6 +223,25 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     final key = await phoneKey();
     await backend.removePhone(key.id);
     await resetPhoneKey();
+    final p = await SharedPreferences.getInstance();
+    await p.remove('paired.$sid');
+    paired = false;
+    notifyListeners();
+  }
+
+  /// Öğrencinin başka bir telefonunu kaldırır (Telefonlarım; kaybolan telefon).
+  Future<void> removePhone(String keyId) => backend.removePhone(keyId);
+
+  /// Öğrenci belgesindeki telefonlarla eşleşmeyi tazeler: bu telefon başka yerden kaldırıldıysa (yeni telefon
+  /// eşleşti ya da Telefonlarım'dan kaldırıldı) eşleşme düşer, yoklama vermeden önce yeniden eşleştirilir.
+  Future<void> syncPaired(List phones) async {
+    if (!paired || sid == null) return;
+    final id = (await phoneKey()).id;
+    final me = phones
+        .whereType<Map>()
+        .where((p) => p['keyId'] == id)
+        .firstOrNull;
+    if (me == null || me['removedAt'] == null) return;
     final p = await SharedPreferences.getInstance();
     await p.remove('paired.$sid');
     paired = false;

@@ -80,6 +80,8 @@ sequenceDiagram
 
 **Ekranlar** (`design/index.html`): Karşılama (üniversite seçimi, Google ya da e-postayla devam) · E-postayla giriş (giriş ve hesap açma) · Aydınlatma (ne tutulur, ne tutulmaz, ne zaman silinir; okudum onayı) · Öğrenci numarası (ve bölüm) · Telefonu eşleştir · Bugün (açık ders, *Yoklama ver*) · Bağlanıyor · Burda! · Makbuz telefonda (internet yokken) · Listede yok · Bağlanamadı · Öğretmene bildir (bağlanamadım, kaydım yanlış, mazeret için bölüme yönlendirme) · Bildirimler · Derslerim (kayıtlı olduğu dersler: kod, saat, sınıf) · Ders detayı (hafta hafta durum, düzeltmeler) · Devamım · Profil (bölüm, numara, telefonlar, dil, bildirimler) · Telefonlarım.
 
+**Bildirimler** ayrı bir koleksiyondan değil, öğrencinin zaten okuduğu veriden türetilir: yoklama kaydı panele geçti ya da listede değil, öğretmen düzeltti ya da elle işledi, telafi eklendi, ders iptal edildi ya da saati değişti (programdan düşenler hariç), devamsızlıkta son hak ya da sınır aşıldı, telefon eşleşti ya da kaldırıldı; liste açıkken bir saat içindeki ders hatırlatılır. Son 45 gün gösterilir; okunmamış, son açılıştan sonrakilerdir (telefonda saklanır). Bugün ekranındaki zil okunmamışta nokta taşır. Telefona bildirim (FCM) sonraki aşamada. *Telefonlarım* öğrenci belgesindeki telefonları gösterir; bu telefon başka yerden kaldırıldıysa uygulama eşleşmeyi düşürür ve yoklamadan önce yeniden eşleştirir.
+
 **Giriş ve telefon eşleştirme (her telefonda bir kez):**
 
 1. Öğrenci üniversitesini seçer, **Google hesabıyla ya da e-posta ve şifreyle** giriş yapar (Firebase Auth, K12). Ardından KVKK aydınlatmasını görür; okuduğunu işaretlemeden devam edemez (§8).

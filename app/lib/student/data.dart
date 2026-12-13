@@ -90,6 +90,10 @@ Stream<Map<String, Doc>> watchMyAttendance() => _db
       (s) => {for (final d in s.docs) d.reference.parent.parent!.id: d.data()},
     );
 
+/// Öğrencinin kendi belgesi: numara, telefonlar (phones: keyId, label, pairedAt, removedAt).
+Stream<Doc?> watchMyStudent() =>
+    _inst.collection('students').doc(_sid).snapshots().map((s) => s.data());
+
 /// Öğretmene bildir: isteği oturumun requests'ine yazar. İnternet yoksa Firestore telefonda bekletir.
 Future<void> sendRequest(String eventId, String reason, String? note) => _inst
     .collection('events')

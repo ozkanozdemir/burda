@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../dev_page.dart';
 import '../session.dart';
+import '../student/notices.dart';
+import '../student/notices_screen.dart';
+import '../student/phones.dart';
 import '../ui/reasons.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -121,6 +124,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     kind: s.paired ? CheckKind.ok : CheckKind.todo,
                     icon: 'phone',
                   ),
+                  const SizedBox(height: 8),
+                  ListenableBuilder(
+                    listenable: NoticeCenter.instance..ensure(),
+                    builder: (context, _) {
+                      final n = NoticeCenter.instance;
+                      final phones = (n.student?['phones'] as List? ?? const [])
+                          .whereType<Map>()
+                          .where((p) => p['removedAt'] == null)
+                          .length;
+                      return Column(
+                        children: [
+                          _NavRow(
+                            'bell',
+                            'Bildirimler',
+                            n.unread > 0 ? '${n.unread} yeni' : '',
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const NoticesScreen(),
+                              ),
+                            ),
+                          ),
+                          _NavRow(
+                            'phone',
+                            'Telefonlarım',
+                            n.student == null ? '' : '$phones',
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const PhonesScreen(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
@@ -230,5 +268,43 @@ class _Card extends StatelessWidget {
       boxShadow: shadow,
     ),
     child: child,
+  );
+}
+
+/// Profil satırı: ikon, ad, sağda değer ve ok.
+class _NavRow extends StatelessWidget {
+  const _NavRow(this.icon, this.label, this.value, this.onTap);
+  final String icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
+      child: Row(
+        children: [
+          BIcon(icon, size: 19, color: C.ink2),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(label, style: t(15, w: FontWeight.w700)),
+          ),
+          if (value.isNotEmpty)
+            Text(
+              value,
+              style: t(
+                13.5,
+                w: FontWeight.w700,
+                c: value.endsWith('yeni') ? C.brandD : C.muted,
+                num: true,
+              ),
+            ),
+          const SizedBox(width: 6),
+          const BIcon('chev', size: 16, color: C.muted),
+        ],
+      ),
+    ),
   );
 }
