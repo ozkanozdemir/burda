@@ -1,0 +1,17 @@
+{
+  "hosting": {
+    "site": "burda-sunum",
+    "public": ".",
+    "ignore": ["firebase.json", ".firebaserc", "**/.*", "*.pdf"],
+    "rewrites": [{ "source": "/", "destination": "/burda-sistem-tanitimi.html" }],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" },
+          { "key": "X-Robots-Tag", "value": "noindex" }
+        ]
+      }
+    ]
+  }
+}
