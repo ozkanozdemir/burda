@@ -1,117 +1,94 @@
 # burda cihazı: donanım
 
-Öğretmenin taşıdığı, pille çalışan, ekranlı yoklama cihazı. İlk 1–10 prototip hazır parçalarla elde toplanır. Bütün parçalar direnc.net'ten alınabilir. Seri üretimde (50+) ESP32-S3 modülü, şarj, saat ve düğmeler tek bir karta (PCB) alınır.
+Öğretmenin taşıdığı, pille çalışan yoklama cihazının prototipi: ESP32-S3-DevKitC-1, TP4056 şarj modülü, MT3608 yükseltici ve LiPo pil, 3D baskı bir kutuda. Firmware `env:burda`. Seri üretimde (50+) ESP32-S3 modülü, şarj, saat ve anahtar tek bir karta (PCB) alınır.
 
-## Parçalar (direnc.net, fiyatlar 2026-12-13)
+## Parçalar
 
 | Parça | Ne için | Not |
 |---|---|---|
-| **LILYGO T-Display-S3** (ESP32-S3R8, 16 MB flash, 8 MB PSRAM), 1.370,88 TL | Cihazın kendisi | 1,9" renkli ekran; LiPo şarjı (580 mA) ve pil soketi kartta; iki düğme ve yanda reset; USB-C. 26,3 × 62 mm. Kılıflı sürüm gerekmez: o kılıfa pil sığmaz. |
-| **3.7V 1800 mAh Li-Polymer Pil, Devreli** (10,2 × 34 × 50 mm), 273,66 TL | Birkaç gün pille çalışma | Koruma devreli. Fişi yok: kartla gelen pil kablosu (JST 1,25 mm, 2 pin) lehimlenir; gelmediyse ayrıca alın. **Kutuplara bakın** (aşağıda). |
-| **Raspberry Pi DS3231 RTC Modül**, 244,80 TL | Elektrik kesilince de saati korumak (K17) | Küçük modül. Siyah dişi soket sökülür ya da kesilir, kablolar doğrudan lehimlenir. Düğme pili takılı gelmediyse modülün pil tipine uygun pil alın. |
-| Kutu (3D baskı) | Gövde ve kapak | `kutu-tdisplay-s3.scad`, `tdisplay-s3-govde.stl`, `tdisplay-s3-kapak.stl`. Dış ölçü 68,6 × 46,6 × 24,6 mm. |
-| 2 × M2 × 6 vida (kendinden kılavuzlu) | Kartı gövdeye tutturmak | Anten ucundaki iki delikten. |
+| **ESP32-S3-DevKitC-1** (N16R8: 16 MB flash, 8 MB PSRAM) | Cihazın kendisi | İki USB-C (UART ve yerel USB), RGB ve güç ışığı. Pin başlıkları aşağı bakar. |
+| **TP4056 USB-C şarj modülü**, koruma devreli | Pili şarj etmek | 1 A. Kırmızı ışık şarj sürerken, mavi ışık dolunca yanar. |
+| **MT3608 yükseltici** (micro USB'li) | Pilin 3,7 V'unu karta 5 V olarak vermek | Trimpotla 5,0 V'a ayarlanır. |
+| **3,7 V 1000 mAh LiPo**, koruma devreli | Pille çalışma | Kutu 52 × 34 × 5,6 mm'ye kadar pil alır. |
+| **Mini sürgülü anahtar** SS12D00G3 (3 bacak) | Açma ve kapama | Firmware bu kurulumda uyumaz; anahtar olmazsa pil hep boşalır. |
+| **Raspberry Pi DS3231 RTC modül** | Elektrik kesilince de saati korumak (K17) | PROJE.md'de zorunlu. Kutuda pilin üstünde yeri var. Takılmazsa cihaz saatini öğretmenin ilk yüklemesinden alır. |
 | 4 × M2 × 8 havşa başlı vida (kendinden kılavuzlu) | Kapak | |
-| İnce kablo (AWG 26–28), çift taraflı köpük bant, 0,5 mm ince köpük şerit | DS3231 bağlantısı; pil ve modülü sabitlemek; ekranın çevresi | |
-
-Toplam yaklaşık 1.890 TL (direnc.net'te 1.500 TL üstü kargo ücretsiz).
+| İnce kablo (AWG 26), çift taraflı köpük bant, kapton bant | Bağlantılar; pili ve modülleri sabitlemek | Dupont kablolar kutuya sığmaz, kablolar lehimlenir. |
 
 ## Bağlantı
 
-Kart ile DS3231 arasında 4 kablo var. Kablolar kartın başlık deliklerine doğrudan lehimlenir (pin başlığı takılmaz).
+| Nereden | Nereye |
+|---|---|
+| Pil + / − | TP4056 B+ / B− |
+| TP4056 OUT+ | anahtar → MT3608 IN+ |
+| TP4056 OUT− | MT3608 IN− |
+| MT3608 OUT+ (5,0 V'a ayarlı) | kart 5V (J1, USB ucundan 2. pin) |
+| MT3608 OUT− | kart GND (J1, USB ucundaki pin) |
 
-| DS3231 | T-Display-S3 |
+| DS3231 | Kart |
 |---|---|
 | VCC (+) | 3V3 |
 | GND (−) | GND |
-| SDA (D) | 18 (IIC SDA) |
-| SCL (C) | 17 (IIC SCL) |
+| SDA (D) | GPIO8 |
+| SCL (C) | GPIO9 |
 
-Ekran GPIO8/9'u kullandığı için saat bu kartta 18/17'dedir; firmware bunu `env:tdisplays3` ile bilir.
-
-**Pil kutupları:** Kabloyu pile lehimlemeden önce kartın arkasındaki pil soketinin yanındaki **+** işaretine bakın; kırmızı uç + olmalı. Ters bağlanan pil kartı yakabilir.
+**Pil kutupları:** Kırmızı uç TP4056'nın B+ ucuna gider. Ters bağlanan pil modülü yakar.
 
 ## Kullanım
 
-- **Açma ve kapama:** Ekranın altındaki iki düğmeden herhangi biri. Kısa basış ekranı açar. 2 saniye basılı tutmak cihazı kapatır: ekran söner, ağ kapanır, kart ~0,1 mA çeker. Kapalıyken düğmeye basınca açılır. Yeşil ışık: cihaz açık.
-- **Ekran:** Pil için 30 saniye sonra söner. Düğmeye basınca, telefon bağlanınca ya da makbuz verilince yanar. Ekranda şunlar görünür:
-  - üstte ağın adı ve pil yüzdesi (USB takılıyken "USB"),
-  - durum: HAZIR, SAAT YOK, ANAHTAR YOK, DERS YOK ya da DERS BITTI,
-  - kurulu dersin kimliği ve saatleri,
-  - saat, makbuz ve bağlı telefon sayısı.
-- **Şarj:** USB-C ile, telefon şarj aletiyle; 1800 mAh yaklaşık 3,5 saatte dolar. Kırmızı ışık şarj sürerken yanar. Cihaz kapalıyken de şarj olur.
-- **Uyku:** Kurulu dersin 30 dk öncesinden bitişinden 10 dk sonrasına kadar uyumaz. Bu pencerenin dışında 30 dakika hiçbir telefon bağlanmaz ve düğmeye basılmazsa kendini kapatır. Pil 3,3 V'un altında kalırsa da kapanır. Açmak için düğmeye basın.
-- **Reset:** Sağ yandaki küçük delikten ataşla. Kazara basılmasın diye düğme duvardan ~4 mm içeridedir. Normal kullanımda gerekmez.
-
-## Pil süresi (hesap, ölçülecek)
-
-| Durum | Akım | 1800 mAh ile |
-|---|---|---|
-| Yoklama ağı açık, ekran sönük | ~110 mA | ~14 saat açık kalma |
-| Ekran yanarken | +~40 mA | |
-| Kapalı (derin uyku) | ~0,1 mA | bir yıldan fazla |
-
-Öğretmen cihazı derste açarsa ve cihaz dersten sonra kapanırsa, günde 4 ders saatiyle **yaklaşık 3 gün** gider. Unutulup açık kalırsa 30 dakika sonra kapanır.
+- **Açma ve kapama:** Ön duvardaki anahtar. Kartın güç ışığı kapaktaki delikten görünür.
+- **Şarj:** Ön duvardaki alttaki USB-C (TP4056) ile, telefon şarj aletiyle. Boş pil yaklaşık 1,5 saatte dolar; anahtar kapalıyken de şarj olur. Şarj ışığı kutunun içinde kalır, dışarıdan görünmez.
+- **Kurulum ve seri port:** Üstteki iki USB-C kartındır; UART (COM) portunu kullanın (`firmware/README.md`). Takmadan önce anahtarı kapatın: yükselticinin 5 V'u ile USB'nin 5 V'u birleşmesin.
+- **Pil süresi (hesap, ölçülmedi):** Yoklama ağı açıkken kart ~110 mA çeker; yükselticinin kaybıyla pilden ~175 mA çekilir. 1000 mAh ile **yaklaşık 5 saat**. Cihaz kendini kapatmaz; dersten sonra anahtarı kapatın.
 
 ## Kutu
 
-`kutu-tdisplay-s3.scad` (OpenSCAD) iki parçadır: gövde ve kapak.
+`kutu-devkitc-s3.scad` (OpenSCAD) iki parçadır: gövde ve kapak. Dış ölçü 79,7 × 66,3 × 22,5 mm.
 
 ```bash
-openscad -D 'parca="govde"' -o tdisplay-s3-govde.stl kutu-tdisplay-s3.scad
-openscad -D 'parca="kapak"' -o tdisplay-s3-kapak.stl kutu-tdisplay-s3.scad
-openscad -D 'parca="kontrol"' kutu-tdisplay-s3.scad   # kartın gerçek modeliyle yerleşim
+openscad -D 'parca="govde"' -o devkitc-s3-govde.stl kutu-devkitc-s3.scad
+openscad -D 'parca="kapak"' -o devkitc-s3-kapak.stl kutu-devkitc-s3.scad
+openscad -D 'parca="kontrol"' kutu-devkitc-s3.scad    # parçaların kutu modelleriyle yerleşim
+openscad -D 'parca="cakisma"' -o /tmp/c.stl kutu-devkitc-s3.scad   # boş çıkmalı
 ```
 
 - **Yerleşim:**
-  - Pil tabanda, kartın altında. Anten ucunun altında pil yok, çünkü metal pil anteni zayıflatır.
-  - Kart üstte, ekran kapaktaki pencereden görünür.
-  - DS3231 kartın yanında, pilin üstünde durur.
-- **Ölçülerin kaynağı:** LILYGO'nun 3B modeli (`ref/t-display-s3.stl`, MIT lisanslı) ve LILYGO'nun kendi kutusu. Ekran penceresi ve düğme yerleri oradan alındı.
-- **Düğmeler:** Kapaktaki iki esnek dil, altlarındaki iticiyle kartın düğmelerine basar.
-- **USB ucundaki duvar:** Dışta USB-C fişinin kalıbına 3 mm'lik cep var, fiş tam girsin diye. İçte pil fişine cep var: kartın pil soketi kart kenarına bakıyorsa fiş buraya taşar. İki cep USB'nin altında birleşir ve dışarıdan ~1 mm'lik ince bir yarık görünür.
-- **Ekranın çevresi:** Kapak ekran camının 0,2 mm üstünde durur. Pencerenin çevresine, kapağın altına 0,5 mm ince köpük şerit yapıştırın: kart sallanmasın, cam çizilmesin.
-- **Malzeme:** PETG önerilir; PLA güneşte kalan arabada yumuşar. Katman 0,2 mm, %20 doluluk, destek gerekmez.
-- **İlk baskı bir deneme baskısıdır.** Kartı oturtup USB-C'ye, düğmelere, reset deliğine ve ekran penceresine bakın. Kayıklık varsa dosyanın başındaki `İnce ayar` değerlerini düzeltin.
+  - Kart bir yanda, pinleri aşağıda. Pin plastiği iki rayın üstüne oturur, pinler rayların kanalına girer. Kartın montaj deliği olmadığı için kartı raylar, ön duvardaki USB penceresi ve kapağın modüle basan çıkıntısı tutar.
+  - TP4056 kartın altında, iki rayın arasında durur. USB-C'si kartın iki USB-C'sinin altındadır. Üç USB-C de ön duvarda.
+  - Pil öbür yanda tabanda, MT3608 köpük bantla pilin üstünde, DS3231 MT3608'in yanında. Anahtar ön duvarda, sığ bir cebin içinde; kazara itilmez, tırnakla itilir.
+  - Anten ucunun yanı boş: pil ve modüller antene yaklaşmaz.
+  - Kapakta kartın RGB ve güç ışıkları için iki delik var.
+- **Ölçülerin kaynağı:** Kart Espressif'in çiziminden (62,74 × 25,4 mm). TP4056, MT3608 ve pil satıcı ölçülerinden, ışıkların ve USB-C'lerin yeri fotoğraftan. **Basmadan önce kumpasla ölçün:** dosyanın başındaki `İnce ayar` bölümünde kartın boyu, pin plastiği ve pin boyu, pilin üç ölçüsü ve MT3608'in trimpotla yüksekliği var. Pil `pil` değerinden büyükse sığmaz.
+- **TP4056 ve MT3608'in pin başlıklarını sökün** ya da dibinden kesin. MT3608 pilin üstüne oturur; pin uçları pile batmasın diye altına köpük bant, pilin üstüne kapton bant yapıştırın.
+- **Kartın BOOT ve RST düğmeleri** kapalı kutuda erişilemez. Gerekirse kapağı açın.
+- **Malzeme:** PETG; PLA güneşte kalan arabada yumuşar. Katman 0,2 mm, %20 doluluk, destek gerekmez. Kapak üst yüzü tablaya gelecek şekilde basılır (STL öyle döndürülmüştür).
+- **İlk baskı bir deneme baskısıdır.** Parçaları oturtup USB-C'lere, anahtara ve ışık deliklerine bakın. Kayıklık varsa `İnce ayar` değerlerini düzeltin.
 
 **Montaj sırası**
 
-1. Pil kablosunu pile lehimleyin, kutuplara bakın (kırmızı +).
-2. DS3231'in soketini sökün. 4 kabloyu önce modüle, sonra kartın 3V3, GND, 18 ve 17 deliklerine lehimleyin (tablo yukarıda).
-3. Pili gövdenin tabanına bantlayın, fişini kartın arkasındaki sokete takın.
-4. Kartı yerleştirin: USB-C uçtaki deliğe girer, kartın USB ucu çıkıntıya oturur. Anten ucundan iki M2 × 6 vidayla tutturun.
-5. DS3231'i kartın yanına, pilin üstüne bantlayın.
-6. Düğmeye basıp ekrana ve `status` çıktısına bakın (aşağıda), sonra kapağı 4 vidayla kapatın.
+1. MT3608'i USB ile besleyip trimpotla çıkışı 5,0 V'a ayarlayın. Sonra iki modülün de pin başlıklarını sökün.
+2. Kabloları lehimleyin (tablolar yukarıda). Kartın 5V ve GND kablolarını kartı kutuya koymadan önce, J1'in USB ucundaki iki pine lehimleyin.
+3. Anahtarı ön duvardaki çerçeveye kolu dışarı bakacak şekilde itin, sıcak silikonla sabitleyin.
+4. TP4056'yı köpük bantla rayların arasına yapıştırın: USB-C'si alttaki pencereye girer, arka ucu dayanağa değer.
+5. Pili bölmeye, MT3608'i ve DS3231'i pilin üstüne bantlayın.
+6. Kartı yerleştirin: USB ucu önde, hafif eğik tutup USB-C'leri pencereye sokun, sonra anten ucunu indirin. Pinler rayların kanalına girer.
+7. Anahtarı açıp ışığa ve `status` çıktısına bakın (`rtc` satırı DS3231'i gösterir), sonra kapağı 4 vidayla kapatın.
 
 ## Firmware
 
-T-Display-S3'ün USB-C'si yongaya doğrudan bağlıdır. Firmware bu kart için ayrı derlenir:
-
 ```bash
 cd firmware
-pio run -e tdisplays3 -t upload
+pio run -e burda -t upload
 ```
 
-Kart ilk yüklemede görünmezse: BOOT düğmesini basılı tutup USB-C'yi takın, sonra yükleyin. Panelden USB ile kurulum (Cihazlar → Cihaz ekle) aynı çalışır; cihaz açık olmalı.
-
-`status` çıktısında şu satırlara bakın:
-
-- `rtc`: DS3231 görülüyor mu, saati tutuyor mu.
-- `pil`: gerilim ve yaklaşık yüzde. USB takılıyken pil ölçülemez.
-- `uyku`: ne zaman kapanacağı.
+Kartı UART (COM) portundan bağlayın, anahtar kapalı olsun. Panelden USB ile kurulum (Cihazlar → Cihaz ekle) aynı porttan çalışır.
 
 ## Güvenlik
 
 - Yalnızca koruma devreli LiPo kullanın. Şişmiş, ezilmiş ya da delinmiş pili kullanmayın.
-- Pili kutuya sıkıştırmayın; bölme 0,4 mm paylıdır.
-- Lehim yaparken pil kartta takılı olmasın.
+- Pili kutuya sıkıştırmayın; pil bölmesi her yanda 0,5 mm paylıdır.
+- Lehim yaparken pil bağlı olmasın.
 
-## Alternatif: LILYGO T7-S3 (yurt dışından)
+## Eski tasarımlar
 
-Ekransız, daha ucuz kart: LILYGO'nun sitesinden (lilygo.cc) yaklaşık 8 dolar.
-
-- Kartta gerçek bir güç düğmesi (kaydırmalı) ve LiPo şarjı var.
-- Pil 2500 mAh 104050 olur, birkaç gün gider.
-- Saat modülü GPIO8/9'a bağlanır.
-- Firmware `env:t7s3`. Kutu `kutu-t7s3.scad` (`t7s3-govde.stl`, `t7s3-kapak.stl`), 87,6 × 54,6 × 17,8 mm.
-- Kartın yeşil ışığı (GPIO17) durumu gösterir: hazırken 3 sn'de bir, değilse saniyede iki kez, pil azsa çift yanar.
+LILYGO T-Display-S3 ve T7-S3 kartlarıyla yapılan tasarımlar (kutular, ekran sürücüsü, firmware ortamları) 2026-12-18'de kaldırıldı. Git geçmişinde 3583655 commit'inde duruyorlar.

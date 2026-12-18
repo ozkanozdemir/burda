@@ -3,7 +3,6 @@
 #include <WiFi.h>
 #include <esp_sleep.h>
 
-#include "screen.h"
 #include "settings.h"
 #include "timekeep.h"
 #include "token.h"
@@ -51,7 +50,7 @@ bool buttonDown() {
 #endif
 }
 
-// Kısa basış ekranı açar; 2 sn basılı tutmak kapatır.
+// Basış uykuyu erteler; 2 sn basılı tutmak kapatır.
 void buttons(uint32_t now) {
 #if defined(BURDA_BUTTON_A)
   static uint32_t downAt = 0;
@@ -61,7 +60,6 @@ void buttons(uint32_t now) {
       downAt = now;
       held = false;
       touch();
-      screen::wake();
     } else if (!held && now - downAt >= kHoldMs) {
       held = true;
       off("düğmeyle kapatıldı");
@@ -74,7 +72,7 @@ void buttons(uint32_t now) {
 #endif
 }
 
-// LED (T7-S3): hazırken 3 sn'de bir kısa yanar; değilse yarım saniyede bir; pil azsa çift yanar.
+// Durum ışığı: hazırken 3 sn'de bir kısa yanar; değilse yarım saniyede bir; pil azsa çift yanar.
 void led(uint32_t now) {
 #ifdef BURDA_LED_PIN
   bool ready = timekeep::valid() && token::hasKey();
@@ -93,7 +91,7 @@ void begin() {
 #ifdef BURDA_POWER_EN_PIN
   pinMode(BURDA_POWER_EN_PIN, OUTPUT);
   digitalWrite(BURDA_POWER_EN_PIN, HIGH);
-  delay(20);  // pil ölçümü ve ekran gücü otursun
+  delay(20);  // pil ölçümünün gücü otursun
 #endif
 #ifdef BURDA_LED_PIN
   pinMode(BURDA_LED_PIN, OUTPUT);
@@ -114,11 +112,8 @@ void off(const char *why) {
 #if defined(BURDA_BUTTON_A)
   Serial.printf("[güç] kapanıyor: %s. Açmak için düğmeye basın.\n", why);
 #else
-  Serial.printf("[güç] uyku: %s. Uyandırmak için güç düğmesini kapatıp açın.\n", why);
+  Serial.printf("[güç] uyku: %s. Uyandırmak için gücü kesip yeniden verin.\n", why);
 #endif
-  screen::message("Kapanıyor", why);
-  delay(1200);
-  screen::off();
 #ifdef BURDA_LED_PIN
   digitalWrite(BURDA_LED_PIN, LOW);
 #endif
