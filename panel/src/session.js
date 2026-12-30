@@ -16,6 +16,7 @@ const LABELS = {
 
 export const session = reactive({
   ready: false,
+  failed: false, // oturum okunamadı (internet yok)
   user: null,
   claims: {},
   inst: null, // kurum kimliği
@@ -34,6 +35,10 @@ export const session = reactive({
   get name() {
     return this.member?.name || this.user?.displayName || this.user?.email || '';
   },
+  /** Yalnız danışman: ders ve oturum sorguları ona açık değildir, danışman sayfası da henüz yok. */
+  get onlyAdvisor() {
+    return this.roles.length > 0 && this.roles.every((r) => r === 'advisor');
+  },
   /** Kurumdaki her şeyi yönetir (kurallardaki instAdmin). */
   get instAdmin() {
     return this.claims.admin === true || this.roles.includes('inst_admin');
@@ -41,6 +46,7 @@ export const session = reactive({
 });
 
 let first;
+/** İlk oturum bilgisi gelince çözülür; internet yokken bekler, App.vue bu arada "Tekrar dene" gösterir. */
 export const sessionReady = new Promise((r) => (first = r));
 
 async function load(user) {
@@ -60,7 +66,14 @@ async function load(user) {
   first();
 }
 
-onIdTokenChanged(auth, (user) => load(user));
+const start = (user) =>
+  load(user).then(
+    () => (session.failed = false),
+    () => (session.failed = !session.ready),
+  );
+onIdTokenChanged(auth, start);
+export const retrySession = () => start(auth.currentUser);
+addEventListener('online', () => session.failed && retrySession());
 
 /** Tokeni tazeleyip claim'leri yeniden okur (ilk girişte setClaims'in yazdıkları için). */
 export async function reload() {
@@ -70,3 +83,6 @@ export async function reload() {
 }
 
 export const logout = () => signOut(auth);
+
+/** Girişten sonra açılacak sayfa (?r=): yalnız panelin kendi yolu, "//baska.site" değil. */
+export const startPage = (r) => (typeof r === 'string' && /^\/(?![/\\])/.test(r) && !r.startsWith('/giris') ? r : '/');

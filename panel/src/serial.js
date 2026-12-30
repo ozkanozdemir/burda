@@ -82,18 +82,24 @@ export class DeviceLink {
 
   /** Komutu gönderir, cevapta `re` görünene (ya da süre dolana) kadar bekler; komuttan sonraki çıktıyı döner. */
   async command(cmd, re, ms = 4000) {
+    const gone = () => Object.assign(new Error('Kart bağlantısı koptu.'), { reason: 'serial-closed' });
+    if (this.closed) throw gone();
     const from = this.out.length;
-    await this.writer.write(`${cmd}\n`);
+    await this.writer.write(`${cmd}\n`).catch(() => Promise.reject(gone()));
     return new Promise((resolve, reject) => {
       const check = () => {
         const text = this.out.slice(from);
         if (re.test(text)) {
           done();
           // Satırın geri kalanı da gelsin.
-          setTimeout(() => resolve(this.out.slice(from)), 150);
+          setTimeout(() => {
+            const reply = this.out.slice(from);
+            this.out = ''; // anahtar satırı bellekte kalmasın
+            resolve(reply);
+          }, 150);
         } else if (this.closed) {
           done();
-          reject(Object.assign(new Error('Kart bağlantısı koptu.'), { reason: 'serial-closed' }));
+          reject(gone());
         }
       };
       const timer = setTimeout(() => {
@@ -114,13 +120,11 @@ export class DeviceLink {
   }
 
   async close() {
-    try {
-      await this.reader?.cancel();
-      await this.writer.close();
-      await this.pipe;
-      await this.port.close();
-    } catch {
-      // zaten kapalı
-    }
+    // Kablo çıkmışsa ilk adımlar hata verir; port yine de kapatılır, yoksa aynı kart yeniden açılamaz.
+    await this.reader?.cancel().catch(() => {});
+    await this.writer.close().catch(() => {});
+    await this.pipe;
+    await this.reading; // port, akışları bırakılmadan kapanmaz
+    await this.port.close().catch(() => {});
   }
 }

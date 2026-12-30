@@ -1,19 +1,33 @@
 # burda panel
 
-Vue 3 + Vite + Firebase JS SDK (PROJE.md §3.5, Faz 3). Görünüm `design/index.html` ve `DESIGN.md`'den gelir; stiller `src/design.css`'te (tasarımın panel bölümlerinden kopya), sayfa düzeni `src/app.css`'te.
+Vue 3 + Vite + Firebase JS SDK (PROJE.md §3.5, Faz 3). Görünüm ve sözler `DESIGN.md`'den gelir.
 
-## Ne var (ilk dilim)
+## Ne var
 
 | Ekran | Ne yapar |
 |---|---|
-| Giriş | E-posta ve şifre, Google. Öğrenci ve cihaz hesabı "panel yetkisi yok" görür. |
-| Bugün | Bugünkü dersler, açık dersin canlı yoklaması (sayaç, Burda / Yolda / Henüz yok, canlı akış, henüz görünmeyenler), *Listede yok* kaydında **Derse ekle**. |
-| Oturum (yoklama listesi) | Bütün liste ve durum süzgeci, elle düzeltme (durum, gerekçe, not; `edits` izi), Derse ekle, CSV. Öğretmen bitişten sonra `editWindowDays` gün düzeltir. |
-| Dersler | Ders listesi; ayrıntıda öğrenci, ortalama devam, oturumlar ve öğrenci listesi. |
+| Giriş | E-posta ve şifre, Google. Öğrenci ve cihaz hesabı panele giremez. |
+| Bugün | Bugünkü dersler, açık dersin canlı yoklaması, Senden beklenen (istekler, *Derse ekle*), kaydı olmayanlar, son gelenler. |
+| Yoklama listesi | Arama, durum süzgeci, elle düzeltme (durum, gerekçe, not; `edits` izi), CSV. Öğretmen bitişten sonra `editWindowDays` gün düzeltir. |
+| Etkinlikler | Haftalık takvim ve liste; telafi ekleme, tek oturumu taşıma ve iptal (`editEvent`). |
+| Dersler | Ortalama devam, oturumlar, öğrenciler; ders ekleme ve düzenleme; öğrenci listesi yapıştırma ya da CSV. |
+| Cihazlar | Cihazların son bilinen hâli, USB ile kurulum (Web Serial: Chrome, Edge), anahtar yenileme, devre dışı bırakma. Kurum yöneticisi. |
+| Ayarlar | Yoklama kuralları, kullanıcılar ve roller, bölümler, dönemler ve tatiller, sınıflar, cihaz ağı. Kurum yöneticisi. |
 
-Sorgular rolle süzülür (`src/data.js`): kurum yöneticisi her şeyi, öğretmen `instructorUids`'inde olduğu dersleri, bölüm yöneticisi bölümlerinin derslerini görür. Kurallar bunu şart koşar.
+Henüz yok: danışmanın öğrenci sayfası, Devam çizelgesi, Kurumlar (admin), OBS bağlantısı.
 
-Henüz yok: Etkinlikler takvimi, ders ve oturum düzenleme, liste ekleme (CSV), Sınıflar, Devam çizelgesi, Cihazlar, Ayarlar, Kurumlar.
+## Kod
+
+| Dosya | İçinde |
+|---|---|
+| `src/data.js` | Firestore sorguları ve yazımları. Sorgular rolle süzülür, kurallar bunu şart koşar. |
+| `src/attendance.js` | Yoklamanın kuralları ve sözleri; uygulamadaki `lib/staff/data.dart` ile aynı. Biri değişince öteki de değişir. |
+| `src/roster.js` | Yapıştırılan listenin çözümlenmesi ve fark hesabı. |
+| `src/requests.js` | İstek kapatma ve geri alma, derse ekleme, düzeltme süresi. |
+| `src/ui.js` | Saat, bağlantı, kısa bildirim (`toast`), onay (`ask`). `alert` ve `confirm` kullanılmaz. |
+| `src/design.css` | Değişkenler, kabuk ve ortak bileşenler. Ekrana özel stil o ekranın `<style scoped>` bölümündedir. |
+
+Testler: `npm test` (Node'un kendi test koşucusu, ek paket yok).
 
 ## Emulator'de çalıştırma
 
@@ -51,4 +65,4 @@ Yayın: Firebase Hosting, `https://burda-yoklama.web.app` (web uygulaması "burd
 firebase deploy --only hosting
 ```
 
-`predeploy` önce `npm run build` çalıştırır. Hosting ayarı `panel/firebase.json`'da; Firestore ve fonksiyonlar `firebase/`'den ayrı yayınlanır.
+`predeploy` önce `npm run build` çalıştırır. Hosting ayarı `panel/firebase.json`'da: yalnız yazı tipleri uzun süre önbellekte kalır, JS ve CSS her açılışta sunucuya sorulur (eski sürüme dönülünce bozuk parça kalmasın); Firestore ve fonksiyonlar `firebase/`'den ayrı yayınlanır.

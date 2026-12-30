@@ -1,5 +1,5 @@
 <script setup>
-// Satır içi SVG sprite'tan ikon (index.html, design/index.html'den).
+// Satır içi SVG sprite'tan ikon (index.html).
 defineProps({ name: { type: String, required: true }, small: Boolean });
 </script>
 

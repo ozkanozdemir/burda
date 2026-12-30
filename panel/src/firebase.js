@@ -15,6 +15,7 @@ if (!config) throw new Error('VITE_FIREBASE_CONFIG yok: .env.production.local do
 
 export const app = initializeApp(config);
 export const auth = getAuth(app);
+auth.languageCode = 'tr'; // şifre belirleme e-postası Türkçe gider
 export const db = getFirestore(app);
 export const functions = getFunctions(app, 'europe-west3');
 
@@ -30,6 +31,7 @@ export const call = async (name, data) => {
   try {
     return (await httpsCallable(functions, name)(data)).data;
   } catch (e) {
+    if (e.code === 'functions/internal' && /\[0\]$/.test(e.message)) e.code = 'functions/unavailable'; // istek sunucuya hiç varmadı
     e.reason = e.details?.reason ?? e.message;
     throw e;
   }
