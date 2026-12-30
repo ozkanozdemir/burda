@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../staff/data.dart' show Doc, ms;
+import '../staff/data.dart' show ms;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'courses.dart' show openCourse;
+import 'data.dart';
 import 'notices.dart';
+import 'parts.dart';
+import 'phones.dart';
+import 'tally.dart';
 
-// Bildirimler (design/index.html 6b): "Bugün" ve "Daha önce" grupları; okunmamışın saati mavi, önünde nokta.
-// Yaklaşan ders hatırlatması liste açıkken hesaplanır, okunmamışa sayılmaz.
+// Bildirimler: gün gün, yeniden eskiye. Panele geçen kayıtlar gün başına tek satırda toplanır; düzeltme, iptal, telafi,
+// sınır ve telefon tek tek durur ve dokununca ilgili ders ya da Telefonlarım açılır.
 
 class NoticesScreen extends StatefulWidget {
   const NoticesScreen({super.key});
@@ -15,157 +20,194 @@ class NoticesScreen extends StatefulWidget {
 }
 
 class _NoticesScreenState extends State<NoticesScreen> {
-  final c = NoticeCenter.instance;
-  late final int _prevSeen = c.seenAt;
+  final _center = NoticeCenter.instance;
 
-  @override
-  void initState() {
-    super.initState();
-    c.ensure();
-    // Açılınca okundu sayılır; bu açılışta yeniler yine vurgulu görünür.
-    WidgetsBinding.instance.addPostFrameCallback((_) => c.markSeen());
+  /// Bu açılışta yeni olanlar: liste açılınca okundu sayılır ama noktaları ekran kapanana kadar durur.
+  final _fresh = <int>{};
+
+  void _see() {
+    final news = _center.items.where(_center.isNew);
+    if (_center.data == null || news.isEmpty) return;
+    _fresh.addAll(news.map((n) => n.at));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _center.markSeen());
   }
 
-  /// Bugün, bir saat içinde başlayacak ders (iptal edilmemiş, kaydı yok).
-  Notice? _reminder() {
-    final d = c.data;
-    if (d == null) return null;
+  /// Bir saat içinde başlayacak ders; okunmamışa sayılmaz, liste açıkken hesaplanır.
+  Notice? _reminder(MyData d) {
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final e in d.events) {
       final start = ms(e['startAt']);
-      final skip =
-          e['status'] == 'cancelled' ||
+      if (e['status'] == 'cancelled' ||
           start < now ||
           start > now + 3600000 ||
-          d.attendance.containsKey(e['id']);
-      if (skip) continue;
-      final min = ((start - now) / 60000).ceil();
+          d.attendance.containsKey(e['id'])) {
+        continue;
+      }
       final open = start - ((e['openBeforeMin'] as num?) ?? 10).toInt() * 60000;
-      final room = e['roomId'] == null ? '' : ' · ${e['roomId']}';
+      final id = e['courseId'] as String;
       return Notice(
-        'Ders $min dakika sonra',
-        '${_courseName(d.courses, e)}$room. Yoklama ${hm(open)}\'de açılır.',
+        'Sıradaki dersin ${hm(start)}',
+        [
+          d.nameOf(id),
+          if (e['roomId'] != null) '${e['roomId']}',
+          if (open > now) 'yoklama açılışı ${hm(open)}',
+        ].join(' · '),
         now,
         'clock',
         NoticeTone.brand,
+        courseId: id,
       );
     }
     return null;
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: AppScreen(
-      plain: true,
-      child: ListenableBuilder(
-        listenable: c,
-        builder: (context, _) {
-          final r = _reminder();
-          final all = [?r, ...c.items];
-          final today = DateTime.now();
-          final start = DateTime(
-            today.year,
-            today.month,
-            today.day,
-          ).millisecondsSinceEpoch;
-          final todays = all.where((n) => n.at >= start).toList();
-          final before = all.where((n) => n.at < start).toList();
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 40),
-            children: [
-              Row(
-                children: [
-                  RoundButton(
-                    'back',
-                    label: 'Geri',
-                    onTap: () => Navigator.pop(context),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Bildirimler',
-                      textAlign: TextAlign.center,
-                      style: t(17, w: FontWeight.w800),
+  Widget build(BuildContext context) => MyDataBuilder(
+    builder: (context, d, _) {
+      _see();
+      return AppPage(
+        children: [
+          const BackRow(),
+          const Lead('Bildirimler', ''),
+          ...dataStates(
+            d,
+            title: 'Bildirimlerin yüklenemedi',
+            skeleton: [Skeleton.rows(5)],
+            body: _body,
+          ),
+        ],
+      );
+    },
+  );
+
+  List<Widget> _body(MyData d) {
+    final days = <DateTime, List<Notice>>{};
+    for (final n in [?_reminder(d), ..._center.items]) {
+      final t = DateTime.fromMillisecondsSinceEpoch(n.at);
+      days.putIfAbsent(DateTime(t.year, t.month, t.day), () => []).add(n);
+    }
+    if (days.isEmpty) {
+      return const [
+        StateCard(
+          title: 'Henüz bildirim yok',
+          text:
+              'Kaydın düzeltilince, dersin iptal olunca, telafi eklenince ya da devamsızlık hakkın azalınca burada görürsün.',
+          icon: 'bell',
+        ),
+      ];
+    }
+    return [
+      for (final MapEntry(key: day, value: list) in days.entries)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Text(relDay(day), style: T.label),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ListCard(
+              indent: 66,
+              children: [
+                for (final n in list)
+                  if (n.tone != NoticeTone.ok)
+                    _NoticeRow(
+                      n,
+                      fresh: _fresh.contains(n.at),
+                      time:
+                          relDay(day) == 'Bugün' && n.tone != NoticeTone.brand,
                     ),
-                  ),
-                  const SizedBox(width: 44),
-                ],
-              ),
-              const SizedBox(height: 18),
-              if (c.data == null)
-                const Padding(
-                  padding: EdgeInsets.all(30),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (all.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 30),
-                  child: Text(
-                    'Henüz bildirim yok. Kaydın panele geçince, yoklaman düzeltilince ya da dersin değişince burada görünür.',
-                    style: t(14, c: C.muted),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              if (todays.isNotEmpty) ...[
-                _group('Bugün'),
-                for (final n in todays) _row(n, today: true),
+                if (list.where((n) => n.tone == NoticeTone.ok).toList()
+                    case final ok when ok.isNotEmpty)
+                  _NoticeRow(_together(ok)),
               ],
-              if (before.isNotEmpty) ...[
-                _group('Daha önce'),
-                for (final n in before) _row(n, today: false),
-              ],
-              const SizedBox(height: 16),
-              Text(
-                'Bildirimler uygulamayı açınca görünür; telefona bildirim gönderimi sonraki aşamada.',
-                style: t(12.5, c: C.muted),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          );
-        },
-      ),
-    ),
-  );
+            ),
+          ],
+        ),
+    ];
+  }
 
-  Widget _group(String s) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-    child: Text(
-      s,
-      style: t(13, w: FontWeight.w800, c: C.muted),
-    ),
-  );
+  /// Günün panele geçen kayıtları tek satırda; hepsi aynı derstense satır o dersi açar.
+  static Notice _together(List<Notice> ok) {
+    final names = {for (final n in ok.reversed) n.short ?? n.body};
+    final ids = {for (final n in ok) n.courseId};
+    return Notice(
+      ok.length == 1 ? 'Kaydın panelde' : '${ok.length} kaydın panelde',
+      names.join(', '),
+      ok.first.at,
+      'check',
+      NoticeTone.ok,
+      courseId: ids.length == 1 ? ids.first : null,
+    );
+  }
+}
 
-  Widget _row(Notice n, {required bool today}) {
-    final unread = n.at > _prevSeen && n.tone != NoticeTone.brand;
+class _NoticeRow extends StatelessWidget {
+  const _NoticeRow(this.n, {this.fresh = false, this.time = false});
+  final Notice n;
+  final bool fresh;
+
+  /// Saat yalnızca bugünkü satırda yazılır; eskilerde gün yeter.
+  final bool time;
+
+  @override
+  Widget build(BuildContext context) {
     final (bg, fg) = switch (n.tone) {
       NoticeTone.ok => (C.ok, C.ink),
       NoticeTone.brand => (C.brandS, C.brandD),
       NoticeTone.bad => (C.badS, C.bad),
       NoticeTone.soft => (C.soft, C.ink2),
     };
-    final d = DateTime.fromMillisecondsSinceEpoch(n.at);
-    final days = DateTime.now().difference(d).inDays;
-    final time = today
-        ? hm(n.at)
-        : days < 6
-        ? const ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][d.weekday - 1]
-        : dayMonth(d);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: shadow,
-      ),
+    final open = n.courseId != null
+        ? () => openCourse(context, n.courseId!)
+        : n.phone
+        ? () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const PhonesScreen()))
+        : null;
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: BIcon(n.icon, size: 17, color: fg),
+          SizedBox.square(
+            dimension: 40,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Panele geçen kayıt olağandır: işareti küçük durur, önemli olanlar öne çıkar.
+                n.tone == NoticeTone.ok
+                    ? IconDisc(
+                        n.icon,
+                        size: 28,
+                        icon: 15,
+                        bg: bg,
+                        fg: fg,
+                        stroke: 2.8,
+                      )
+                    : IconDisc(n.icon, size: 40, icon: 19, bg: bg, fg: fg),
+                if (fresh)
+                  Positioned(
+                    top: -1,
+                    right: -1,
+                    child: Semantics(
+                      label: 'Yeni',
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: C.brand,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2.5),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -173,47 +215,36 @@ class _NoticesScreenState extends State<NoticesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(n.title, style: t(14, w: FontWeight.w800)),
-                    ),
-                    if (unread)
-                      Container(
-                        width: 7,
-                        height: 7,
-                        margin: const EdgeInsets.only(right: 6),
-                        decoration: const BoxDecoration(
-                          color: C.brand,
-                          shape: BoxShape.circle,
+                    Expanded(child: Text(n.title, style: T.item)),
+                    if (time)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8, top: 1),
+                        child: Text(
+                          hm(n.at),
+                          style: T.meta.on(fresh ? C.brandD : C.muted),
                         ),
                       ),
-                    Text(
-                      time,
-                      style: t(
-                        12,
-                        w: FontWeight.w700,
-                        c: unread ? C.brandD : C.muted,
-                        num: true,
-                      ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(n.body, style: t(12.5, c: C.ink2)),
+                Text(n.short ?? n.body, style: T.meta),
               ],
             ),
           ),
+          if (open != null)
+            const Padding(
+              padding: EdgeInsets.only(left: 8),
+              child: SizedBox(
+                height: 40,
+                child: BIcon('chev', size: 18, color: C.ctl),
+              ),
+            ),
         ],
       ),
     );
+    if (open == null) return MergeSemantics(child: row);
+    return Tappable(radius: R.row, scale: 1, onTap: open, child: row);
   }
-}
-
-String _courseName(List<Doc> courses, Doc e) {
-  for (final c in courses) {
-    if (c['id'] == e['courseId']) {
-      return '${(c['course'] as Doc?)?['name'] ?? c['id']}';
-    }
-  }
-  return '${e['title'] ?? ''}'.split(' · ').first;
 }

@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
-import '../backend.dart' show institution;
+import '../backend.dart' show db, institution, user;
 import '../session.dart';
+import '../ui/widgets.dart' show trLower;
 
 // Öğretmen ekranlarının verisi: web panelinin src/data.js ve src/format.js'iyle aynı sorgular ve kurallar.
 // Kurallar listeyi ancak sorgu yetkiyi kanıtlıyorsa verir: kurum yöneticisi her şeyi, öğretmen instructorUids'inde
@@ -12,12 +13,17 @@ import '../session.dart';
 
 typedef Doc = Map<String, dynamic>;
 
-FirebaseFirestore get _db => FirebaseFirestore.instance;
+FirebaseFirestore get _db => db;
 DocumentReference<Doc> get _inst =>
     _db.collection('institutions').doc(institution);
-String get _uid => FirebaseAuth.instance.currentUser!.uid;
+String get _uid => user!.uid;
 
-Doc _doc(DocumentSnapshot<Doc> d) => {'id': d.id, ...?d.data()};
+/// Belge ve kimliği. `_pending`: telefonda yazıldı, sunucu henüz onaylamadı (internet yok).
+Doc _doc(DocumentSnapshot<Doc> d) => {
+  'id': d.id,
+  ...?d.data(),
+  if (d.metadata.hasPendingWrites) '_pending': true,
+};
 
 bool get _instAdmin =>
     Session.instance.claims['admin'] == true ||
@@ -42,25 +48,40 @@ List<Query<Doc>> _scoped(String name, Query<Doc> Function(Query<Doc>) extra) {
   return qs;
 }
 
-/// Birden çok sorguyu dinler; birleşik ve sıralı liste akar.
-Stream<List<Doc>> _watchMany(List<Query<Doc>> qs, int Function(Doc, Doc) sort) {
+/// Birden çok sorguyu dinler; birleşik ve sıralı liste akar. [sure]: internet yokken kopyası olmayan sorgu boş döner;
+/// "ders yok" demek yalan olmasın diye 4 sn sunucu beklenir, cevap gelmezse hata akar (internet gelince liste).
+Stream<List<Doc>> _watchMany(
+  List<Query<Doc>> qs,
+  int Function(Doc, Doc) sort, {
+  bool sure = false,
+}) {
   if (qs.isEmpty) return Stream.value(const []);
   late final StreamController<List<Doc>> c;
   final parts = List<Map<String, Doc>>.generate(qs.length, (_) => {});
   final subs = <StreamSubscription>[];
+  Timer? unsure;
   c = StreamController<List<Doc>>(
     onListen: () {
       for (var i = 0; i < qs.length; i++) {
         subs.add(
-          qs[i].snapshots().listen((s) {
+          qs[i].snapshots(includeMetadataChanges: sure).listen((s) {
             parts[i] = {for (final d in s.docs) d.id: _doc(d)};
             final all = <String, Doc>{for (final p in parts) ...p};
+            unsure?.cancel();
+            if (sure && all.isEmpty && s.metadata.isFromCache) {
+              unsure = Timer(
+                const Duration(seconds: 4),
+                () => c.addError(TimeoutException('internet yok')),
+              );
+              return;
+            }
             c.add(all.values.toList()..sort(sort));
           }, onError: c.addError),
         );
       }
     },
     onCancel: () async {
+      unsure?.cancel();
       for (final s in subs) {
         await s.cancel();
       }
@@ -71,6 +92,20 @@ Stream<List<Doc>> _watchMany(List<Query<Doc>> qs, int Function(Doc, Doc) sort) {
 
 int ms(Object? t) =>
     t is Timestamp ? t.millisecondsSinceEpoch : (t is int ? t : 0);
+
+/// Türk alfabesine göre karşılaştırma: Can, Çağrı, Işık, İrem, Ömer, Zeynep.
+int trCompare(String a, String b) {
+  const abc = 'abcçdefgğhıijklmnoöpqrsştuüvwxyz';
+  final x = trLower(a), y = trLower(b);
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    if (x[i] == y[i]) continue;
+    final p = abc.indexOf(x[i]), q = abc.indexOf(y[i]);
+    if (p < 0 || q < 0) return x.codeUnitAt(i) - y.codeUnitAt(i);
+    return p - q;
+  }
+  return x.length - y.length;
+}
+
 int _byStart(Doc a, Doc b) => ms(a['startAt']) - ms(b['startAt']);
 
 Stream<List<Doc>> watchEventsBetween(int from, int to) => _watchMany(
@@ -84,6 +119,7 @@ Stream<List<Doc>> watchEventsBetween(int from, int to) => _watchMany(
         .where('startAt', isLessThan: Timestamp.fromMillisecondsSinceEpoch(to)),
   ),
   _byStart,
+  sure: true,
 );
 
 Stream<List<Doc>> watchCourses() => _watchMany(
@@ -107,7 +143,7 @@ Stream<List<Doc>> watchAttendance(String eventId) => _inst
     .collection('events')
     .doc(eventId)
     .collection('attendance')
-    .snapshots()
+    .snapshots(includeMetadataChanges: true)
     .map((s) => s.docs.map(_doc).toList());
 
 /// Cihazın makbuz kaydı (cihaz internete çıkınca yüklenir): Yolda sayısı için. Okunamazsa boş.
@@ -186,6 +222,15 @@ Future<void> correct(
       .doc(event['id'] as String)
       .collection('attendance')
       .doc(sid);
+  // Kutu açıkken öğrencinin makbuzu gelmiş olabilir: var olan kaydın üstüne yenisi yazılmaz (kurallar reddeder).
+  if (att == null) {
+    try {
+      att = (await ref.get(const GetOptions(source: Source.cache))).data();
+      if (att != null) from = classify(att, event, true)?.name;
+    } catch (_) {
+      // telefonda kopyası yok: kayıt da yok
+    }
+  }
   final b = _db.batch();
   final n = (note ?? '').trim().isEmpty ? null : note!.trim();
   final fields = {
@@ -351,7 +396,18 @@ class EventRow {
   final String? kind;
   final Status? status;
   final int? at;
+
+  /// Telefonda yazıldı, sunucu henüz onaylamadı.
+  bool get pending => att?['_pending'] == true;
+
+  /// Öğretmenin elle işlediği kayıt (düzeltme ya da makbuzsuz kayıt).
+  bool get manual => att?['reason'] != null || att?['source'] == 'manual';
 }
+
+/// Kimliği `n-<numara>` olan öğrencinin numarası (listede numarası yoksa).
+String _noOf(String sid) => sid.startsWith('n-') ? sid.substring(2) : '';
+
+const noName = 'Adı yok';
 
 class EventView {
   EventView(
@@ -360,12 +416,20 @@ class EventView {
     this.enrollments,
     this.issued, [
     this.requests = const [],
+    this.offlineSince,
   ]);
+
+  /// İnternet yok: sayılar bu andan beri tazelenmiyor (ms). Canlıysa null.
+  final int? offlineSince;
   final Doc event;
   final List<Doc> attendance;
   final List<Doc> enrollments;
   final List<String> issued;
   final List<Doc> requests;
+
+  /// Yoklama alınmış sayılır mı: cihaz yüklü ya da en az bir kayıt var. Sunucu da kapanışta böyle sayar (summarize.ts
+  /// untaken); ders bitişten en geç 10 dakika sonra kapanır, o ana kadar ekranlar ayrı söz söylemesin.
+  bool get held => taken(event) || attendance.isNotEmpty;
 
   late final List<EventRow> rows = () {
     final roster = {
@@ -378,10 +442,12 @@ class EventView {
         EventRow(
           sid: sid,
           att: byAtt[sid],
-          name: '${byEnr[sid]?['name'] ?? byAtt[sid]?['name'] ?? sid}',
-          no: '${byEnr[sid]?['no'] ?? byAtt[sid]?['no'] ?? ''}',
+          name: '${byEnr[sid]?['name'] ?? byAtt[sid]?['name'] ?? noName}',
+          no: '${byEnr[sid]?['no'] ?? byAtt[sid]?['no'] ?? _noOf(sid)}',
           kind: byEnr[sid]?['kind'] as String?,
-          status: classify(byAtt[sid], event, roster.contains(sid)),
+          status: byAtt[sid] == null
+              ? (held && roster.contains(sid) ? Status.absent : null)
+              : classify(byAtt[sid], event, roster.contains(sid)),
           at: byAtt[sid]?['deviceTime'] != null
               ? ms(byAtt[sid]!['deviceTime'])
               : (byAtt[sid]?['editedAt'] != null
@@ -391,12 +457,22 @@ class EventView {
     ];
   }();
 
-  int get roster => (event['roster'] as List? ?? const []).length;
+  /// Oturumun listesi ve ders sürerken derse eklenenler: sunucu başlamış oturumun listesini yenilemez.
+  int get roster => rows.length - unlisted.length;
   int count(Status s) => rows.where((r) => r.status == s).length;
   int get came => count(Status.present) + count(Status.late);
-  int get manual => rows
-      .where((r) => r.att?['reason'] != null || r.att?['source'] == 'manual')
-      .length;
+  int get manual => rows.where((r) => r.manual).length;
+  int get excused => count(Status.excused);
+
+  /// Listede olup burada görünmeyenler (kaydı yok ya da elle "Gelmedi"), ada göre.
+  late final List<EventRow> unseen =
+      rows.where((r) => r.status == null || r.status == Status.absent).toList()
+        ..sort((a, b) => trCompare(a.name, b.name));
+
+  /// Kaydı alınan ama ders listesinde olmayanlar; "Derse ekle" bekler.
+  late final List<EventRow> unlisted = rows
+      .where((r) => r.status == Status.unlisted)
+      .toList();
 
   /// Öğretmene bildir istekleri: açıklar önce, sonra kapananlar; aynı grupta eskisi üstte.
   late final List<RequestRow> requestRows = () {
@@ -407,7 +483,6 @@ class EventView {
           : (a.at ?? 1 << 52) - (b.at ?? 1 << 52),
     );
   }();
-  int get openRequests => requestRows.where((q) => q.open).length;
   Doc? openRequestOf(String sid) {
     for (final q in requestRows) {
       if (q.sid == sid && q.open) return q.req;
@@ -415,13 +490,19 @@ class EventView {
     return null;
   }
 
-  /// Yolda: cihaz makbuz verdi (issued), telefon henüz göndermedi.
+  /// Yolda: cihaz makbuz verdi (issued), telefon henüz göndermedi. Kimin olduğu bilinmez; kaydı olmayanlardan çok
+  /// olamaz. Makbuz 48 saat geçerlidir (functions/src/checkin.ts), sonrasında artık gelmez.
   int get waiting {
+    final ttl = ms(event['endAt']) + 48 * 3600000;
+    if (DateTime.now().millisecondsSinceEpoch > ttl) return 0;
     final sent = attendance
         .map((a) => a['phoneKeyId'])
         .whereType<String>()
         .toSet();
-    return issued.where((k) => !sent.contains(k)).length;
+    return min(
+      issued.where((k) => !sent.contains(k)).length,
+      unseen.where((r) => r.att == null).length,
+    );
   }
 }
 
@@ -433,13 +514,13 @@ class RequestRow {
   String get sid => req['id'] as String;
   bool get open => req['status'] == 'open';
 
-  /// Ad listeden; listede yoksa numara (öğrenci belgesinin kimliği `n-<numara>`).
-  String get name =>
-      row?.name ?? (sid.startsWith('n-') ? sid.substring(2) : sid);
+  String get name => row?.name ?? noName;
+  String get no => row?.no ?? _noOf(sid);
   int? get at => req['createdAt'] == null ? null : ms(req['createdAt']);
 }
 
-/// Oturumu, kayıtlarını, dersin listesini ve makbuz kaydını birlikte dinler.
+/// Oturumu, kayıtlarını, dersin listesini ve makbuz kaydını birlikte dinler. Hepsinin ilk cevabı (ya da hatası)
+/// gelmeden yaymaz: yarım veriyle "0 / 14" ya da adsız satır görünmesin. null: oturum silinmiş.
 Stream<EventView?> watchEventView(String id) {
   late final StreamController<EventView?> c;
   Doc? event;
@@ -448,30 +529,76 @@ Stream<EventView?> watchEventView(String id) {
   var iss = <String>[];
   var req = <Doc>[];
   String? course;
+  var gotEvent = false, gotAtt = false, gotEnr = false;
+  int? offlineSince;
+  Timer? offlineWait;
   final subs = <StreamSubscription>[];
   StreamSubscription? enrSub;
-  void emit() =>
-      c.add(event == null ? null : EventView(event!, att, enr, iss, req));
+  void emit() {
+    if (!gotEvent) return;
+    if (event == null) return c.add(null);
+    if (!gotAtt || !gotEnr) return;
+    c.add(EventView(event!, att, enr, iss, req, offlineSince));
+  }
+
+  // İlk anlık görüntü çevrimiçiyken de telefondan gelebilir; 4 sn telefonda kalırsa internet yok sayılır.
+  void cache(bool from) {
+    if (!from) {
+      offlineWait?.cancel();
+      offlineWait = null;
+      if (offlineSince != null) {
+        offlineSince = null;
+        emit();
+      }
+    } else if (offlineSince == null && offlineWait == null) {
+      final at = DateTime.now().millisecondsSinceEpoch;
+      offlineWait = Timer(const Duration(seconds: 4), () {
+        offlineWait = null;
+        offlineSince = at;
+        emit();
+      });
+    }
+  }
+
   c = StreamController<EventView?>(
     onListen: () {
       subs.add(
-        watchEvent(id).listen((e) {
-          event = e;
-          final cid = e?['courseId'] as String?;
-          if (cid != null && cid != course) {
-            course = cid;
-            enrSub?.cancel();
-            enrSub = watchEnrollments(cid).listen((v) {
-              enr = v;
+        _inst
+            .collection('events')
+            .doc(id)
+            .snapshots(includeMetadataChanges: true)
+            .listen((s) {
+              // Telefonda kopyası olmayan ders silinmiş sayılmaz: internet yok.
+              if (!s.exists && s.metadata.isFromCache) {
+                return c.addError(TimeoutException(null));
+              }
+              gotEvent = true;
+              event = s.exists ? _doc(s) : null;
+              cache(s.metadata.isFromCache);
+              final cid = event?['courseId'] as String?;
+              if (cid == null) gotEnr = true;
+              if (cid != null && cid != course) {
+                course = cid;
+                enrSub?.cancel();
+                enrSub = watchEnrollments(cid).listen(
+                  (v) {
+                    enr = v;
+                    gotEnr = true;
+                    emit();
+                  },
+                  onError: (_) {
+                    gotEnr = true;
+                    emit();
+                  },
+                );
+              }
               emit();
-            }, onError: (_) {});
-          }
-          emit();
-        }, onError: c.addError),
+            }, onError: c.addError),
       );
       subs.add(
         watchAttendance(id).listen((v) {
           att = v;
+          gotAtt = true;
           emit();
         }, onError: c.addError),
       );
@@ -489,6 +616,7 @@ Stream<EventView?> watchEventView(String id) {
       );
     },
     onCancel: () async {
+      offlineWait?.cancel();
       await enrSub?.cancel();
       for (final s in subs) {
         await s.cancel();

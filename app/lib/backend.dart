@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'firebase_options.dart';
@@ -58,7 +59,20 @@ String get serverName => _base == null
     : _emulatorHost != null
     ? 'emulator ($_emulatorHost)'
     : 'burda-yoklama';
-User? get user => connected ? FirebaseAuth.instance.currentUser : null;
+User? get user =>
+    fakeUser ?? (connected ? FirebaseAuth.instance.currentUser : null);
+
+/// Ekranların okuduğu veritabanı.
+FirebaseFirestore get db => fakeDb ?? FirebaseFirestore.instance;
+
+// Testte sahte veritabanı, kullanıcı ve sunucu (test/fake.dart).
+@visibleForTesting
+FirebaseFirestore? fakeDb;
+@visibleForTesting
+User? fakeUser;
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String name, Map<String, dynamic> data)?
+fakeCall;
 
 Future<void> signIn(String email, String password) async {
   final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
@@ -162,6 +176,7 @@ Future<Map<String, dynamic>> _call(
   String name,
   Map<String, dynamic> data,
 ) async {
+  if (fakeCall case final f?) return f(name, data);
   final u = user;
   if (_base == null || u == null) throw CallError('giriş yok', retry: true);
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);

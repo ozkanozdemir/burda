@@ -1,27 +1,48 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../session.dart';
-import '../staff/data.dart' show Doc, ms;
+import '../staff/data.dart' show Doc, Status, ms;
 import '../ui/widgets.dart' show dayMonth, hm;
 import 'data.dart';
+import 'tally.dart';
 
 // Bildirimler (design/index.html 6b, DESIGN.md "Bildirim listesi"): öğrencinin kaydına ve derslerine olan her değişiklik.
 // Ayrı bir koleksiyon yok; liste öğrencinin zaten okuduğu veriden türetilir: yoklama kayıtları (panele geçti, düzeltildi),
 // oturumlar (telafi, iptal, saat değişikliği), devam özetleri (sınır uyarısı) ve telefonlar (eşleşti, kaldırıldı).
-// Okunmamış: son açılıştan sonraki bildirimler (telefonda saklanır). Telefona bildirim (push) sonraki aşamada.
+// Okunmamış: son açılıştan sonraki bildirimler (telefonda saklanır). Panele geçen kayıt okunmamış sayılmaz: öğrenci onu
+// yoklamayı verirken gördü. Telefona bildirim (push) sonraki aşamada.
 
 enum NoticeTone { ok, brand, bad, soft }
 
 class Notice {
-  const Notice(this.title, this.body, this.at, this.icon, this.tone);
+  const Notice(
+    this.title,
+    this.body,
+    this.at,
+    this.icon,
+    this.tone, {
+    this.short,
+    this.courseId,
+    this.phone = false,
+  });
   final String title;
   final String body;
   final int at;
   final String icon;
   final NoticeTone tone;
+
+  /// Listede [body] yerine yazılan kısa satır.
+  final String? short;
+
+  /// Dokununca açılan ders; yoksa null.
+  final String? courseId;
+
+  /// Dokununca Telefonlarım açılır.
+  final bool phone;
 }
 
 const _statusText = {
@@ -32,9 +53,12 @@ const _statusText = {
 };
 const _keepDays = 45;
 
-/// Öğrencinin bildirimleri ve telefonları; ekranlar dinler. Öğrenci değişince yeniden abone olur.
+/// Öğrencinin bildirimleri ve telefonları; ekranlar dinler. Oturum kapanınca bırakır, açılınca yeniden abone olur:
+/// aynı öğrenci yeniden girerse eski veride kalmasın.
 class NoticeCenter extends ChangeNotifier {
-  NoticeCenter._();
+  NoticeCenter._() {
+    Session.instance.addListener(ensure);
+  }
   static final instance = NoticeCenter._();
 
   String? _sid;
@@ -42,32 +66,70 @@ class NoticeCenter extends ChangeNotifier {
   StreamSubscription? _student;
   MyData? data;
   Doc? student;
-  int seenAt = 0;
+
+  /// Veri gelmedi; ekranlar "Yüklenemedi" ve "Tekrar dene" gösterir.
+  Object? error;
   List<Notice> items = const [];
 
-  int get unread => items.where((n) => n.at > seenAt).length;
+  /// Buraya kadarkiler okundu. null: telefondan henüz okunmadı, o ana kadar hiçbir şey yeni sayılmaz.
+  int? _seenAt;
+
+  /// Liste bu telefonda hiç açılmadı: eski kayıtlar yeni sayılmaz ama kötü haber (sınır) görülene kadar yeni kalır.
+  bool _never = false;
+
+  bool isNew(Notice n) {
+    final seen = _seenAt;
+    if (seen == null || n.tone == NoticeTone.ok) return false;
+    return n.at > seen || (_never && n.tone == NoticeTone.bad);
+  }
+
+  int get unread => items.where(isNew).length;
 
   /// Öğrenci oturumu varsa dinlemeye başlar (ya da öğrenci değiştiyse yeniden).
   void ensure() {
     final sid = Session.instance.sid;
     if (sid == _sid) return;
+    _listen(sid);
+  }
+
+  /// Hatadan sonra yeniden abone olur.
+  void retry() => _listen(Session.instance.sid);
+
+  void _listen(String? sid) {
     _data?.cancel();
     _student?.cancel();
     _sid = sid;
     data = null;
     student = null;
+    error = null;
     items = const [];
+    _seenAt = null;
     if (sid == null) return notifyListeners();
     SharedPreferences.getInstance().then((p) {
-      seenAt = p.getInt('noticesSeen.$sid') ?? 0;
+      if (sid != _sid) return;
+      final seen = p.getInt('noticesSeen.$sid');
+      _never = seen == null;
+      _seenAt = seen ?? p.getInt('noticesFrom.$sid');
+      if (_seenAt == null) {
+        _seenAt = DateTime.now().millisecondsSinceEpoch;
+        p.setInt('noticesFrom.$sid', _seenAt!);
+      }
       notifyListeners();
     });
-    _data = watchMyData().listen((d) {
-      data = d;
-      _rebuild();
-    }, onError: (_) {});
+    _data = watchMyData().listen(
+      (d) {
+        data = d;
+        error = null;
+        _rebuild();
+      },
+      onError: (Object e) {
+        error = e;
+        notifyListeners();
+      },
+    );
     _student = watchMyStudent().listen((s) {
       student = s;
+      Session.instance.studentName = s?['name'] as String?;
       Session.instance.syncPaired(s?['phones'] as List? ?? const []);
       _rebuild();
     }, onError: (_) {});
@@ -77,10 +139,16 @@ class NoticeCenter extends ChangeNotifier {
   Future<void> markSeen() async {
     final sid = _sid;
     if (sid == null) return;
-    seenAt = DateTime.now().millisecondsSinceEpoch;
-    final p = await SharedPreferences.getInstance();
-    await p.setInt('noticesSeen.$sid', seenAt);
+    // Sunucunun saati telefonunkinden ileriyse en yeni kayıt da okunmuş olsun.
+    final seen = math.max(
+      DateTime.now().millisecondsSinceEpoch,
+      items.firstOrNull?.at ?? 0,
+    );
+    _seenAt = seen;
+    _never = false;
     notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('noticesSeen.$sid', seen);
   }
 
   void _rebuild() {
@@ -102,10 +170,14 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
     for (final e in d?.events ?? const <Doc>[]) e['id'] as String: e,
   };
   String course(Doc? e, [String? id]) =>
-      names[e?['courseId'] ?? id] ?? '${e?['title'] ?? ''}'.split(' · ').first;
+      // Dersin verisi hiç yoksa (listesinde olmadığı ders) cümle adsız başlamasın.
+      names[e?['courseId'] ?? id] ??
+      '${e?['title'] ?? 'Ders'}'.split(' · ').first;
+  // Kayıtlı olmadığı dersin ekranı yoktur.
+  String? link(Object? id) => names.containsKey(id) ? id as String : null;
   String when(Doc e) {
     final s = DateTime.fromMillisecondsSinceEpoch(ms(e['startAt']));
-    return '${dayMonth(s)} ${hm(ms(e['startAt']))}';
+    return '${dayMonth(s)} ${hm(ms(e['startAt']))}'.replaceAll(' ', '\u00A0');
   }
 
   // Yoklama kayıtları: makbuz panele geçti; öğretmen düzeltti ya da elle işledi.
@@ -127,6 +199,7 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
                 got,
                 'alert',
                 NoticeTone.soft,
+                courseId: link(e?['courseId']),
               )
             : Notice(
                 'Kaydın panelde',
@@ -134,6 +207,8 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
                 got,
                 'check',
                 NoticeTone.ok,
+                short: name,
+                courseId: link(e?['courseId']),
               ),
       );
     }
@@ -142,15 +217,16 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
     if (edited > from && status != null) {
       final date = e == null
           ? ''
-          : '${dayMonth(DateTime.fromMillisecondsSinceEpoch(ms(e['startAt'])))}: ';
-      final reason = '${a['reason'] ?? ''}'.trim();
+          : '${dayMonth(DateTime.fromMillisecondsSinceEpoch(ms(e['startAt']))).replaceAll(' ', '\u00A0')}: ';
+      final reason = reasonForStudent(a['reason']);
       out.add(
         Notice(
           app ? 'Yoklaman düzeltildi' : 'Yoklaman işlendi',
-          '$name, $date$status${reason.isEmpty ? '' : ', ${reason.toLowerCase()}'}.',
+          '$name, $date$status${reason == null ? '' : ', $reason'}.',
           edited,
           'sync',
           NoticeTone.soft,
+          courseId: link(e?['courseId']),
         ),
       );
     }
@@ -172,6 +248,7 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
           changed,
           'x',
           NoticeTone.soft,
+          courseId: link(e['courseId']),
         ),
       );
     } else if (e['kind'] == 'makeup') {
@@ -182,6 +259,7 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
           changed,
           'cal',
           NoticeTone.soft,
+          courseId: link(e['courseId']),
         ),
       );
     } else if (e['edited'] == true) {
@@ -192,6 +270,7 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
           changed,
           'clock',
           NoticeTone.soft,
+          courseId: link(e['courseId']),
         ),
       );
     }
@@ -200,25 +279,37 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
   // Devamsızlık sınırı: son hak, hak bitti, sınır aşıldı.
   for (final MapEntry(key: courseId, value: s)
       in (d?.summaries ?? const <String, Doc>{}).entries) {
-    final left = s['absencesLeft'];
-    final limit = s['limit'];
-    final at = s['updatedAt'] != null ? ms(s['updatedAt']) : 0;
-    if (left is! int || limit is! int || limit <= 0 || left > 1 || at <= from) {
-      continue;
+    final q = d!.quotaOf(courseId);
+    if (q == null || q.left > 1) continue;
+    // Zamanı son devamsızlıktır: özet her kapanan derste yeniden yazılır, öğrenci gelse de bildirim yenilenirdi.
+    var at = 0;
+    for (final e in d.eventsOf(courseId)) {
+      if (e['status'] != 'closed' || d.statusOf(e) != Status.absent) continue;
+      at = math.max(at, ms(e['closedAt'] ?? e['endAt']));
+      // Cihazsız ders öğretmen ilk kaydı elle girince sayılır; "Gelmedi" kapanışta değil o an oluşur. Oturumun özeti
+      // başkasının düzeltmesinde, dersinki sonraki derste yenilenir: ikisinin eskisi alınır.
+      if ((e['deviceIds'] as List? ?? const []).isEmpty) {
+        at = math.max(at, math.min(ms(e['summarizedAt']), ms(s['updatedAt'])));
+      }
+      at = math.max(at, ms(d.attendance[e['id']]?['editedAt']));
     }
+    if (at == 0) at = ms(s['updatedAt']);
+    if (at <= from) continue;
     final name = names[courseId] ?? courseId;
-    final title = left < 0
+    final title = q.left < 0
         ? 'Devamsızlık sınırını aştın'
-        : left == 0
+        : q.left == 0
         ? 'Devamsızlık hakkın bitti'
         : '1 hakkın kaldı';
     out.add(
       Notice(
         title,
-        '$name · $limit devamsızlık hakkının ${s['absent'] ?? limit - left}\'ini kullandın.',
+        '$name · ${q.limit} devamsızlık hakkının ${q.used}\'ini kullandın.',
         at,
         'alert',
         NoticeTone.bad,
+        short: '$name · ${quotaText(q)}',
+        courseId: link(courseId),
       ),
     );
   }
@@ -236,6 +327,7 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
           paired,
           'phone',
           NoticeTone.soft,
+          phone: true,
         ),
       );
     }
@@ -247,6 +339,7 @@ List<Notice> buildNotices(MyData? d, Doc? student, int now) {
           removed,
           'phone',
           NoticeTone.soft,
+          phone: true,
         ),
       );
     }

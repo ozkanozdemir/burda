@@ -134,6 +134,98 @@ void main() {
       );
       final n = buildNotices(d, null, now);
       expect(n.map((x) => x.title), ['Kaydın alındı, listede değilsin']);
+      // Dersin verisi yok; cümle yine adsız başlamaz.
+      expect(n.single.body, startsWith('Ders, '));
     },
   );
+
+  test('sınır uyarısının zamanı son devamsızlıktır, özetin yazılışı değil', () {
+    Map<String, dynamic> closed(String id, int ago) => {
+      'id': id,
+      'courseId': 'c',
+      'status': 'closed',
+      'startAt': ts(ago + 110),
+      'endAt': ts(ago + 10),
+      'closedAt': ts(ago),
+    };
+    Notice limit(Map<String, Map<String, dynamic>> attendance) => buildNotices(
+      MyData(
+        const [],
+        [closed('gelmedi', 20000), closed('sonra', 100)],
+        {
+          'sonra': {'source': 'app', 'deviceTime': ts(205)},
+          ...attendance,
+        },
+        {
+          'c': {'absencesLeft': 1, 'limit': 4, 'updatedAt': ts(99)},
+        },
+      ),
+      null,
+      now,
+    ).firstWhere((n) => n.title == '1 hakkın kaldı');
+
+    expect(limit({}).at, ts(20000).millisecondsSinceEpoch);
+    // Öğretmen sonradan Gelmedi yaptı: haber o andan sayılır.
+    expect(
+      limit({
+        'gelmedi': {'source': 'manual', 'status': 'absent', 'editedAt': ts(50)},
+      }).at,
+      ts(50).millisecondsSinceEpoch,
+    );
+  });
+
+  test('cihazsız derste Gelmedi, öğretmen elle işleyince haber olur', () {
+    Notice limit({required int summarized, required int own}) => buildNotices(
+      MyData(
+        const [],
+        [
+          {
+            'id': 'gelmedi',
+            'courseId': 'c',
+            'status': 'closed',
+            'startAt': ts(7110),
+            'endAt': ts(7010),
+            'closedAt': ts(7000),
+            'summarizedAt': ts(summarized),
+          },
+        ],
+        const {},
+        {
+          'c': {'absencesLeft': 1, 'limit': 4, 'updatedAt': ts(own)},
+        },
+      ),
+      null,
+      now,
+    ).firstWhere((n) => n.title == '1 hakkın kaldı');
+    expect(limit(summarized: 5, own: 4).at, ts(5).millisecondsSinceEpoch);
+    // Başka öğrencinin düzeltmesi haberi yenilemez.
+    expect(limit(summarized: 1, own: 5000).at, ts(5000).millisecondsSinceEpoch);
+  });
+
+  test('düzeltme sebebi öğrenciye söylenir, "Diğer" yazılmaz', () {
+    String body(String reason) => buildNotices(
+      MyData(
+        const [
+          {
+            'id': 'bm305',
+            'enrollment': {},
+            'course': {'name': 'Nesnelerin İnterneti'},
+          },
+        ],
+        const [],
+        {
+          'bm305-1': {'status': 'present', 'reason': reason, 'editedAt': ts(5)},
+        },
+        const {},
+      ),
+      null,
+      now,
+    ).single.body;
+    expect(body('Diğer'), 'Nesnelerin İnterneti, Burda.');
+    expect(
+      body('Telefonu yanında değildi'),
+      'Nesnelerin İnterneti, Burda, telefonun yanında değildi.',
+    );
+    expect(body('Cihaz sorunu'), 'Nesnelerin İnterneti, Burda, cihaz sorunu.');
+  });
 }

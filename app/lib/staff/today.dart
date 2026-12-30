@@ -1,20 +1,29 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../backend.dart' as backend;
-import '../device.dart';
-import '../screens/student_today.dart' show Header, StripeNote, StudentToday;
+import '../device.dart' show Receipts;
+import '../screens/student_today.dart'
+    show Header, NextLesson, NoticeBell, StudentToday;
 import '../session.dart';
+import '../student/data.dart' show requestReasons;
+import '../student/notices.dart';
+import '../student/progress.dart';
 import '../ui/reasons.dart';
+import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'data.dart';
 import 'event.dart';
+import 'load.dart';
 import 'parts.dart';
 
-// Öğretmenin Bugün ekranı: web panelinin Bugün sayfasıyla aynı (bugünkü dersler, açık dersin canlı yoklaması,
-// Burda / Yolda / Henüz yok, canlı akış, Derse ekle, henüz görünmeyenler) ve Cihaza yükle.
+export 'load.dart' show pickDevice;
+
+// Öğretmenin Bugün ekranı. Telefon masada dururken bir bakışta: kaç kişi geldi, kim yok, bir şey yapmam gerekiyor mu.
+// Üstte günün dersleri; altında seçili dersin tek kahraman kartı (yükle, hazır, canlı, özet, iptal), sonra öğretmenden
+// iş bekleyenler (listede olmayanlar, bildirimler), gelmeyenler ve son gelenler. Veri panelle aynı sorgulardan gelir.
 
 class StaffToday extends StatefulWidget {
   const StaffToday({super.key});
@@ -22,249 +31,347 @@ class StaffToday extends StatefulWidget {
   State<StaffToday> createState() => _StaffTodayState();
 }
 
-class _StaffTodayState extends State<StaffToday> {
+class _StaffTodayState extends State<StaffToday> with WidgetsBindingObserver {
   late Stream<List<Doc>> _events;
+  late int _day;
+  int _try = 0;
   String? _chosen;
+
+  /// Öğretmen de olan öğrenci: 0 verdiği, 1 aldığı dersler. İlk veride seçilir, sonra kullanıcınındır.
+  int? _side;
   int _now = DateTime.now().millisecondsSinceEpoch;
   Timer? _tick;
-  String? _loading;
-  final _loadNote = <String, ({bool ok, String text})>{};
+
+  /// Cihaza yüklenmiş, onayı telefonda internet bekleyen dersler: oturum → cihaz.
+  var _waiting = <String, String>{};
+
+  /// Makbuzu telefonda bekleyen, öğrenci olarak aldığı dersler.
+  var _held = <String>{};
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    NoticeCenter.instance.ensure();
+    Session.instance.addListener(_readLoads);
+    _subscribe();
+    _readLoads();
+    _tick = Timer.periodic(const Duration(seconds: 15), (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    Session.instance.removeListener(_readLoads);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) _refresh();
+  }
+
+  void _subscribe() {
     final (from, to) = todayBounds();
+    _day = from;
     _events = watchEventsBetween(from, to);
-    _tick = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) => setState(() => _now = DateTime.now().millisecondsSinceEpoch),
+    _chosen = null;
+  }
+
+  /// Saat ilerler; gece açık kalan ekran sabah yeni güne geçer.
+  void _refresh() {
+    setState(() {
+      _now = DateTime.now().millisecondsSinceEpoch;
+      if (todayBounds().$1 != _day) {
+        _subscribe();
+        _side = null;
+      }
+    });
+    _readLoads();
+  }
+
+  Future<void> _readLoads() async {
+    final l = await Session.instance.pendingLoads();
+    // Gönderilen makbuzun kaydı gelene kadar ders verilmemiş görünmesin.
+    final receipts = [...await Receipts.all(), ...await Receipts.sent()];
+    if (!mounted) return;
+    setState(() {
+      _waiting = {for (final x in l) '${x['eventId']}': '${x['deviceId']}'};
+      _held = {for (final r in receipts) '${r['eventId']}'};
+    });
+  }
+
+  /// Kartta duran ders: seçilen, yoksa süren, sıradaki, günün son biteni.
+  Doc? _focus(List<Doc> l) {
+    Iterable<Doc> of(Phase p) => l.where((e) => phase(e, _now) == p);
+    return l.where((e) => e['id'] == _chosen).firstOrNull ??
+        of(Phase.live).firstOrNull ??
+        of(Phase.soon).firstOrNull ??
+        of(Phase.done).lastOrNull ??
+        l.firstOrNull;
+  }
+
+  Future<void> _load(Doc e) async {
+    final last = await lastDevice();
+    if (!mounted) return;
+    await pickDevice(context, event: e, loaded: _devicesOf(e), last: last);
+    await _readLoads();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: NoticeCenter.instance,
+    builder: (context, _) => StreamBuilder<List<Doc>>(
+      // Anahtar değişince eski günün dersleri yenisi gelene kadar ekranda kalmaz.
+      key: ValueKey((_day, _try)),
+      stream: _events,
+      builder: (context, snap) => AppList(children: _children(snap)),
+    ),
+  );
+
+  List<Widget> _children(AsyncSnapshot<List<Doc>> snap) {
+    final events = snap.data;
+    final focus = events == null ? null : _focus(events);
+    final mine = _mine();
+    final open = _openMine(mine);
+    // Bugün aldığı ders olmasa da: listesinde olmadığı derse yoklama verebilir, reddedilen makbuzunu görür.
+    final student = Session.instance.sid != null;
+    final both = student && focus != null;
+    // Aldığı dersler henüz okunmadıysa seçim verilmiş sayılmaz: açık yoklaması sonradan görünebilir.
+    if (both && NoticeCenter.instance.data != null) {
+      _side ??= open != null && phase(focus, _now) != Phase.live ? 1 : 0;
+    }
+    final side = both ? _side ?? 0 : 0;
+    return [
+      Header(
+        name: Session.instance.name,
+        sub: _count(events ?? const []),
+        trailing: Session.instance.sid == null ? null : const NoticeBell(),
+      ),
+      if (both)
+        Seg(
+          items: const ['Verdiğim dersler', 'Aldığım dersler'],
+          selected: side,
+          onChanged: (i) => setState(() => _side = i),
+        ),
+      if (both && side == 0 && open != null)
+        _OpenMine(open, onTap: () => setState(() => _side = 1)),
+      if (student && (!both || side == 1)) ...[
+        const StudentToday(embedded: true),
+        Center(
+          child: BButton(
+            'Devamım',
+            icon: 'chart',
+            kind: BKind.ghost,
+            small: true,
+            onPressed: _progress,
+          ),
+        ),
+      ],
+      if (side == 0) ..._teach(snap, focus, student),
+    ];
+  }
+
+  List<Widget> _teach(AsyncSnapshot<List<Doc>> snap, Doc? focus, bool also) {
+    if (snap.hasError) {
+      return [
+        StateCard.error(
+          errorText(snap.error!),
+          title: 'Derslerin yüklenemedi',
+          onRetry: () => setState(() {
+            _try++;
+            _subscribe();
+          }),
+        ),
+      ];
+    }
+    final events = snap.data;
+    if (events == null) {
+      return [Skeleton.hero(height: 360, dark: true), Skeleton.rows(2)];
+    }
+    if (focus == null) {
+      return [
+        _Next(
+          title: also ? 'Bugün verdiğin ders yok' : 'Bugün dersin yok',
+          from: _day + _dayMs,
+        ),
+      ];
+    }
+    final id = focus['id'] as String;
+    final over = events.every(
+      (e) => const {Phase.done, Phase.cancelled}.contains(phase(e, _now)),
+    );
+    return [
+      if (events.length > 1)
+        _Strip(
+          events: events,
+          now: _now,
+          selected: id,
+          waiting: _waiting.keys.toSet(),
+          onPick: (id) => setState(() => _chosen = id),
+        ),
+      _Live(
+        key: ValueKey(id),
+        eventId: id,
+        now: _now,
+        waiting: _waiting[id],
+        onLoad: () => _load(focus),
+      ),
+      if (over) _Next(title: 'Bugünkü derslerin bitti', from: _day + _dayMs),
+    ];
+  }
+
+  /// "3 ders", "2 ders, 1 iptal"; sayı satır sonunda sözünden ayrılmaz.
+  static String? _count(List<Doc> l) {
+    final off = l.where((e) => e['status'] == 'cancelled').length;
+    final on = l.length - off;
+    return l.isEmpty
+        ? null
+        : [
+            if (on > 0) '$on\u00a0ders',
+            if (off > 0) '$off\u00a0iptal',
+          ].join(', ');
+  }
+
+  /// Öğretmenin öğrenci olarak bugün aldığı dersler.
+  List<Doc> _mine() {
+    if (Session.instance.sid == null) return const [];
+    return [
+      for (final e in NoticeCenter.instance.data?.events ?? const <Doc>[])
+        if (ms(e['startAt']) >= _day &&
+            ms(e['startAt']) < _day + _dayMs &&
+            e['status'] != 'cancelled')
+          e,
+    ];
+  }
+
+  /// Aldığı derslerden yoklaması açık olan ve henüz vermediği.
+  Doc? _openMine(List<Doc> mine) => mine
+      .where(
+        (e) =>
+            phase(e, _now) == Phase.live &&
+            taken(e) &&
+            !_held.contains(e['id']) &&
+            NoticeCenter.instance.data?.attendance[e['id']] == null,
+      )
+      .firstOrNull;
+
+  void _progress() => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => const Scaffold(
+        backgroundColor: Colors.white,
+        body: DecoratedBox(
+          decoration: BoxDecoration(gradient: screenGradient),
+          child: ProgressScreen(),
+        ),
+      ),
+    ),
+  );
+}
+
+const _dayMs = 86400000;
+
+List<String> _devicesOf(Doc e) =>
+    (e['deviceIds'] as List? ?? const []).cast<String>();
+
+/// Günün dersleri, saate göre. Seçili karo sola hizalanır; açılışta da görünür olan odur.
+class _Strip extends StatefulWidget {
+  const _Strip({
+    required this.events,
+    required this.now,
+    required this.selected,
+    required this.waiting,
+    required this.onPick,
+  });
+  final List<Doc> events;
+  final int now;
+  final String selected;
+  final Set<String> waiting;
+  final ValueChanged<String> onPick;
+  @override
+  State<_Strip> createState() => _StripState();
+}
+
+class _StripState extends State<_Strip> {
+  static const _gap = 10.0;
+  ScrollController? _c;
+
+  double get _avail => MediaQuery.sizeOf(context).width - 36;
+
+  /// İki ders yan yana sığar; fazlasında komşu karo kenardan görünür. Yazı büyüdükçe karo da genişler.
+  double get _tile => math.max(
+    widget.events.length == 2 ? (_avail - _gap) / 2 : 168,
+    MediaQuery.textScalerOf(context).scale(157),
+  );
+
+  double get _offset {
+    final n = widget.events.length;
+    final i = widget.events.indexWhere((e) => e['id'] == widget.selected);
+    final max = n * _tile + (n - 1) * _gap - _avail;
+    return math.max(0, math.min(i * (_tile + _gap), max));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _c ??= ScrollController(initialScrollOffset: _offset);
+  }
+
+  @override
+  void didUpdateWidget(_Strip old) {
+    super.didUpdateWidget(old);
+    if (old.selected == widget.selected || !_c!.hasClients) return;
+    _c!.animateTo(
+      _offset,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
     );
   }
 
   @override
   void dispose() {
-    _tick?.cancel();
+    _c?.dispose();
     super.dispose();
   }
 
-  Doc? _focus(List<Doc> events) =>
-      events.where((e) => e['id'] == _chosen).firstOrNull ??
-      events.where((e) => phase(e, _now) == Phase.live).firstOrNull ??
-      events.where((e) => phase(e, _now) == Phase.soon).firstOrNull;
-
-  /// Cihaza yükle: listeden cihaz (veritabanındaki burda-### cihazları), taze bilet (cihaz oturuma eklenir),
-  /// cihazın ağında POST /api/event. Ağ adı ve şifre veritabanından gelir; öğretmen bir şey yazmaz.
-  Future<void> _load(Doc e) async {
-    final id = e['id'] as String;
-    final no = await pickDevice(
-      context,
-      loaded: (e['deviceIds'] as List? ?? const []).cast<String>(),
-      last: _lastNo,
-    );
-    if (no == null || !mounted) return;
-    _lastNo = no;
-    setState(() => _loading = id);
-    ({bool ok, String text}) out;
-    try {
-      Map<String, dynamic> t;
-      try {
-        t = await backend.deviceTicket(id, no);
-      } on backend.CallError catch (err) {
-        // Cihaz bitmemiş başka bir dersi tutuyor: öğretmen onaylarsa yerine geçer.
-        if (err.reason != 'busy' || !mounted) rethrow;
-        if (!await _confirmReplace(err.details)) {
-          if (mounted) setState(() => _loading = null);
-          return;
-        }
-        t = await backend.deviceTicket(id, no, force: true);
-      }
-      final d = Map<String, dynamic>.from(t['device'] as Map);
-      final name =
-          (d['ssid'] as String?) ?? 'burda-${no.toString().padLeft(3, '0')}';
-      final r = await loadEvent(
-        ssid: name,
-        pass: (d['psk'] as String?) ?? '',
-        ticket: Map<String, dynamic>.from(t['ticket'] as Map),
-      );
-      if (!r.ok) {
-        out = (
-          ok: false,
-          text: '$name: ${r.reason != null ? reasonText(r.reason!) : r.error}',
-        );
-      } else if (r.device?['proof'] is! String) {
-        out = (
-          ok: false,
-          text: '$name onay vermedi; cihazın yazılımı eski olabilir.',
-        );
-      } else {
-        // Cihaz kabul etti. Onay backend'e verilince cihaz oturuma eklenir ve öğrencinin düğmesi açılır.
-        // Telefon cihazın ağından birkaç saniyede döner; olmazsa onay telefonda bekler, internet gelince gider.
-        if (mounted) {
-          setState(
-            () => _loadNote[id] = (
-              ok: true,
-              text: '$name cihazına yüklendi. Kaydediliyor…',
-            ),
-          );
-        }
-        final load = {
-          'eventId': id,
-          'deviceId': r.device!['deviceId'],
-          'issuedAt': r.device!['issuedAt'],
-          'proof': r.device!['proof'],
-        };
-        // Önce telefona yazılır: uygulama kapanırsa da onay kaybolmaz, internet gelince gider.
-        await Session.instance.rememberLoad(load);
-        var saved = false;
-        for (final sec in [1, 2, 3, 5, 8]) {
-          await Future.delayed(Duration(seconds: sec));
-          saved = await Session.instance.confirmLoad(load);
-          if (saved) break;
-        }
-        out = saved
-            ? (
-                ok: true,
-                text:
-                    '$name cihazına yüklendi ve kaydedildi. Ders saati gelince öğrenciler bağlanabilir.',
-              )
-            : (
-                ok: true,
-                text:
-                    '$name cihazına yüklendi. İnternet gelince kaydedilecek; öğrenciler o zaman bağlanabilir.',
-              );
-      }
-    } catch (err) {
-      out = (ok: false, text: errorText(err));
-    }
-    if (!mounted) return;
-    setState(() {
-      _loading = null;
-      _loadNote[id] = out;
-    });
-  }
-
-  int? _lastNo;
-
-  /// Cihazdaki öteki dersin yerine bu ders yüklensin mi? details: deviceTicket'ın busy cevabı.
-  Future<bool> _confirmReplace(Map<String, dynamic> o) async {
-    final title = '${o['title'] ?? o['eventId'] ?? 'başka bir ders'}'
-        .split(' · ')
-        .first;
-    final start = o['startAt'] is int ? hm(o['startAt'] as int) : '';
-    final end = o['endAt'] is int ? hm(o['endAt'] as int) : '';
-    final open = o['open'] == true;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Cihazda başka ders var'),
-        content: Text(
-          open
-              ? 'Bu cihazda $title dersi sürüyor ($start–$end). Bu dersi yüklersen o dersin öğrencileri bu cihazdan artık yoklama veremez.'
-              : 'Bu cihaza $title dersi ($start–$end) yüklenmiş. Bu dersi yüklersen o dersin öğretmeni cihazı yeniden yüklemeli.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Vazgeç'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Yine de yükle'),
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    controller: _c,
+    scrollDirection: Axis.horizontal,
+    clipBehavior: Clip.none,
+    child: Row(
+      children: [
+        for (final (i, e) in widget.events.indexed) ...[
+          if (i > 0) const SizedBox(width: _gap),
+          LessonTile(
+            event: e,
+            now: widget.now,
+            on: e['id'] == widget.selected,
+            waiting: widget.waiting.contains(e['id']),
+            width: _tile,
+            onTap: () => widget.onPick(e['id'] as String),
           ),
         ],
-      ),
-    );
-    return ok == true;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<List<Doc>>(
-      stream: _events,
-      builder: (context, snap) {
-        final events = snap.data ?? const [];
-        final focus = _focus(events);
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 120),
-          children: [
-            Header(name: Session.instance.name),
-            const SizedBox(height: 4),
-            Padding(
-              padding: const EdgeInsets.only(left: 56),
-              child: Text(
-                'bugün ${events.length} ders',
-                style: t(13, w: FontWeight.w500, c: C.muted),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (snap.hasError)
-              Text(
-                errorText(snap.error!),
-                style: t(14, w: FontWeight.w700, c: C.bad),
-              ),
-            if (!snap.hasData && !snap.hasError)
-              const Padding(
-                padding: EdgeInsets.all(30),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            if (snap.hasData && events.isEmpty)
-              const EmptyCard(
-                'Bugün dersin yok',
-                'Oturumlar dersin haftalık programından kendiliğinden oluşur; Dersler sekmesinde görünür.',
-              ),
-            if (events.isNotEmpty)
-              SizedBox(
-                height: 112,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  clipBehavior: Clip.none,
-                  itemCount: events.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemBuilder: (_, i) => LessonTile(
-                    event: events[i],
-                    now: _now,
-                    on: events[i]['id'] == focus?['id'],
-                    onTap: () =>
-                        setState(() => _chosen = events[i]['id'] as String),
-                  ),
-                ),
-              ),
-            if (focus != null) ...[
-              const SizedBox(height: 16),
-              _Live(
-                eventId: focus['id'] as String,
-                now: _now,
-                loading: _loading == focus['id'],
-                note: _loadNote[focus['id']],
-                onLoad: () => _load(focus),
-              ),
-            ],
-            if (Session.instance.sid != null) ...[
-              const SizedBox(height: 24),
-              Text('Öğrenci olarak', style: t(15, w: FontWeight.w800)),
-              const SizedBox(height: 10),
-              const StudentToday(embedded: true),
-            ],
-          ],
-        );
-      },
-    );
-  }
+      ],
+    ),
+  );
 }
 
-/// Açık dersin canlı bölümü: canlı kart, karolar, akış, henüz görünmeyenler.
+/// Seçili ders: kahraman kart ve altındaki bölümler.
 class _Live extends StatefulWidget {
   const _Live({
+    super.key,
     required this.eventId,
     required this.now,
-    required this.loading,
-    required this.note,
+    required this.waiting,
     required this.onLoad,
   });
   final String eventId;
   final int now;
-  final bool loading;
-  final ({bool ok, String text})? note;
+
+  /// Yüklendi ama onayı telefonda bekliyor: cihazın adı.
+  final String? waiting;
   final VoidCallback onLoad;
   @override
   State<_Live> createState() => _LiveState();
@@ -273,398 +380,780 @@ class _Live extends StatefulWidget {
 class _LiveState extends State<_Live> {
   late Stream<EventView?> _view = watchEventView(widget.eventId);
   final _adding = <String>{};
-  final _added = <String>{};
 
-  @override
-  void didUpdateWidget(covariant _Live old) {
-    super.didUpdateWidget(old);
-    if (old.eventId != widget.eventId) _view = watchEventView(widget.eventId);
-  }
+  void _list({Status? filter, String? sid}) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => EventScreen(
+        eventId: widget.eventId,
+        initialFilter: filter,
+        focusSid: sid,
+      ),
+    ),
+  );
 
   Future<void> _add(Doc event, EventRow r) async {
+    final root = Navigator.of(context, rootNavigator: true).context;
     setState(() => _adding.add(r.sid));
     try {
-      await addToCourse(event, r.att!);
-      setState(() => _added.add(r.sid));
-    } catch (e) {
+      final job = addToCourse(event, r.att!);
+      // İnternetsiz telefonda yazım sunucuya varana kadar bitmez; öğretmen 3 sn'den fazla bekletilmez.
+      final sent = await Future.any([
+        job.then((_) => true),
+        Future.delayed(const Duration(seconds: 3), () => false),
+      ]);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Derse eklenemedi: ${errorText(e)}')),
+        toast(
+          context,
+          sent
+              ? '${r.name} derse eklendi'
+              : '${r.name} eklendi; internet gelince kaydedilir',
+          kind: sent ? ToastKind.ok : ToastKind.info,
         );
+        setState(() => _adding.remove(r.sid));
       }
-    } finally {
+      await job; // sunucu sonradan reddederse aşağıda söylenir
+    } catch (e) {
       if (mounted) setState(() => _adding.remove(r.sid));
+      if (!root.mounted) return;
+      toast(
+        mounted ? context : root,
+        '${r.name} eklenemedi. ${errorText(e)}',
+        kind: ToastKind.bad,
+      );
     }
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<EventView?>(
-    stream: _view,
-    builder: (context, snap) {
-      final v = snap.data;
-      if (snap.hasError) {
-        return Text(
-          errorText(snap.error!),
-          style: t(14, w: FontWeight.w700, c: C.bad),
-        );
-      }
-      if (v == null) {
-        return const Padding(
-          padding: EdgeInsets.all(30),
-          child: Center(child: CircularProgressIndicator()),
-        );
-      }
-      final e = v.event;
-      final live = phase(e, widget.now) == Phase.live;
-      final total = v.roster;
-      final came = v.came;
-      final waiting = v.waiting;
-      final absentNow = (total - came - v.count(Status.excused) - waiting)
-          .clamp(0, 9999);
-      final feed = v.rows.where((r) => r.att != null).toList()
-        ..sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-      final unseen =
-          v.rows
-              .where((r) => r.att == null && r.status == Status.absent)
-              .toList()
-            ..sort((a, b) => a.name.compareTo(b.name));
-      final devices = (e['deviceIds'] as List? ?? const []).cast<String>();
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LiveCard(
-            event: e,
-            now: widget.now,
-            came: came,
-            total: total,
-            waiting: waiting,
-            absent: absentNow,
-            live: live,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: StatTile(
-                  'Burda',
-                  came,
-                  v.count(Status.late) > 0
-                      ? '${v.count(Status.late)}\'i geç'
-                      : 'Telefondan gelen',
-                  tone: StatTone.ok,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: StatTile(
-                  'Yolda',
-                  waiting,
-                  'Makbuzu aldı',
-                  tone: StatTone.wait,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: StatTile(
-                  'Henüz yok',
-                  absentNow,
-                  v.count(Status.excused) > 0
-                      ? '${v.count(Status.excused)} mazeretli hariç'
-                      : 'Listede olup gelmeyen',
-                  tone: StatTone.bad,
-                ),
-              ),
-            ],
-          ),
-          if (v.openRequests > 0) ...[
-            const SizedBox(height: 10),
-            RequestsCard(
-              view: v,
-              canEdit: e['status'] != 'cancelled',
-              onlyOpen: true,
-            ),
-          ],
-          const SizedBox(height: 10),
-          // Cihaza yükle
-          BoxCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const BIcon('device', color: C.brandD),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        devices.isEmpty
-                            ? 'Ders henüz bir cihaza yüklenmedi'
-                            : 'Cihaz: ${devices.join(', ')}',
-                        style: t(14.5, w: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Derse girmeden önce IT\'den aldığın cihazı aç, yanındayken dersi ona yükle.',
-                  style: t(13, c: C.muted),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    BButton(
-                      devices.isEmpty ? 'Cihaza yükle' : 'Başka cihaza yükle',
-                      icon: 'download',
-                      small: true,
-                      busy: widget.loading,
-                      onPressed: phase(e, widget.now) == Phase.done
-                          ? null
-                          : widget.onLoad,
-                    ),
-                    const Spacer(),
-                    BButton(
-                      'Yoklama listesi',
-                      kind: BKind.ghost,
-                      small: true,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              EventScreen(eventId: e['id'] as String),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (widget.note != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(
-                      widget.note!.text,
-                      style: t(
-                        13,
-                        w: FontWeight.w700,
-                        c: widget.note!.ok ? C.okInk : C.bad,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          BoxCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Canlı akış',
-                        style: t(17, w: FontWeight.w800, ls: -.015),
-                      ),
-                    ),
-                    const Chip2('Son gelenler'),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (feed.isEmpty)
-                  Text(
-                    'Henüz kimse gelmedi. Öğrenci makbuzu gönderince burada belirir.',
-                    style: t(13.5, c: C.muted),
-                  ),
-                for (final r in feed.take(12))
-                  FeedRow(
-                    row: r,
-                    trailing:
-                        r.status == Status.unlisted || _added.contains(r.sid)
-                        ? AddPill(
-                            added: _added.contains(r.sid),
-                            busy: _adding.contains(r.sid),
-                            onTap: () => _add(e, r),
-                          )
-                        : null,
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          BoxCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Henüz görünmeyen ${unseen.length}',
-                  style: t(17, w: FontWeight.w800, ls: -.015, num: true),
-                ),
-                if (waiting > 0) ...[
-                  const SizedBox(height: 10),
-                  StripeNote(
-                    '$waiting öğrenci makbuzunu aldı, telefonundan henüz göndermedi.',
-                  ),
-                ],
-                const SizedBox(height: 10),
-                if (unseen.isEmpty)
-                  Text('Listedeki herkes geldi.', style: t(13.5, c: C.muted)),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final r in unseen)
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-                        decoration: BoxDecoration(
-                          color: C.soft,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ToneAv(r.name, size: 28),
-                            const SizedBox(width: 8),
-                            Text(r.name, style: t(13.5, w: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: closingRequests,
+    builder: (_, _, _) => StreamBuilder(stream: _view, builder: _card),
+  );
+
+  Widget _card(BuildContext context, AsyncSnapshot<EventView?> snap) {
+    if (snap.hasError) {
+      return StateCard.error(
+        errorText(snap.error!),
+        title: 'Yoklama yüklenemedi',
+        onRetry: () => setState(() => _view = watchEventView(widget.eventId)),
       );
-    },
+    }
+    if (snap.connectionState == ConnectionState.waiting) {
+      return Skeleton.hero(height: 360, dark: true);
+    }
+    final v = snap.data;
+    if (v == null) {
+      return const StateCard(
+        title: 'Bu ders artık yok',
+        text: 'Ders programdan kaldırılmış.',
+        icon: 'cal',
+      );
+    }
+    final children = _sections(v);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, c) in children.indexed) ...[
+          if (i > 0) const SizedBox(height: 16),
+          c,
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _sections(EventView v) {
+    final e = v.event;
+    final p = phase(e, widget.now);
+    if (p == Phase.cancelled) return [_Cancelled(v, onList: _list)];
+    final done = p == Phase.done;
+    final loaded = _devicesOf(e).isNotEmpty;
+    // Kayıt varsa (öğretmen elle işlemiş) sayaç, cihaz yüklü olmasa da gösterilir.
+    final counting = v.attendance.isNotEmpty || (loaded && p != Phase.soon);
+    final arrived =
+        v.rows
+            .where((r) => r.status == Status.present || r.status == Status.late)
+            .toList()
+          ..sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+    final device = _DeviceRow(
+      devices: _devicesOf(e),
+      waiting: widget.waiting,
+      onLoad: widget.onLoad,
+    );
+    // Listede kapatılan istek "Geri al" süresince burada da görünmez.
+    final asks = v.requestRows
+        .where(
+          (q) =>
+              q.open &&
+              !closingRequests.value.containsKey('${widget.eventId}/${q.sid}'),
+        )
+        .toList();
+    return [
+      if (counting)
+        LiveCard(view: v, now: widget.now, onList: _list)
+      else if (done)
+        _Untaken(e, onList: _list)
+      else if (loaded)
+        _Ready(v, now: widget.now, onList: _list)
+      else
+        _LoadCard(
+          event: e,
+          now: widget.now,
+          waiting: widget.waiting,
+          onLoad: widget.onLoad,
+          onList: _list,
+        ),
+      // Elle başlanmış ama cihaza yüklenmemiş ders: asıl iş hâlâ yükleme, sayacın hemen altında durur.
+      if (!done && counting && !loaded) device,
+      if (v.unlisted.isNotEmpty || asks.isNotEmpty)
+        _Todo(
+          view: v,
+          asks: asks,
+          adding: _adding,
+          onAdd: (r) => _add(e, r),
+          onOpen: (sid) => _list(sid: sid),
+          onAll: _list,
+        ),
+      if (counting)
+        _Unseen(
+          view: v,
+          done: done,
+          onOpen: (sid) => _list(sid: sid),
+          onAll: () => _list(filter: Status.absent),
+        ),
+      // Eylem değil bilgi; biten derste listede zaten var.
+      if (arrived.isNotEmpty && !done) _Feed(arrived, onAll: _list),
+      if (!done && loaded) device,
+    ];
+  }
+}
+
+// ---------- kahraman kartlar ----------
+
+/// Ders henüz cihazda değil: dersten önceki tek zorunlu iş. Düğme küçük telefonda da ilk ekranda kalsın diye
+/// açıklamalar düğmenin altındadır.
+class _LoadCard extends StatelessWidget {
+  const _LoadCard({
+    required this.event,
+    required this.now,
+    required this.waiting,
+    required this.onLoad,
+    required this.onList,
+  });
+  final Doc event;
+  final int now;
+  final String? waiting;
+  final VoidCallback onLoad;
+  final VoidCallback onList;
+
+  @override
+  Widget build(BuildContext context) {
+    final live = phase(event, now) == Phase.live;
+    final small = bigText(context);
+    return DarkCard(
+      children: [
+        Text(
+          '${lessonName(event)}\n${lessonMeta(event)}',
+          style: T.meta.on(C.darkMuted),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  waiting == null
+                      ? 'Cihaza yüklenmedi'
+                      : 'Yüklendi, internet bekliyor',
+                  style: (small ? T.h2 : T.h1).on(Colors.white),
+                ),
+              ),
+            ),
+            if (!small) ...[
+              const SizedBox(width: 12),
+              waiting == null
+                  ? const Opacity(opacity: .75, child: DeviceArt(size: 88))
+                  : const DeviceMark(
+                      icon: 'clock',
+                      bg: C.warn,
+                      ring: C.ink,
+                      size: 88,
+                    ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (waiting == null) ...[
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: BButton('Cihaza yükle', icon: 'download', onPressed: onLoad),
+          ),
+          const SizedBox(height: 14),
+        ],
+        Text(
+          waiting != null
+              ? '$waiting dersi aldı. İnternet gelince burda\'yı bir kez aç; kayıt o zaman tamamlanır, öğrencilerin düğmesi açılır.'
+              : live
+              ? 'Yoklama saati geldi ama öğrenciler ders cihaza yüklenmeden yoklama veremez.'
+              : 'Öğrenciler ders cihaza yüklenince yoklama verebilir. Açılış ${hm(openAt(event))}.',
+          style: darkNote,
+        ),
+        const SizedBox(height: 14),
+        const SizedBox(height: 1, child: ColoredBox(color: C.darkLine)),
+        const SizedBox(height: 6),
+        Center(
+          child: LinkText(
+            'Elle yoklama al',
+            color: Colors.white,
+            onTap: onList,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Cihaz hazır, yoklama saati gelmedi: canlı kartla aynı düzen, büyük değeri açılış saati.
+class _Ready extends StatelessWidget {
+  const _Ready(this.view, {required this.now, required this.onList});
+  final EventView view;
+  final int now;
+  final VoidCallback onList;
+  @override
+  Widget build(BuildContext context) {
+    final open = openAt(view.event);
+    return DarkCard(
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            const DarkPill('Cihaz hazır', dot: C.darkOk),
+            Text('${view.roster} öğrenci', style: T.meta.on(C.darkMuted)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        DarkLesson(view.event),
+        const SizedBox(height: 14),
+        MediaQuery.withNoTextScaling(
+          child: Text(
+            hm(open),
+            style: T.display.copyWith(
+              color: Colors.white,
+              fontFeatures: const [],
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Yoklama ${leftText(open - now)} sonra açılır',
+          style: T.item.on(Colors.white),
+        ),
+        const SizedBox(height: 18),
+        BButton(
+          'Yoklama listesi',
+          kind: BKind.ghost,
+          trailing: 'chev',
+          onPressed: onList,
+        ),
+      ],
+    );
+  }
+}
+
+class _Cancelled extends StatelessWidget {
+  const _Cancelled(this.view, {required this.onList});
+  final EventView view;
+  final VoidCallback onList;
+  @override
+  Widget build(BuildContext context) {
+    final event = view.event;
+    // İptalden önce alınmış kayıt varsa listesi hâlâ görülebilir.
+    final records = view.attendance.isNotEmpty;
+    final why = '${event['cancelReason'] ?? ''}'.trim();
+    return StateCard(
+      icon: 'x',
+      title: 'Bu ders iptal edildi',
+      text: [
+        lessonName(event),
+        lessonMeta(event),
+        if (why == 'schedule')
+          'Programdan çıktı'
+        else if (why.isNotEmpty)
+          'Neden: $why',
+        'Kimsenin devamına işlenmez',
+      ].join('\n'),
+      second: records ? 'Yoklama listesi' : null,
+      onSecond: records ? onList : null,
+    );
+  }
+}
+
+/// Cihaza hiç yüklenmemiş, tek kaydı olmayan bitmiş ders (functions/src/summarize.ts untaken).
+class _Untaken extends StatelessWidget {
+  const _Untaken(this.event, {required this.onList});
+  final Doc event;
+  final VoidCallback onList;
+  @override
+  Widget build(BuildContext context) => StateCard(
+    icon: 'minus',
+    title: 'Yoklama alınmadı',
+    text:
+        '${lessonName(event)}\n${lessonMeta(event)}\nDers cihaza yüklenmedi, kimse Gelmedi sayılmaz. '
+        'Bir öğrenciyi elle işlersen kaydı olmayan herkes Gelmedi olur.',
+    second: 'Elle yoklama al',
+    onSecond: onList,
   );
 }
 
-/// Cihaz seçimi: kurumun cihazları listelenir (burda-###); öğretmen yanındaki cihaza dokunur.
-Future<int?> pickDevice(
-  BuildContext context, {
-  List<String> loaded = const [],
-  int? last,
-}) => showModalBottomSheet<int>(
-  context: context,
-  isScrollControlled: true,
-  backgroundColor: Colors.white,
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
-  ),
-  builder: (ctx) => ConstrainedBox(
-    constraints: BoxConstraints(
-      maxHeight: MediaQuery.of(ctx).size.height * .75,
-    ),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+// ---------- bölümler ----------
+
+/// Öğretmenden iş bekleyenler: listede olmayan ama yoklama verenler ve öğrencilerin bildirimleri.
+class _Todo extends StatelessWidget {
+  const _Todo({
+    required this.view,
+    required this.asks,
+    required this.adding,
+    required this.onAdd,
+    required this.onOpen,
+    required this.onAll,
+  });
+  final EventView view;
+  final List<RequestRow> asks;
+  final Set<String> adding;
+  final ValueChanged<EventRow> onAdd;
+  final ValueChanged<String> onOpen;
+  final VoidCallback onAll;
+
+  static const _most = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[
+      for (final r in view.unlisted)
+        _UnlistedRow(r, busy: adding.contains(r.sid), onAdd: () => onAdd(r)),
+      for (final q in asks) _RequestLine(q, onTap: () => onOpen(q.sid)),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(
+          'Senden beklenen',
+          trailing: rows.length > _most
+              ? LinkText('Tümü (${rows.length})', onTap: onAll)
+              : null,
+        ),
+        const SizedBox(height: 10),
+        ListCard(indent: 64, children: rows.take(_most).toList()),
+      ],
+    );
+  }
+}
+
+class _UnlistedRow extends StatelessWidget {
+  const _UnlistedRow(this.row, {required this.busy, required this.onAdd});
+  final EventRow row;
+  final bool busy;
+  final VoidCallback onAdd;
+  @override
+  Widget build(BuildContext context) {
+    final below = bigText(context);
+    final add = AddPill(added: false, busy: busy, onTap: onAdd);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      child: Row(
+        crossAxisAlignment: below
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
-          Center(
-            child: Container(
-              width: 42,
-              height: 5,
-              margin: const EdgeInsets.only(bottom: 14),
-              decoration: BoxDecoration(
-                color: C.line2,
-                borderRadius: BorderRadius.circular(3),
+          ToneAv(row.name),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(row.name, style: T.item),
+                Text('Listede yok · ${maskNo(row.no)}', style: T.meta),
+                if (below) add,
+              ],
+            ),
+          ),
+          if (!below) ...[const SizedBox(width: 8), add],
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestLine extends StatelessWidget {
+  const _RequestLine(this.request, {required this.onTap});
+  final RequestRow request;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final q = request;
+    final note = '${q.req['note'] ?? ''}'.trim();
+    return Tappable(
+      onTap: onTap,
+      radius: R.row,
+      scale: 1,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Row(
+          children: [
+            ToneAv(q.name),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(q.name, style: T.item),
+                  Text(
+                    [
+                      requestReasons
+                              .where((x) => x.$1 == q.req['reason'])
+                              .firstOrNull
+                              ?.$2 ??
+                          'İstek',
+                      if (q.at != null) hm(q.at!),
+                    ].join(' · '),
+                    style: T.meta.on(C.ink2),
+                  ),
+                  if (note.isNotEmpty)
+                    Text(
+                      '“$note”',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: T.meta,
+                    ),
+                ],
               ),
             ),
-          ),
-          Text('Hangi cihaz?', style: t(22, w: FontWeight.w800, ls: -.025)),
-          const SizedBox(height: 6),
-          Text(
-            'IT\'den aldığın cihazı aç ve yanında dur. Etiketindeki adı listeden seç.',
-            style: t(14, c: C.muted),
-          ),
-          const SizedBox(height: 14),
-          Flexible(
-            child: StreamBuilder<List<Doc>>(
-              stream: watchDevices(),
-              builder: (ctx, snap) {
-                if (snap.hasError) {
-                  return Text(
-                    errorText(snap.error!),
-                    style: t(14, w: FontWeight.w700, c: C.bad),
-                  );
-                }
-                final list = snap.data;
-                if (list == null) {
-                  return const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                if (list.isEmpty) {
-                  return Text(
-                    'Kurumda kurulu cihaz yok. Cihazları IT, panelin Cihazlar sayfasından kurar.',
-                    style: t(14, c: C.muted),
-                  );
-                }
-                return ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final d = list[i];
-                    final no = (d['no'] as num).toInt();
-                    final here = loaded.contains(d['id']);
-                    return GestureDetector(
-                      onTap: () => Navigator.pop(ctx, no),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: shadow,
-                          border: Border.all(
-                            color: no == last ? C.brand : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: C.brandS,
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: const Center(child: DeviceArt(size: 34)),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${d['ssid']}',
-                                    style: t(16, w: FontWeight.w800, num: true),
-                                  ),
-                                  Text(
-                                    here
-                                        ? 'Bu derse yüklü'
-                                        : '${no.toString().padLeft(3, '0')} numaralı cihaz',
-                                    style: t(
-                                      12.5,
-                                      w: FontWeight.w600,
-                                      c: here ? C.okInk : C.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const BIcon('chev', color: C.muted),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
+            const SizedBox(width: 8),
+            const BIcon('chev', size: 18, color: C.ctl),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kim yok: adlar dokunulur, listede o öğrenci açılır. Kalabalıkta adların çoğu gürültüdür, yalnız sayı durur.
+class _Unseen extends StatelessWidget {
+  const _Unseen({
+    required this.view,
+    required this.done,
+    required this.onOpen,
+    required this.onAll,
+  });
+  final EventView view;
+  final bool done;
+  final ValueChanged<String> onOpen;
+  final VoidCallback onAll;
+
+  static const _crowd = 60;
+  static const _names = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = view.unseen;
+    if (view.roster == 0) {
+      return const AppNote(
+        'Bu dersin öğrenci listesi boş. Yoklama verenler Listede yok görünür; buradan derse ekleyebilirsin.',
+        icon: 'users',
+        warn: false,
+      );
+    }
+    if (list.isEmpty) {
+      return BoxCard(
+        child: Row(
+          children: [
+            const IconDisc('check', bg: C.ok, fg: C.ink, stroke: 2.6),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                view.excused == 0
+                    ? 'Listedeki herkes geldi.'
+                    : 'Mazeretliler dışında herkes geldi.',
+                style: T.title,
+              ),
             ),
+          ],
+        ),
+      );
+    }
+    final n = list.length;
+    final waiting = view.waiting;
+    final few = n <= _crowd;
+    // Tek kişi fazlaysa "+1 kişi daha" yerine adı yazılır.
+    final shown = n <= _names + 1 ? list : list.take(_names).toList();
+    return BoxCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              waiting > 0
+                  ? '$n kişinin kaydı yok'
+                  : done
+                  ? '$n kişi gelmedi'
+                  : '$n kişi henüz yok',
+              style: T.title,
+            ),
+          ),
+          if (waiting > 0) ...[
+            const SizedBox(height: 12),
+            StripeNote(
+              '$waiting kişi yolda: makbuzunu aldı, kaydı telefonundan gelecek.',
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (few)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final r in shown)
+                  _NameChip(r.name, onTap: () => onOpen(r.sid)),
+                if (shown.length < n)
+                  Tappable(
+                    onTap: onAll,
+                    radius: R.pill,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: C.brandS,
+                        borderRadius: BorderRadius.circular(R.pill),
+                      ),
+                      child: Text(
+                        '+${n - shown.length} kişi daha',
+                        style: t(14, w: FontWeight.w800, c: C.brandD),
+                      ),
+                    ),
+                  ),
+              ],
+            )
+          else
+            BButton('Kim yok?', kind: BKind.ghost, onPressed: onAll),
+        ],
+      ),
+    );
+  }
+}
+
+class _NameChip extends StatelessWidget {
+  const _NameChip(this.name, {required this.onTap});
+  final String name;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Tappable(
+    label: '$name, yoklama listesinde aç',
+    onTap: onTap,
+    radius: 22,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+      decoration: BoxDecoration(
+        color: C.soft,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ToneAv(name, size: 32),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(name, style: t(14, w: FontWeight.w600, h: 1.3)),
           ),
         ],
       ),
     ),
-  ),
-);
+  );
+}
+
+/// Son gelenler, en yeni üstte. Ekran açıkken gelen satır yumuşakça girer; açılışta duranlar girmez.
+class _Feed extends StatefulWidget {
+  const _Feed(this.rows, {required this.onAll});
+  final List<EventRow> rows;
+  final VoidCallback onAll;
+  @override
+  State<_Feed> createState() => _FeedState();
+}
+
+class _FeedState extends State<_Feed> {
+  late final _old = {for (final r in widget.rows) r.sid};
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionTitle(
+        'Son gelenler',
+        trailing: LinkText('Tümü', onTap: widget.onAll),
+      ),
+      const SizedBox(height: 6),
+      ListCard(
+        indent: 64,
+        children: [
+          for (final r in widget.rows.take(5))
+            TweenAnimationBuilder<double>(
+              key: ValueKey(r.sid),
+              tween: Tween(begin: _old.contains(r.sid) ? 1 : 0, end: 1),
+              duration: dur(context, 600),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, child) => ClipRect(
+                child: Align(
+                  heightFactor: v,
+                  child: ColoredBox(
+                    color: C.brandS.withValues(alpha: 1 - v),
+                    child: Opacity(opacity: v, child: child),
+                  ),
+                ),
+              ),
+              child: FeedRow(row: r),
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// Dersin cihazı: tek satır. Yüklüyse başka cihaza yüklemenin yolu, değilse eksik kalan iş.
+class _DeviceRow extends StatelessWidget {
+  const _DeviceRow({
+    required this.devices,
+    required this.waiting,
+    required this.onLoad,
+  });
+  final List<String> devices;
+  final String? waiting;
+  final VoidCallback onLoad;
+  @override
+  Widget build(BuildContext context) {
+    final none = devices.isEmpty;
+    final pending = waiting != null && !devices.contains(waiting);
+    final below = none && !pending && bigText(context);
+    final action = none && !pending
+        ? BButton('Cihaza yükle', small: true, onPressed: onLoad)
+        : LinkText('Başka cihaz', onTap: onLoad);
+    return BoxCard(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Row(
+        children: [
+          const DeviceArt(size: 44),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pending
+                      ? waiting!
+                      : none
+                      ? 'Cihaza yüklenmedi'
+                      : devices.join(', '),
+                  style: T.item,
+                ),
+                Text(
+                  pending
+                      ? 'Yüklendi, internet bekliyor'
+                      : none
+                      ? 'Öğrenciler yoklama veremez'
+                      : 'Ders yüklü',
+                  style: T.meta,
+                ),
+                if (below) ...[const SizedBox(height: 8), action],
+              ],
+            ),
+          ),
+          if (!below) ...[const SizedBox(width: 8), action],
+        ],
+      ),
+    );
+  }
+}
+
+/// Öğretmenin öğrenci olduğu bir derste yoklama açık.
+class _OpenMine extends StatelessWidget {
+  const _OpenMine(this.event, {required this.onTap});
+  final Doc event;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => BoxCard(
+    onTap: onTap,
+    radius: R.row,
+    padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+    child: Row(
+      children: [
+        const IconDisc('hand', bg: C.brandS, fg: C.brandD),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Aldığın derste yoklama açık', style: T.item),
+              Text(
+                '${lessonCode(event)} · ${lessonName(event)}',
+                style: T.meta,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        const BIcon('chev', size: 18, color: C.ctl),
+      ],
+    ),
+  );
+}
+
+/// Boş gün ya da biten gün: iki hafta içindeki ilk ders.
+class _Next extends StatefulWidget {
+  const _Next({required this.title, required this.from});
+  final String title;
+  final int from;
+  @override
+  State<_Next> createState() => _NextState();
+}
+
+class _NextState extends State<_Next> {
+  late final _events = watchEventsBetween(
+    widget.from,
+    widget.from + 14 * _dayMs,
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<Doc>>(
+    stream: _events,
+    builder: (context, snap) {
+      final next = snap.data
+          ?.where((e) => e['status'] != 'cancelled')
+          .firstOrNull;
+      return BoxCard(
+        padding: const EdgeInsets.all(20),
+        radius: R.hero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.title, style: T.h2),
+            if (next != null) ...[
+              const SizedBox(height: 16),
+              NextLesson(next),
+            ] else if (snap.hasData) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Önümüzdeki iki haftada ders görünmüyor.',
+                style: T.body.on(C.muted),
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}

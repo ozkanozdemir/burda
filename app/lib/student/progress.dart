@@ -1,321 +1,387 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../staff/data.dart' show Doc, Phase, Status, classify, phase;
-import '../staff/parts.dart' show BoxCard, EmptyCard;
-import '../ui/reasons.dart';
+import '../staff/data.dart' show Doc, Status;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
-import 'courses.dart' show MyCourseScreen;
+import 'courses.dart' show openCourse;
 import 'data.dart';
+import 'parts.dart';
+import 'tally.dart';
 
-// Devamım (design/index.html 8): dönemin devam oranı, haftalık çubuklar, sınıra yaklaşan ders, ders ders devam.
-// Oran = (Burda + Geç) / (işlenen − Mazeretli); Mazeretli orana katılmaz (DESIGN.md).
+// Devamım: önce sınırdaki ders (varsa), sonra dönemin devam oranı ve haftalar, sonra kalan hakka göre dersler.
+// Oran = (Burda + Geç) / (işlenen − Mazeretli); sayım tally.dart'tadır.
 
-class ProgressScreen extends StatefulWidget {
+class ProgressScreen extends StatelessWidget {
   const ProgressScreen({super.key});
-  @override
-  State<ProgressScreen> createState() => _ProgressScreenState();
-}
-
-class _Week {
-  int came = 0;
-  int held = 0;
-  bool late = false;
-  bool absent = false;
-}
-
-class _ProgressScreenState extends State<ProgressScreen> {
-  late final Stream<MyData> _data = watchMyData();
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<MyData>(
-    stream: _data,
-    builder: (context, snap) {
-      final d = snap.data;
-      final children = <Widget>[
-        Text('Devamım', style: t(28, w: FontWeight.w800, ls: -.035)),
-        const SizedBox(height: 16),
-        if (snap.hasError)
-          Text(
-            errorText(snap.error!),
-            style: t(14, w: FontWeight.w700, c: C.bad),
-          ),
-        if (d == null && !snap.hasError)
-          const Padding(
-            padding: EdgeInsets.all(30),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-      ];
-      if (d != null) children.addAll(_body(context, d));
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 120),
-        children: children,
-      );
-    },
+  Widget build(BuildContext context) => MyDataBuilder(
+    builder: (context, d, onWay) => AppList(
+      children: [
+        const PageHead('Devamım'),
+        ...dataStates(
+          d,
+          title: 'Devam bilgin yüklenemedi',
+          skeleton: [Skeleton.hero(height: 320, dark: true), Skeleton.rows(3)],
+          body: (d) => _body(d, onWay),
+        ),
+      ],
+    ),
   );
 
-  List<Widget> _body(BuildContext context, MyData d) {
-    final active = {
-      for (final c in d.courses)
-        if ((c['enrollment'] as Doc)['status'] == 'active')
-          c['id'] as String: c['course'] as Doc,
-    };
-    final done = d.events
-        .where(
-          (e) =>
-              active.containsKey(e['courseId']) &&
-              e['status'] != 'cancelled' &&
-              phase(e) == Phase.done,
-        )
-        .toList();
-    if (active.isEmpty) {
-      return [
-        const EmptyCard(
-          'Henüz devam bilgin yok',
-          'Bir dersin listesine eklenince ve dersler işlenince burada görünür.',
+  List<Widget> _body(MyData d, OnWay onWay) {
+    if (d.active.isEmpty) {
+      return const [
+        StateCard(
+          title: 'Henüz devam bilgin yok',
+          text:
+              'Öğretmenin seni bir dersin listesine ekleyince ve ilk ders işlenince devamın burada görünür.',
+          icon: 'chart',
         ),
       ];
     }
-
-    // Ders ders ve hafta hafta say.
-    final per = <String, (int came, int counted)>{};
-    final weeks = <int, _Week>{};
-    var came = 0, counted = 0;
-    final first = done.isEmpty
-        ? DateTime.now().millisecondsSinceEpoch
-        : startOf(done.first);
-    for (final e in done) {
-      final s = classify(d.attendance[e['id']], e, true);
-      if (s == null || s == Status.excused) continue; // yoklaması alınmamış ya da mazeretli
-      final ok = s == Status.present || s == Status.late;
-      final cid = e['courseId'] as String;
-      final p = per[cid] ?? (0, 0);
-      per[cid] = (p.$1 + (ok ? 1 : 0), p.$2 + 1);
-      came += ok ? 1 : 0;
-      counted++;
-      final w = weeks.putIfAbsent(
-        (startOf(e) - first) ~/ (7 * 86400000),
-        _Week.new,
-      );
-      w.held++;
-      w.came += ok ? 1 : 0;
-      w.late |= s == Status.late;
-      w.absent |= s == Status.absent;
-    }
-    final rate = counted == 0 ? null : (came / counted * 100).round();
-    final nWeeks = weeks.isEmpty
-        ? 0
-        : weeks.keys.reduce((a, b) => a > b ? a : b) + 1;
-
-    // Sınırdaki ders: devamsızlık hakkından en çok bir kaldı (summarize özeti).
-    final risky = [
-      for (final id in active.keys)
-        if (d.summaries[id] case final s?
-            when (s['limit'] as num? ?? 0) > 0 &&
-                (s['absencesLeft'] as num? ?? 99) <= 1)
-          (id, s),
-    ];
-
-    return [
-      Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-        decoration: BoxDecoration(
-          color: C.ink,
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: liftShadow,
+    final rows = [
+      for (final c in d.active)
+        (
+          id: c['id'] as String,
+          quota: d.quotaOf(c['id'] as String),
+          tally: d.tally(d.eventsOf(c['id'] as String), onWay),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+    ];
+    // Hakkı en az kalan üstte; hakkı bilinmeyen sonda. Eşitlikte haftalık sıra bozulmaz.
+    int left(int i) => rows[i].quota?.left ?? 1 << 20;
+    final order = [for (var i = 0; i < rows.length; i++) i]
+      ..sort((a, b) => left(a) != left(b) ? left(a) - left(b) : a - b);
+    final sorted = [for (final i in order) rows[i]];
+    final risky = [
+      for (final r in sorted)
+        if (r.quota case final q? when q.left <= 1) (r.id, q),
+    ];
+    final ids = {for (final r in rows) r.id};
+    return [
+      if (risky.isNotEmpty) _LimitCard(d, risky),
+      _RateCard(
+        d: d,
+        onWay: onWay,
+        events: [
+          for (final e in d.events)
+            if (ids.contains(e['courseId'])) e,
+        ],
+        // Hüküm yalnızca bütün derslerin hakkı biliniyorsa verilir.
+        safe: risky.isEmpty && rows.every((r) => r.quota != null),
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle('Derslerin'),
+          const SizedBox(height: 10),
+          ListCard(
+            children: [
+              for (final r in sorted) _CourseRow(d, r.id, r.quota, r.tally),
+            ],
+          ),
+        ],
+      ),
+    ];
+  }
+}
+
+/// Devamsızlık sınırındaki dersler: kırmızı çizgili kart (DESIGN.md, Çizgili Bekleme Kuralı).
+class _LimitCard extends StatelessWidget {
+  const _LimitCard(this.d, this.items);
+  final MyData d;
+  final List<(String, Quota)> items;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(R.card),
+      boxShadow: shadow,
+    ),
+    child: Stripes(
+      kind: StripeKind.limit,
+      radius: R.card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, (id, q)) in items.indexed) ...[
+            if (i > 0)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 18),
+                child: SizedBox(
+                  height: 1,
+                  child: ColoredBox(color: Color(0x33B91C1C)),
+                ),
+              ),
+            _row(context, id, q),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  Widget _row(BuildContext context, String id, Quota q) => Tappable(
+    radius: R.card,
+    scale: 1,
+    onTap: () => openCourse(context, id),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 14, 18),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Devam oranın',
-                        style: t(
-                          13,
-                          w: FontWeight.w700,
-                          c: const Color(0xFF9AA6BA),
-                        ),
+                if (q.left > 0)
+                  Text.rich(
+                    TextSpan(
+                      text: '${q.left}',
+                      style: T.numeral.copyWith(
+                        color: C.bad,
+                        fontFeatures: const [],
                       ),
-                      Text(
-                        rate == null ? '—' : '%$rate',
-                        style: t(
-                          64,
-                          w: FontWeight.w800,
-                          c: Colors.white,
-                          ls: -.05,
-                          h: .95,
-                          num: true,
-                        ),
+                      children: [
+                        TextSpan(text: ' hak kaldı', style: T.title.on(C.bad)),
+                      ],
+                    ),
+                  )
+                else
+                  Text(
+                    q.left == 0 ? 'Hakkın bitti' : 'Sınırı aştın',
+                    style: T.h2.on(C.bad),
+                  ),
+                const SizedBox(height: 6),
+                Text(d.nameOf(id), style: T.title),
+                const SizedBox(height: 4),
+                Text(
+                  '${quotaText(q)} ${switch (q.left) {
+                    < 0 => 'Ne yapabileceğini öğretmeninle konuş.',
+                    0 => 'Bir dersi daha kaçırırsan sınırı aşarsın.',
+                    _ => 'Bir dersi daha kaçırırsan hakkın biter.',
+                  }}',
+                  style: T.meta.on(C.ink2),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const BIcon('chev', size: 18, color: C.bad),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Koyu kart: devam oranı, nasıl hesaplandığı ve haftalar.
+class _RateCard extends StatelessWidget {
+  const _RateCard({
+    required this.d,
+    required this.onWay,
+    required this.events,
+    required this.safe,
+  });
+  final MyData d;
+  final OnWay onWay;
+  final List<Doc> events;
+  final bool safe;
+  @override
+  Widget build(BuildContext context) {
+    final tally = d.tally(events, onWay);
+    final text = t(15, w: FontWeight.w600, c: Colors.white, h: 1.4);
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: C.ink,
+        borderRadius: BorderRadius.circular(R.hero),
+        boxShadow: liftShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Devam oranın', style: T.label.on(C.darkMuted)),
+          const SizedBox(height: 8),
+          if (tally.counted == 0) ...[
+            Text('Henüz hesaplanmadı', style: T.h2.on(Colors.white)),
+            const SizedBox(height: 6),
+            Text(
+              'Yoklaması alınan ilk dersin bitince oranın burada görünür.',
+              style: text.on(C.darkMuted),
+            ),
+          ] else ...[
+            Text(
+              '%${(tally.came / tally.counted * 100).round()}',
+              style: T.display.on(Colors.white),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${tally.counted} dersin ${tally.came} tanesinde burdaydın.${safe ? ' Bütün derslerinde hakkın var.' : ''}',
+              style: text,
+            ),
+            const SizedBox(height: 20),
+            _Weeks(d: d, onWay: onWay, events: events, spoken: tally.spoken),
+            const SizedBox(height: 16),
+            TallyLegend(tally, dark: true),
+            const SizedBox(height: 12),
+            Text(
+              tally.of(Status.excused) > 0
+                  ? 'Geç burda sayılır, mazeretli hesaba katılmaz.'
+                  : 'Geç de burda sayılır.',
+              style: T.meta.on(C.darkMuted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Hafta hafta dersler: her ders bir parça. Altta gelinenler, üstte kaçırılanlar durur; parçanın rengi ve biçimi
+/// durumunu söyler.
+class _Weeks extends StatelessWidget {
+  const _Weeks({
+    required this.d,
+    required this.onWay,
+    required this.events,
+    required this.spoken,
+  });
+  final MyData d;
+  final OnWay onWay;
+  final List<Doc> events;
+  final String spoken;
+
+  /// Dar ekranda parçalar seçilir kalsın diye en çok bu kadar son hafta çizilir.
+  static const _max = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    final weeks = <int, Tally>{};
+    // Hafta numarası her dönem baştan başlar: yalnızca son dönem çizilir.
+    Object? term;
+    for (final e in events.reversed) {
+      final one = d.tally([e], onWay);
+      final s = one.counts.entries.where((x) => x.value > 0).firstOrNull?.key;
+      if (s == null) continue;
+      if (weeks.isEmpty) term = e['termId'];
+      if (e['termId'] != term) continue;
+      weeks.putIfAbsent(d.weekOf(e), Tally.new).add(s);
+    }
+    final last = weeks.keys.reduce(math.max);
+    final first = math.max(1, last - _max + 1);
+    final most = weeks.values
+        .map((w) => w.counted + w.of(Status.excused))
+        .reduce(math.max);
+    final h = (92 / most - 4).clamp(8.0, 18.0);
+    return Semantics(
+      label: '${last - first + 1} hafta: $spoken',
+      excludeSemantics: true,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final n = last - first + 1;
+          final wide = c.maxWidth / n;
+          // Hafta numarası sığmıyorsa aralıklı yazılır.
+          final label = MediaQuery.textScalerOf(context).scale(22);
+          final step = (label / wide).ceil();
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = first; i <= last; i++)
+                SizedBox(
+                  width: wide,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final s in const [
+                        Status.excused,
+                        Status.absent,
+                        Status.late,
+                        Status.present,
+                      ])
+                        for (var k = 0; k < (weeks[i]?.of(s) ?? 0); k++)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
+                            child: StatusMark(s, height: h, dark: true),
+                          ),
+                      const SizedBox(height: 2),
+                      SizedBox(
+                        height: MediaQuery.textScalerOf(context).scale(17),
+                        child: (i - first) % step == 0
+                            ? OverflowBox(
+                                maxWidth: label * 1.5,
+                                child: Text(
+                                  '$i',
+                                  style: T.label.on(C.darkMuted),
+                                ),
+                              )
+                            : null,
                       ),
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '$came / $counted',
-                      style: t(
-                        20,
-                        w: FontWeight.w800,
-                        c: Colors.white,
-                        num: true,
-                      ),
-                    ),
-                    Text(
-                      'ders',
-                      style: t(
-                        12,
-                        w: FontWeight.w600,
-                        c: const Color(0xFF9AA6BA),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 64,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Dersin devamı ve kalan hakkı.
+class _CourseRow extends StatelessWidget {
+  const _CourseRow(this.d, this.id, this.quota, this.tally);
+  final MyData d;
+  final String id;
+  final Quota? quota;
+  final Tally tally;
+  @override
+  Widget build(BuildContext context) {
+    final code = d.courseOf(id)['code'];
+    return Tappable(
+      radius: R.row,
+      scale: 1,
+      onTap: () => openCourse(context, id),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < (nWeeks == 0 ? 1 : nWeeks); i++)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: Builder(
-                          builder: (_) {
-                            final w = weeks[i];
-                            final h = w == null || w.held == 0
-                                ? .18
-                                : (w.came / w.held).clamp(.18, 1.0);
-                            final c = w == null
-                                ? const Color(0xFF243049)
-                                : (w.absent ? C.bad : (w.late ? C.warn : C.ok));
-                            return FractionallySizedBox(
-                              heightFactor: h,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: c,
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Text(d.nameOf(id), style: T.item),
+                      if (quota case final q?) QuotaChip(q),
+                    ],
+                  ),
+                  if (tally.counted > 0) ...[
+                    const SizedBox(height: 8),
+                    TallyBar(tally),
+                    const SizedBox(height: 6),
+                  ],
+                  Text(
+                    [
+                      ?code,
+                      tally.counted == 0
+                          ? 'henüz işlenen ders yok'
+                          : '${tally.came} / ${tally.counted} ders',
+                      if (quota == null && tally.counted > 0)
+                        'hakkın henüz hesaplanmadı',
+                    ].join(' · '),
+                    style: T.meta,
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${nWeeks == 0 ? 'Henüz işlenen ders yok' : '$nWeeks hafta'} · yeşil burda, amber geç, kırmızı gelmedi',
-              style: t(11.5, w: FontWeight.w600, c: const Color(0xFF9AA6BA)),
-            ),
+            const SizedBox(width: 10),
+            const BIcon('chev', size: 18, color: C.ctl),
           ],
         ),
       ),
-      for (final (id, s) in risky) ...[
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: C.badS,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: const BoxDecoration(
-                  color: C.bad,
-                  shape: BoxShape.circle,
-                ),
-                child: const BIcon('alert', size: 18, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${active[id]?['name'] ?? id}: sınırdasın',
-                      style: t(14.5, w: FontWeight.w800, c: C.bad),
-                    ),
-                    Text(
-                      '${s['limit']} devamsızlık hakkının ${s['absent']}\'ini kullandın.',
-                      style: t(13, w: FontWeight.w600, c: C.ink2),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-      const SizedBox(height: 20),
-      Text('Derslerin', style: t(15, w: FontWeight.w800)),
-      const SizedBox(height: 10),
-      BoxCard(
-        child: Column(
-          children: [
-            for (final (i, id) in active.keys.indexed) ...[
-              if (i > 0) const SizedBox(height: 14),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => MyCourseScreen(courseId: id),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${active[id]?['name'] ?? id}',
-                            style: t(14, w: FontWeight.w700),
-                          ),
-                        ),
-                        Text(
-                          '${per[id]?.$1 ?? 0} / ${per[id]?.$2 ?? 0}',
-                          style: t(13, w: FontWeight.w800, num: true),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Builder(
-                      builder: (_) {
-                        final p = per[id];
-                        final v = p == null || p.$2 == 0 ? 0.0 : p.$1 / p.$2;
-                        return ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: v,
-                            minHeight: 8,
-                            color: v < .7 ? C.warn : C.okFill,
-                            backgroundColor: C.line,
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ];
+    );
   }
 }
