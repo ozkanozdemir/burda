@@ -256,10 +256,7 @@ const wrong = computed(() => {
   else if (start && end && mins(end) - mins(start) > 480) e.end = 'Bir oturum en çok 8 saat sürer.';
   if (Object.keys(e).length || !slot.value) return e;
   const hit = clash(slot.value.a, slot.value.b);
-  // Telafinin kimliği ders, gün ve başlangıçtan oluşur: iptal edilmiş ya da taşınmış olanın yerine ikincisi açılamaz.
-  const same = mode.value !== 'move' && sessions.value?.find((s) => s.id === `${courseId.value}-telafi-${date}-${start.replace(':', '')}`);
   if (hit) e.slot = `Dersin ${shortDate(isoDay(hit.startAt))} ${range(hit)} oturumuyla çakışıyor. Başka bir gün ya da saat seç.`;
-  else if (same) e.slot = `Bu saatte daha önce açılıp ${same.status === 'cancelled' ? 'iptal edilen' : 'taşınan'} bir telafi var. Başlangıcı birkaç dakika değiştir.`;
   return e;
 });
 const err = (k) => wrong.value[k] ?? (tried.value ? empty.value[k] : '') ?? '';

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../staff/data.dart' show Doc, Phase, Status, ms, phase, taken;
+import '../staff/data.dart' show Doc, Phase, Status, byHand, ms, phase, taken;
 import '../staff/parts.dart' show StatusChip;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -754,7 +754,7 @@ class _WeekRow extends StatelessWidget {
           : 'Kaydın yok';
     }
     final at = a['deviceTime'];
-    if (a['source'] == 'manual' || a['reason'] != null || at == null) {
+    if (byHand(a) || at == null) {
       final why = reasonForStudent(a['reason']);
       return why == null ? 'Elle işlendi' : 'Elle · $why';
     }

@@ -44,9 +44,16 @@ service cloud.firestore {
       allow update: if instAdmin(inst);
       allow delete: if false;
 
+      // Kişileri, üyelik belgesinde de hâlâ kurum yöneticisi olan yazar (belirteç bir saat eski kalabilir) ve kendi
+      // yöneticiliğini bırakamaz, kendini çıkaramaz: her yazımdan sonra yazan kişi yöneticidir, kurum yöneticisiz kalmaz.
       match /members/{uid} {
-        allow read:  if staff(inst) || (mine(inst) && request.auth.uid == uid);
-        allow write: if instAdmin(inst);
+        // hasAny yalnız listede çalışır: roles başka türdeyse ya da yoksa reddedilir (claims.ts de yalnız listeyi sayar).
+        function admins(m) { return m.roles.hasAny(['inst_admin']); }
+        function me() { return get(/databases/$(database)/documents/institutions/$(inst)/members/$(request.auth.uid)).data; }
+        function stillAdmin() { return mine(inst) && has('inst_admin') && admins(me()); }
+        allow read:   if staff(inst) || (mine(inst) && request.auth.uid == uid);
+        allow create, update: if isAdmin() || (stillAdmin() && (request.auth.uid != uid || admins(request.resource.data)));
+        allow delete: if isAdmin() || (stillAdmin() && request.auth.uid != uid);
       }
 
       match /departments/{id} {
@@ -114,7 +121,8 @@ service cloud.firestore {
         allow read:   if canManage(inst, resource.data)
                       || (isStudent(inst) && exists(/databases/$(database)/documents/institutions/$(inst)/courses/$(courseId)/enrollments/$(request.auth.token.sid)));
         allow create: if canManage(inst, request.resource.data);
-        allow update: if canUpdate(inst);
+        // createdBy değişmez: aynı dersi aynı anda açan ikinci kişinin yazımı güncelleme sayılır, öncekini ezmesin.
+        allow update: if canUpdate(inst) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy']);
         allow delete: if manages(inst, resource.data);
 
         // Ders kaydı: silinmez, bırakan "dropped" olur.

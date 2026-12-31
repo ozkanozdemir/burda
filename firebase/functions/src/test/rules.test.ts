@@ -1,5 +1,6 @@
 // firestore.rules'u Firestore emulator'üne karşı rol rol dener. Emulator yoksa atlanır:
 //   npm run test:emulator
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
@@ -14,6 +15,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -22,6 +24,7 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -316,10 +319,124 @@ describe('Firestore kuralları (emulator)', { skip: !host && 'FIRESTORE_EMULATOR
       await assertSucceeds(updateDoc(doc(db('kurum'), `${D}/students/s-ee`), { departmentId: 'bm' }));
     });
 
+    it('aynı kimlikle açılan ikinci ders öncekini ezmez; dersin düzenlenmesi geçer', async () => {
+      const p = `${D}/courses/bm309-2027-bahar`;
+      const yeni = (who: string) => ({ code: 'BM309', departmentId: 'bm', instructorUids: ['u-murat'], createdBy: `u-${who}`, updatedAt: Timestamp.now() });
+      // Gerçekten aynı anda: panel ikisinde de "ders yok" görmüş, ikisi de yazıyor.
+      for (let i = 0; i < 10; i++) {
+        const who = ['murat', 'kurum', 'bolumBM'];
+        const r = await Promise.allSettled(who.map((w) => setDoc(doc(db(w), `${p}${i}`), yeni(w))));
+        const won = who.filter((_, k) => r[k].status === 'fulfilled');
+        assert.equal(won.length, 1);
+        assert.equal((await getDoc(doc(db('kurum'), `${p}${i}`))).data()!.createdBy, `u-${won[0]}`);
+      }
+      await assertSucceeds(setDoc(doc(db('murat'), p), yeni('murat')));
+      await assertFails(setDoc(doc(db('kurum'), p), yeni('kurum')));
+      await assertFails(updateDoc(doc(db('murat'), p), { createdBy: 'u-kemal' }));
+      await assertFails(updateDoc(doc(db('kurum'), p), { createdBy: deleteField() }));
+      await assertSucceeds(updateDoc(doc(db('kurum'), p), { name: 'Mobil', instructorUids: ['u-kemal'], updatedAt: Timestamp.now() }));
+      // createdBy'ı olmayan eski ders: düzenlenir ama üstüne ders açılamaz.
+      await assertSucceeds(updateDoc(doc(db('murat'), `${D}/courses/bm305`), { schedule: [], updatedAt: Timestamp.now() }));
+      await assertFails(setDoc(doc(db('murat'), `${D}/courses/bm305`), yeni('murat')));
+    });
+
     it('kurumu yalnızca sistem yöneticisi açar', async () => {
       await assertSucceeds(setDoc(doc(db('admin'), 'institutions/yeni'), { name: 'Yeni' }));
       await assertFails(setDoc(doc(db('kurum'), 'institutions/yeni2'), { name: 'Yeni' }));
       await assertFails(deleteDoc(doc(db('admin'), D)));
+    });
+  });
+
+  describe('kişiler (members)', () => {
+    const uye = (uid: string) => `${D}/members/${uid}`;
+    /** Belirtecinde kurum yöneticisi yazan kullanıcı; üyelik belgesi ayrıdır. */
+    const yonetici = (uid: string) => env.authenticatedContext(uid, { inst: 'dpu', roles: ['inst_admin', 'instructor'] }).firestore() as unknown as Firestore;
+    const yoneticiler = async (...uids: string[]) => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const f = ctx.firestore() as unknown as Firestore;
+        await Promise.all(uids.map((u) => setDoc(doc(f, uye(u)), { name: u, email: `${u}@dpu.test`, roles: ['inst_admin', 'instructor'], departmentIds: [] })));
+      });
+    };
+    const kalan = async () => {
+      const s = await getDocs(collection(db('admin'), `${D}/members`));
+      return s.docs.filter((d) => (d.data().roles ?? []).includes('inst_admin')).length;
+    };
+
+    beforeEach(async () => {
+      await yoneticiler('u-y1', 'u-y2');
+      await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore() as unknown as Firestore, uye('u-murat')), { name: 'Murat', roles: ['instructor'], departmentIds: ['bm'] }));
+    });
+
+    it('yönetici başkasını düzenler, yönetici yapar, yöneticiliğini alır, çıkarır', async () => {
+      const y = yonetici('u-y1');
+      await assertSucceeds(updateDoc(doc(y, uye('u-murat')), { name: 'Dr. Murat', updatedAt: Timestamp.now() }));
+      await assertSucceeds(updateDoc(doc(y, uye('u-murat')), { roles: ['inst_admin', 'instructor'], updatedAt: Timestamp.now() }));
+      await assertSucceeds(updateDoc(doc(y, uye('u-murat')), { roles: ['instructor'], departmentIds: [], updatedAt: Timestamp.now() }));
+      await assertSucceeds(deleteDoc(doc(y, uye('u-murat'))));
+      await assertSucceeds(updateDoc(doc(y, uye('u-y2')), { roles: ['advisor'] }));
+    });
+
+    it('kendi adını ve öteki rollerini değiştirir; kendi yöneticiliğini kaldıramaz, kendini çıkaramaz', async () => {
+      const y = yonetici('u-y1');
+      await assertSucceeds(updateDoc(doc(y, uye('u-y1')), { name: 'Yeni ad', updatedAt: Timestamp.now() }));
+      await assertSucceeds(updateDoc(doc(y, uye('u-y1')), { roles: ['inst_admin', 'dept_admin'], departmentIds: ['bm'] }));
+      await assertFails(updateDoc(doc(y, uye('u-y1')), { roles: ['instructor'] }));
+      await assertFails(updateDoc(doc(y, uye('u-y1')), { roles: [] }));
+      await assertFails(updateDoc(doc(y, uye('u-y1')), { roles: deleteField() }));
+      await assertFails(updateDoc(doc(y, uye('u-y1')), { roles: { inst_admin: true } })); // claims.ts yalnız listeyi rol sayar
+      await assertFails(setDoc(doc(y, uye('u-y1')), { name: 'Rolsüz' }));
+      await assertFails(deleteDoc(doc(y, uye('u-y1'))));
+      const b = writeBatch(y); // tek yazımda öteki yöneticiyi alıp kendini de bırakamaz
+      b.update(doc(y, uye('u-y2')), { roles: ['instructor'] });
+      b.delete(doc(y, uye('u-y1')));
+      await assertFails(b.commit());
+    });
+
+    it('çıkarılan ya da yöneticiliği alınan kişi, belirteci sürse de yazamaz', async () => {
+      const y = yonetici('u-y2');
+      await assertSucceeds(updateDoc(doc(yonetici('u-y1'), uye('u-y2')), { roles: ['instructor'] }));
+      await assertFails(deleteDoc(doc(y, uye('u-y1'))));
+      await assertFails(updateDoc(doc(y, uye('u-y2')), { roles: ['inst_admin'] }));
+      await assertSucceeds(deleteDoc(doc(yonetici('u-y1'), uye('u-y2'))));
+      await assertFails(updateDoc(doc(y, uye('u-murat')), { name: 'x' }));
+      await assertFails(setDoc(doc(y, uye('u-y2')), { name: 'Geri', roles: ['inst_admin'] }));
+    });
+
+    it('aynı anda birbirini çıkaran ya da rolünü alan yöneticilerden en az biri kalır', async () => {
+      const [y1, y2, y3] = ['u-y1', 'u-y2', 'u-y3'].map(yonetici);
+      const cikar = (y: Firestore, uid: string) => deleteDoc(doc(y, uye(uid)));
+      const rolAl = (y: Firestore, uid: string) => updateDoc(doc(y, uye(uid)), { roles: ['instructor'] });
+      // Kural öteki yöneticinin de yazdığı belgeyi okur; emulator'de ikisi kilitlenip ikisi birden de reddedilebilir (~2 sn).
+      for (const [a, b] of [[cikar, cikar], [rolAl, cikar], [rolAl, rolAl]]) {
+        await yoneticiler('u-y1', 'u-y2');
+        const r = await Promise.allSettled([a(y1, 'u-y2'), b(y2, 'u-y1')]);
+        const ok = r.filter((x) => x.status === 'fulfilled').length;
+        assert.ok(ok <= 1);
+        assert.equal(await kalan(), 2 - ok);
+      }
+      await yoneticiler('u-y1', 'u-y2', 'u-y3');
+      await Promise.allSettled([cikar(y1, 'u-y2'), rolAl(y2, 'u-y3'), cikar(y3, 'u-y1')]);
+      assert.ok((await kalan()) >= 1);
+    });
+
+    it('toplu yazım kuralın belge okuma sınırına takılmaz', async () => {
+      const y = yonetici('u-y1');
+      const b = writeBatch(y);
+      for (let i = 0; i < 40; i++) b.set(doc(y, uye(`u-toplu${i}`)), { name: `${i}`, roles: ['instructor'], departmentIds: [] });
+      await assertSucceeds(b.commit());
+    });
+
+    it('sistem yöneticisi hepsini yapar; öteki roller ve başka kurum yazamaz', async () => {
+      const a = db('admin');
+      await assertSucceeds(setDoc(doc(a, uye('u-admin')), { name: 'Yönetici', roles: ['inst_admin'] }));
+      await assertSucceeds(updateDoc(doc(a, uye('u-admin')), { roles: ['instructor'] }));
+      await assertSucceeds(deleteDoc(doc(a, uye('u-admin'))));
+      for (const who of ['murat', 'bolumBM', 'danisman', 'ali', 'b204', 'disKurum'] as const) {
+        await assertFails(updateDoc(doc(db(who), uye('u-murat')), { name: 'x' }));
+        await assertFails(deleteDoc(doc(db(who), uye('u-y1'))));
+      }
+      await assertSucceeds(getDocs(collection(db('murat'), `${D}/members`))); // okuma değişmedi
+      await assertFails(getDocs(collection(db('ali'), `${D}/members`)));
     });
   });
 });

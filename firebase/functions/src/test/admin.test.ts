@@ -7,7 +7,7 @@ import { before, beforeEach, describe, it } from 'node:test';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 
-import { provisionDeviceCore, unlinkStudentAccountCore, type DeviceAuth } from '../admin.js';
+import { provisionDeviceCore, syncDeviceNetwork, unlinkStudentAccountCore, type DeviceAuth } from '../admin.js';
 import type { Caller } from '../checkin.js';
 import { parsePhoneKey, registerPhoneCore, removePhoneCore } from '../phone.js';
 import { phoneKeyId } from '../receipt.js';
@@ -33,6 +33,7 @@ class FakeAuth implements DeviceAuth {
   }
   async createUser(p: { uid: string; email: string; password: string }) {
     if (this.users.has(p.uid)) throw Object.assign(new Error('var'), { code: 'auth/uid-already-exists' });
+    if ([...this.users.values()].some((u) => u.email === p.email)) throw Object.assign(new Error('var'), { code: 'auth/email-already-exists' });
     this.users.set(p.uid, { email: p.email, password: p.password });
   }
   async updateUser(uid: string, p: { password: string; disabled?: boolean }) {
@@ -208,10 +209,24 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       assert.deepEqual((await db.doc(`${D}/deviceSecrets/burda-B204`).get()).data(), {
         key: k2,
         version: 2,
+        psk: first.psk,
         createdAt: (await db.doc(`${D}/deviceSecrets/burda-B204`).get()).data()?.createdAt,
       });
       await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 2 })), 'kv');
       await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 1 })), 'kv');
+    });
+
+    it('kartın sürümü 255ten sonra 1e döner; eski anahtarla dönülmez', async () => {
+      const last = key();
+      await provisionDeviceCore(db, auth, kurum, req({ kv: 254 }));
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 1 })), 'kv'); // sayaç daha dolmadı
+      await provisionDeviceCore(db, auth, kurum, req({ kv: 255, key: last }));
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 1, key: last })), 'kv');
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 2 })), 'kv');
+      assert.equal((await provisionDeviceCore(db, auth, kurum, req({ kv: 1 }))).kv, 1);
+      assert.equal((await db.doc(`${D}/devices/burda-B204`).get()).data()?.keyVersion, 1);
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ kv: 1 })), 'kv');
+      assert.equal((await provisionDeviceCore(db, auth, kurum, req({ kv: 2 }))).kv, 2);
     });
 
     it('devre dışı cihazı yeniden kurunca etkinleştirir', async () => {
@@ -222,6 +237,44 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       assert.equal(dev.enabled, true);
       assert.equal(dev.disabledAt, undefined);
       assert.equal(auth.users.get('burda-B204')?.disabled, false);
+    });
+
+    it('devre dışı cihazın ağı uygulamalara inmez; yeniden etkinleşince ve yeniden kurulunca aynı şifreyle döner', async () => {
+      const aps = async () => (await db.doc(`${D}/network/current`).get()).data()?.aps;
+      const dev = db.doc(`${D}/devices/burda-B204`);
+      const a = await provisionDeviceCore(db, auth, kurum, req());
+      const b = await provisionDeviceCore(db, auth, kurum, req({ deviceId: 'esp-8', no: 8 }));
+      const [apA, apB] = [{ deviceId: 'burda-B204', no: 7, ssid: 'burda-007', psk: a.psk }, { deviceId: 'esp-8', no: 8, ssid: 'burda-008', psk: b.psk }];
+      await syncDeviceNetwork(db, 'dpu', 'burda-B204'); // etkin ve listede: değişmez
+      assert.deepEqual(await aps(), [apA, apB]);
+
+      await dev.update({ enabled: false, disabledAt: Timestamp.now() });
+      for (let i = 0; i < 2; i++) await syncDeviceNetwork(db, 'dpu', 'burda-B204'); // tetikleyici iki kez gelebilir
+      assert.deepEqual(await aps(), [apB]);
+      assert.equal((await db.doc(`${D}/deviceSecrets/burda-B204`).get()).data()?.psk, a.psk);
+
+      await dev.update({ enabled: true });
+      for (let i = 0; i < 2; i++) await syncDeviceNetwork(db, 'dpu', 'burda-B204');
+      assert.deepEqual(await aps(), [apB, apA]);
+
+      await dev.update({ enabled: false });
+      await syncDeviceNetwork(db, 'dpu', 'burda-B204');
+      const c = await provisionDeviceCore(db, auth, kurum, req({ kv: 2, no: 9 }));
+      assert.equal(c.psk, a.psk); // yeniden kurulum şifreyi değiştirmez
+      assert.deepEqual(await aps(), [apB, { ...apA, no: 9, ssid: 'burda-009' }]);
+    });
+
+    it('silinen cihazın ağı listeden çıkar; şifresi, anahtar kaydı olmayan eski cihazda da saklanır', async () => {
+      const ap = { deviceId: 'esp-eski', no: 3, ssid: 'burda-003', psk: 'eski-sifre' };
+      await db.doc(`${D}/network/current`).set({ aps: [ap] });
+      await syncDeviceNetwork(db, 'dpu', 'esp-eski');
+      assert.deepEqual((await db.doc(`${D}/network/current`).get()).data(), { aps: [] });
+      assert.equal((await provisionDeviceCore(db, auth, kurum, req({ deviceId: 'esp-eski', no: 3 }))).psk, 'eski-sifre');
+      // Hiç kurulmamış cihaz: ağ listesi de anahtar kaydı da oluşmaz.
+      await db.doc(`${D}/devices/esp-bos`).set({ enabled: true, no: 4 });
+      await syncDeviceNetwork(db, 'dpu', 'esp-bos');
+      assert.equal((await db.doc(`${D}/deviceSecrets/esp-bos`).get()).exists, false);
+      assert.equal((await db.doc(`${D}/network/current`).get()).data()?.aps.length, 1);
     });
 
     it('yetkisizi ve bozuk isteği reddeder', async () => {
@@ -259,6 +312,9 @@ describe('yönetim Function\'ları (emulator)', { skip: !host && 'FIRESTORE_EMUL
       auth.users.set('esp-dis', { email: 'esp-dis@devices.burda', password: 'eski', claims: { inst: 'baska', roles: ['device'] } });
       await rejects(provisionDeviceCore(db, auth, kurum, req({ deviceId: 'esp-dis' })), 'inst');
       assert.equal(auth.users.get('esp-dis')?.password, 'eski');
+      // Kimliği yalnızca büyük-küçük harfle ayrılan cihazın e-postası aynıdır.
+      await rejects(provisionDeviceCore(db, auth, kurum, req({ deviceId: 'ESP-dis' })), 'account');
+      assert.equal(auth.users.has('ESP-dis'), false);
     });
   });
 

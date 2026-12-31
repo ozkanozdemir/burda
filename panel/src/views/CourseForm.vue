@@ -15,8 +15,8 @@ import StateCard from '../components/StateCard.vue';
 import Stepper from '../components/Stepper.vue';
 import { session } from '../session.js';
 import { saveCourse, slug, watchCourse, watchCourseEvents, watchCourses, watchDepartments, watchDevices, watchMembers, watchRooms, watchTerms } from '../data.js';
-import { openAt, phase } from '../attendance.js';
-import { errorText, expandSchedule, isoDay, localParts, matches, ms, shortDate, termWeeks, weekdayName, WEEKDAYS } from '../format.js';
+import { errorText, isoDay, localParts, matches, shortDate, termWeeks, weekdayName, WEEKDAYS } from '../format.js';
+import { coursePlan } from '../plan.js';
 import { ask, now, offlineSince, toast } from '../ui.js';
 
 const route = useRoute();
@@ -191,38 +191,7 @@ const slotErr = (i) => (tried.value || (form.slots[i].start && form.slots[i].end
 const term = computed(() => data.terms.find((t) => t.id === form.termId) ?? null);
 const termHelp = computed(() => (term.value ? `${shortDate(term.value.startDate)} – ${shortDate(term.value.endDate)}, ${termWeeks(term.value)} hafta` : ''));
 const limitPct = computed(() => session.instDoc?.absenceLimitPct ?? 30);
-/** Yeniden planlanabilen oturum (functions/src/plan.ts replannable): başlamamış, elle düzenlenmemiş, telafi değil. */
-const movable = (e) => openAt(e) > now.value && e.kind !== 'makeup' && !e.edited && !e.roomOverride && (e.status === 'planned' || (e.status === 'cancelled' && e.cancelReason === 'schedule'));
-const plan = computed(() => {
-  const { sessions, holidays } = expandSchedule(form.slots.filter(slotOk), term.value, now.value);
-  const old = new Map((data.events ?? []).map((e) => [e.id, e]));
-  const want = new Map(sessions.map((s) => [`${editId.value}-${s.date}-${s.start.replace(':', '')}`, s]));
-  const stay = [...old.values()].filter((e) => !movable(e) && e.status !== 'cancelled');
-  const all = stay.map((e) => ms(e.startAt));
-  const change = { added: 0, dropped: 0, moved: 0 };
-  const again = [];
-  // Aynı günde biri düşüp öteki eklenirse oturumun saati değişmiş demektir.
-  const gone = [...old.values()].filter((e) => movable(e) && e.status !== 'cancelled' && !want.has(e.id)).map((e) => localParts(e.startAt).date);
-  for (const [id, s] of want) {
-    const e = old.get(id);
-    if (e && !movable(e)) continue;
-    all.push(s.startAt);
-    if (!e || e.status === 'cancelled') {
-      const same = gone.indexOf(s.date);
-      if (same < 0) {
-        change.added++;
-        // Elle iptal edilen ya da taşınan oturumun asıl günü kimliğindedir; yeni saat o güne yeniden oturum açar (planEvents).
-        const kept = [...old.values()].find((o) => o.edited && o.kind !== 'makeup' && !want.has(o.id) && o.id.startsWith(`${editId.value}-${s.date}-`));
-        if (kept) again.push({ date: s.date, e: kept });
-      } else (gone.splice(same, 1), change.moved++);
-    }
-    else if (localParts(e.endAt).time !== s.end || (e.roomId ?? '') !== s.roomId) change.moved++;
-  }
-  change.dropped = gone.length;
-  all.sort((a, b) => a - b);
-  const done = stay.filter((e) => phase(e, now.value) === 'done').length;
-  return { total: all.length, first: all[0], last: all.at(-1), done, holidays, change, again };
-});
+const plan = computed(() => coursePlan(editId.value, form.slots.filter(slotOk), term.value, data.events ?? [], now.value));
 const when = (t) => `${shortDate(isoDay(t))} ${localParts(t).time}`;
 const holidayText = computed(() => {
   const h = plan.value.holidays.map((x) => shortDate(x.date));
@@ -235,11 +204,10 @@ const changeText = computed(() => {
 });
 // Uyarılar kaydı engellemez.
 const warnings = computed(() => {
-  const w = plan.value.again.map(({ date, e }) =>
-    e.status === 'cancelled'
-      ? `${shortDate(date)} dersi iptal edilmişti, yeni saatle yeniden açılır.`
-      : `${shortDate(date)} dersi elle düzenlenmişti (${when(ms(e.startAt))}). Aynı kalır, ${shortDate(date)} için yeni saatle bir oturum daha açılır.`,
-  );
+  const w = [];
+  // Yalnız saat değişince: kayıtlı saatlerin atladığı ders zaten biliniyor.
+  const held = changed.value.includes('slots') ? plan.value.held.map(when) : [];
+  if (held.length) w.push(`${held.length > 3 ? `${held.slice(0, 2).join(', ')} ve ${held.length - 2} gün daha` : held.join(', ')} için yeni oturum açılmaz: yerindeki ders elle iptal edilmiş ya da düzenlenmiş, öyle kalır.`);
   const others = data.courses.filter((c) => c.id !== editId.value && c.termId === form.termId);
   for (const s of form.slots.filter(slotOk)) {
     for (const c of others) {

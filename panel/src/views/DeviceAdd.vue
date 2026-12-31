@@ -142,10 +142,12 @@ async function install() {
   const l = link;
   const { deviceId, hasKey } = info.value;
   try {
-    // 1. Yeni anahtar: sürüm kayıtlıdan büyük olmalı (eski anahtara dönülmez); kart her `key new`de bir artırır.
+    // 1. Yeni anahtar: sürüm kayıtlıdan büyük olmalı (eski anahtara dönülmez); kart her `key new`de bir artırır,
+    // 255'ten sonra 1'e döner. Sunucu da böyle denetler (functions/src/admin.ts checkKeyVersion).
     const floor = known.value?.keyVersion ?? 0;
+    const newer = (kv) => kv > floor || (floor === 255 && kv === 1);
     let k = null;
-    for (let i = 0; i < 20 && (!k || k.kv <= floor); i++) {
+    for (let i = 0; i < 20 && (!k || !newer(k.kv)); i++) {
       const cmd = hasKey || half.value === deviceId ? 'key new onay' : 'key new';
       half.value = deviceId;
       const out = await l.command(cmd, /^KEY kv=\d+ \S+/m, 5000);

@@ -4,6 +4,8 @@
 // Ne zaman: zamanlanmış closeDueEvents bitişi geçmiş oturumları kapatır ve özetler. Kapandıktan sonra gelen kayıt
 // (makbuz 48 saat geçerli) ya da düzeltme yalnızca o öğrenciyi ve oturum sayılarını günceller. Açık oturumda
 // her kayıtta özet hesaplanmaz; panelin canlı ekranı kayıtları kendisi sayar.
+// Kapanışta özet yarıda kalırsa (hata, süre aşımı) oturumda summaryDue durur; closeDueEvents'in bir sonraki çalışması
+// tamamlar. Tek kaydın özeti düşerse tetikleyici yeniden çağrılır (index.ts, retry).
 //
 // Durumlar (§4.1): status boşsa saatten: deviceTime ≤ startAt + lateAfterMin → present, sonrası → late.
 // Elle düzeltme (status) saatin önüne geçer. Listede olup kaydı olmayan → absent; ama hiç cihaza yüklenmemiş ve hiç kaydı
@@ -74,67 +76,122 @@ async function context(db: Firestore, inst: string, eventId: string): Promise<Ct
   return { inst, eventId, event, planned: agg.data().count, absenceLimitPct: typeof pct === 'number' ? pct : 30 };
 }
 
-/** Oturumun sayılarını bütün kayıtlarından yeniden hesaplar. */
-async function writeCounts(db: Firestore, ctx: Ctx): Promise<{ counts: Counts; byStudent: Map<string, Status> }> {
-  const evRef = db.doc(`institutions/${ctx.inst}/events/${ctx.eventId}`);
-  const atts = await evRef.collection('attendance').get();
-  const roster = new Set<string>(Array.isArray(ctx.event.roster) ? ctx.event.roster : []);
-  const byId = new Map(atts.docs.map((d) => [d.id, d.data()]));
-  const counts: Counts = { present: 0, late: 0, absent: 0, excused: 0, unlisted: 0, roster: roster.size };
-  const byStudent = new Map<string, Status>();
-  // Hiç cihaza yüklenmemiş ve tek kaydı olmayan oturumda yoklama alınmamıştır: listedekiler "Gelmedi" sayılmaz,
-  // oturum özete girmez (untaken). Öğretmen elle kayıt girerse alınmış sayılır, kaydı olmayan "Gelmedi" olur.
-  const untaken = !(Array.isArray(ctx.event.deviceIds) && ctx.event.deviceIds.length > 0) && byId.size === 0;
-  if (untaken) {
-    await evRef.update({ counts, untaken: true, summarizedAt: Timestamp.now() });
-    return { counts, byStudent };
-  }
-  for (const sid of new Set([...roster, ...byId.keys()])) {
-    const s = classify(byId.get(sid), ctx.event, roster.has(sid));
-    if (s) {
-      counts[s]++;
-      byStudent.set(sid, s);
-    } else {
-      counts.unlisted++;
-    }
-  }
-  await evRef.update({ counts, untaken: FieldValue.delete(), summarizedAt: Timestamp.now() });
-  return { counts, byStudent };
+const rosterOf = (event: DocumentData) => new Set<string>(Array.isArray(event.roster) ? event.roster : []);
+
+/** Oturumun kayıtlarının bir okunuşu. */
+interface Read {
+  records: Map<string, DocumentData>;
+  at: Timestamp;
+  sids: string[]; // listedekiler ve kaydı olanlar
+  untaken: boolean;
+  /** Oturumun bu okumayla yazıldığı an; sayılar daha yeni bir okumadan geldiyse boş. */
+  wroteAt?: Timestamp;
+  /** Yoklaması alınmamış oturum bu okumayla alınmış sayıldı (ya da tersi): listedeki herkesin özeti değişir. */
+  turned: boolean;
 }
 
-/** Öğrencilerin ders özetinde bu oturumun durumunu yazar ve toplamları yeniden türetir. */
-async function writeSummaries(db: Firestore, ctx: Ctx, statuses: Map<string, Status | null>): Promise<void> {
+const recordsOf = (db: Firestore, ctx: Ctx) => db.collection(`institutions/${ctx.inst}/events/${ctx.eventId}/attendance`);
+
+/**
+ * Oturumun sayılarını bütün kayıtlarından yeniden hesaplar; oturum artık kapanmış değilse (silindi, iptal edildi) null.
+ * Kilitlemez: ders çıkışında 50 telefon aynı anda makbuz gönderir, kayıtları da oturumu da kilitleyen işlemler birbirini
+ * bekler. Oturumda daha yeni bir okumanın sayıları varsa (summarizedAt) yazılmaz; onlar bu değişikliği de içerir.
+ */
+async function writeCounts(db: Firestore, ctx: Ctx): Promise<Read | null> {
+  const evRef = db.doc(`institutions/${ctx.inst}/events/${ctx.eventId}`);
+  const atts = await recordsOf(db, ctx).get();
+  const records = new Map(atts.docs.map((d) => [d.id, d.data()]));
+  const at = atts.readTime;
+  for (;;) {
+    const snap = await evRef.get();
+    const event = snap.data();
+    if (event?.status !== 'closed') return null;
+    const roster = rosterOf(event);
+    const sids = [...new Set([...roster, ...records.keys()])];
+    const before = event.untaken === true;
+    if (event.summarizedAt instanceof Timestamp && event.summarizedAt > at) return { records, at, sids, untaken: before, turned: false };
+    // Hiç cihaza yüklenmemiş ve tek kaydı olmayan oturumda yoklama alınmamıştır: listedekiler "Gelmedi" sayılmaz,
+    // oturum özete girmez (untaken). Öğretmen elle kayıt girerse alınmış sayılır, kaydı olmayan "Gelmedi" olur.
+    const untaken = !(Array.isArray(event.deviceIds) && event.deviceIds.length > 0) && records.size === 0;
+    const counts: Counts = { present: 0, late: 0, absent: 0, excused: 0, unlisted: 0, roster: roster.size };
+    if (!untaken) {
+      for (const sid of sids) counts[classify(records.get(sid), event, roster.has(sid)) ?? 'unlisted']++;
+      // Oturumun listesi başladıktan sonra değişmez; ders sürerken "Derse ekle" ile alınan öğrenci de sayılsın.
+      counts.roster = counts.present + counts.late + counts.absent + counts.excused;
+    }
+    try {
+      const turned = untaken !== before;
+      const { writeTime } = await evRef.update(
+        { counts, untaken: untaken ? true : FieldValue.delete(), summarizedAt: at, ...(turned && { summaryDue: true }) },
+        { lastUpdateTime: snap.updateTime! },
+      );
+      return { records, at, sids, untaken, wroteAt: writeTime, turned };
+    } catch (e) {
+      if ((e as { code?: number }).code !== 9) throw e; // 9 FAILED_PRECONDITION: araya başka yazım girdi, yeniden bakılır
+    }
+  }
+}
+
+/**
+ * Öğrencilerin ders özetinde bu oturumun durumunu yazar ve toplamları yeniden türetir. İşlem içinde: aynı öğrencinin iki
+ * oturumu aynı anda özetlenirse biri ötekinin yazdığını ezmesin. records verilmezse kayıt da işlemde okunur: aynı
+ * öğrencinin iki düzeltmesinden sonuncusu kalır.
+ */
+async function writeSummaries(db: Firestore, ctx: Ctx, sids: string[], untaken: boolean, records?: Read['records']): Promise<Status | null> {
+  const instRef = db.doc(`institutions/${ctx.inst}`);
   const courseId = ctx.event.courseId as string;
-  const entries = [...statuses];
-  for (let i = 0; i < entries.length; i += 200) {
-    const chunk = entries.slice(i, i + 200);
-    const refs = chunk.map(([sid]) => db.doc(`institutions/${ctx.inst}/students/${sid}/courses/${courseId}`));
-    // Oku-yaz işlem içinde: aynı öğrencinin iki oturumu aynı anda özetlenirse biri ötekinin yazdığını ezmesin.
-    await db.runTransaction(async (tx) => {
-      const snaps = await tx.getAll(...refs);
-      chunk.forEach(([, status], j) => {
-        const sessions = { ...((snaps[j].data()?.sessions ?? {}) as Record<string, Status>) };
-        if (status) sessions[ctx.eventId] = status;
-        else delete sessions[ctx.eventId]; // ör. listeden çıkarıldı ve kaydı yok
-        tx.set(refs[j], {
-          courseId,
-          termId: ctx.event.termId ?? null,
-          sessions,
-          ...summaryFrom(sessions, ctx.planned, ctx.absenceLimitPct),
-          updatedAt: Timestamp.now(),
-        });
+  const roster = rosterOf(ctx.event);
+  const refs = sids.map((sid) => instRef.collection('students').doc(sid).collection('courses').doc(courseId));
+  return db.runTransaction(async (tx) => {
+    const snaps = await tx.getAll(...refs, ...(records ? [] : sids.map((sid) => recordsOf(db, ctx).doc(sid))));
+    let status: Status | null = null;
+    sids.forEach((sid, j) => {
+      const sessions = { ...((snaps[j].data()?.sessions ?? {}) as Record<string, Status>) };
+      const att = records ? records.get(sid) : snaps[sids.length + j].data();
+      status = untaken ? null : classify(att, ctx.event, roster.has(sid));
+      if (!status && !(ctx.eventId in sessions)) return; // "Listede yok": almadığı dersin özeti açılmaz
+      if (status) sessions[ctx.eventId] = status;
+      else delete sessions[ctx.eventId]; // ör. listeden çıkarıldı ve kaydı yok
+      tx.set(refs[j], {
+        courseId,
+        termId: ctx.event.termId ?? null,
+        sessions,
+        ...summaryFrom(sessions, ctx.planned, ctx.absenceLimitPct),
+        updatedAt: Timestamp.now(),
       });
     });
+    return status; // tek öğrenci için
+  });
+}
+
+/**
+ * Oturumdaki herkesin özeti. Kayıtlar kilitlenmez: kapanış ders çıkışına denk gelir, telefonlar o sırada makbuz gönderir.
+ * Yazarken gelen kaydın tetikleyicisi özeti bizden önce yazmış, eski okuma onu ezmiş olabilir; değişenler yeniden yazılır.
+ */
+async function writeAllSummaries(db: Firestore, ctx: Ctx, r: Read): Promise<void> {
+  for (let i = 0; i < r.sids.length; i += 200) await writeSummaries(db, ctx, r.sids.slice(i, i + 200), r.untaken, r.records);
+  const again = await recordsOf(db, ctx).get();
+  await Promise.all(again.docs.filter((d) => d.updateTime > r.at).map((d) => writeSummaries(db, ctx, [d.id], false)));
+  // Herkes yazıldı. Bu arada oturuma başka yazım girdiyse işaret kalır: yarım kalan başka bir özetin olabilir, bir sonraki
+  // çalışma baştan özetler. Alınmamış oturum yeni alınmış sayıldıysa da kalır: süren kapanış eski okumasıyla bu özetleri
+  // silebilir.
+  if (r.wroteAt && !r.turned) await clearDue(db, ctx, r.wroteAt);
+}
+
+async function clearDue(db: Firestore, ctx: Pick<Ctx, 'inst' | 'eventId'>, lastUpdateTime?: Timestamp): Promise<void> {
+  try {
+    await db.doc(`institutions/${ctx.inst}/events/${ctx.eventId}`).update({ summaryDue: FieldValue.delete() }, lastUpdateTime ? { lastUpdateTime } : {});
+  } catch (e) {
+    if (![5, 9].includes((e as { code?: number }).code!)) throw e; // 5 NOT_FOUND: silindi, 9: araya başka yazım girdi
   }
 }
 
 /** Kapanmış oturumu baştan özetler: sayılar ve listedeki (ya da listeye alınmış) her öğrencinin özeti. */
-export async function summarizeEvent(db: Firestore, inst: string, eventId: string): Promise<Counts | null> {
+export async function summarizeEvent(db: Firestore, inst: string, eventId: string): Promise<void> {
   const ctx = await context(db, inst, eventId);
-  if (!ctx) return null;
-  const { counts, byStudent } = await writeCounts(db, ctx);
-  await writeSummaries(db, ctx, byStudent);
-  return counts;
+  const r = ctx && (await writeCounts(db, ctx));
+  if (r) await writeAllSummaries(db, ctx, r);
+  else await clearDue(db, { inst, eventId }); // kapanmış değil: özetlenecek bir şey yok
 }
 
 /** Kapanmış oturumda tek öğrencinin kaydı geldi ya da düzeltildi. */
@@ -143,15 +200,17 @@ export async function summarizeStudent(db: Firestore, inst: string, eventId: str
   const ev = await db.doc(`institutions/${inst}/events/${eventId}`).get();
   if (ev.data()?.status !== 'closed') return null;
   const ctx = await context(db, inst, eventId);
-  if (!ctx) return null;
-  const { byStudent } = await writeCounts(db, ctx);
-  const status = byStudent.get(sid) ?? null;
+  const r = ctx && (await writeCounts(db, ctx));
+  if (!r) return null;
   // Yoklaması alınmamış oturumda ilk kayıt: oturum artık alınmış, listedeki herkesin özeti yazılır.
-  await writeSummaries(db, ctx, ev.data()?.untaken === true ? byStudent : new Map([[sid, status]]));
-  return status;
+  if (r.turned) await writeAllSummaries(db, ctx, r);
+  return writeSummaries(db, ctx, [sid], r.untaken);
 }
 
-/** Bitişi geçmiş, planlı ya da açık oturumları kapatır ve özetler. Zamanlanmış görev çağırır. */
+/**
+ * Bitişi geçmiş, planlı ya da açık oturumları kapatır ve özetler; ardından yarıda kalmış özetleri tamamlar. Zamanlanmış
+ * görev çağırır. Dönen: kapatılan oturum sayısı.
+ */
 export async function closeDueEvents(db: Firestore, now = Date.now(), limit = 200): Promise<number> {
   const due = await db
     .collectionGroup('events')
@@ -159,19 +218,39 @@ export async function closeDueEvents(db: Firestore, now = Date.now(), limit = 20
     .where('endAt', '<', Timestamp.fromMillis(now))
     .limit(limit)
     .get();
+  let closed = 0;
   for (const e of due.docs) {
     const inst = e.ref.parent.parent?.id;
     if (!inst || e.ref.parent.parent?.parent.id !== 'institutions') continue;
-    // Önce kapanır (kapandıktan sonra gelen kayıt summarizeStudent'a düşsün), sonra özetlenir. Özetleme yarıda kalırsa
-    // eski durumuna döner: bir sonraki çalışmada yeniden denenir. Bir oturumun hatası ötekileri durdurmaz.
-    await e.ref.update({ status: 'closed', closedAt: Timestamp.fromMillis(now) });
+    try {
+      // Önce kapanır (kapandıktan sonra gelen kayıt summarizeStudent'a düşsün), sonra özetlenir. Sorgudan beri iptal
+      // edilmiş ya da taşınmış olabilir (editEvent): durum ve bitiş işlemde yeniden denetlenir.
+      const done = await db.runTransaction(async (tx) => {
+        const cur = (await tx.get(e.ref)).data();
+        if (!cur || !['planned', 'open'].includes(cur.status) || (ms(cur.endAt) ?? now) >= now) return false;
+        // Alınmamış oturum özetten önce de öyle görünsün: özet yarıda kalırsa ekranlar listeyi "Gelmedi" saymasın.
+        const empty = !cur.deviceIds?.length && (await tx.get(e.ref.collection('attendance').limit(1))).empty;
+        tx.update(e.ref, { status: 'closed', closedAt: Timestamp.fromMillis(now), summaryDue: true, ...(empty && { untaken: true }) });
+        return true;
+      });
+      if (!done) continue;
+      closed++;
+      await summarizeEvent(db, inst, e.id);
+    } catch (err) {
+      // Bir oturumun hatası ötekileri durdurmaz; kapanmış ama özeti yarıda kalmışsa aşağıda yeniden denenir.
+      console.error(`closeDueEvents: ${inst}/${e.id} kapatılamadı ya da özetlenemedi`, err);
+    }
+  }
+  // Kapatmadan sonra: buradaki bir hata (ör. dizin henüz yok) yeni biten oturumların kapanmasını engellemesin.
+  const left = await db.collectionGroup('events').where('summaryDue', '==', true).limit(limit).get();
+  for (const e of left.docs) {
+    const inst = e.ref.parent.parent?.id;
+    if (!inst || e.ref.parent.parent?.parent.id !== 'institutions') continue;
     try {
       await summarizeEvent(db, inst, e.id);
     } catch (err) {
-      await e.ref.update({ status: e.data().status, closedAt: FieldValue.delete() });
-      console.error(`closeDueEvents: ${inst}/${e.id} özetlenemedi`, err);
+      console.error(`closeDueEvents: ${inst}/${e.id} özeti tamamlanamadı`, err);
     }
   }
-  return due.size;
+  return closed;
 }
-

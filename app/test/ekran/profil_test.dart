@@ -500,6 +500,37 @@ void main() {
       tearDownWorld();
     });
 
+    test(
+      'hesap silinince ya da iptal edilince girişe dönülür; internet yoksa oturum kalır',
+      () async {
+        await setUpWorld();
+        final s = Session.instance;
+        backend.fakeUser = _Account('a', () async => {'sid': 'n-A'});
+        await s.claimNo('1');
+        var draws = 0;
+        void drawn() => draws++;
+        s.addListener(drawn);
+        addTearDown(() => s.removeListener(drawn));
+
+        backend.fakeUser = _Account('a', () async => throw Exception('ağ yok'));
+        s.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        await pumpEventQueue();
+        expect(s.sid, 'n-A');
+
+        // SDK, sunucu hesabı tanımayınca kullanıcıyı kendisi çıkarır.
+        draws = 0;
+        backend.fakeUser = _Account('a', () async {
+          backend.fakeUser = null;
+          throw Exception('user-not-found');
+        });
+        s.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        await pumpEventQueue();
+        expect((s.sid, s.stage), (null, Stage.welcome));
+        expect(draws, isPositive);
+        tearDownWorld();
+      },
+    );
+
     testWidgets('çıkışta vazgeçince oturum açık kalır', (t) async {
       await open(t, _tab(const ProfileScreen()), () => setUpWorld(pending: 2));
       await _tap(t, find.text('Çıkış yap'));

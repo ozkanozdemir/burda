@@ -223,6 +223,34 @@ void main() {
       await _close(t);
     });
 
+    testWidgets('Gelmedi yapıldıktan sonra makbuzu gelen kayıt elle değildir', (
+      t,
+    ) async {
+      await _open(
+        t,
+        const MyCourseScreen(courseId: 'bm305'),
+        world: () async {
+          final w = await setUpWorld();
+          await w.inst.collection('events/bm305-h6/attendance').doc(me).set({
+            'instId': 'dpu',
+            'studentId': me,
+            'source': 'app',
+            'listed': true,
+            'deviceTime': ts(liveStart - 42 * day - 4 * min),
+            'status': null,
+            'reason': 'Telefonu yanında değildi',
+            'editedAt': ts(liveStart - 42 * day),
+          });
+          _c.retry(); // sahte veritabanı yeni kaydı açık aboneliğe bildirmez
+          return w;
+        },
+      );
+      expect(find.text('Kaydın yok'), findsNothing);
+      expect(find.text('Elle · telefonun yanında değildi'), findsNothing);
+      expect(find.text('Kayıt ${hm(liveStart - 4 * min)}'), findsOneWidget);
+      await _close(t);
+    });
+
     testWidgets('telefondaki makbuz Gelmedi görünmez, dokunulmaz', (t) async {
       await _open(t, const MyCourseScreen(courseId: 'bm311'), world: _busy);
       expect(find.text('Yolda'), findsOneWidget);

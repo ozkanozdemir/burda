@@ -152,11 +152,16 @@ describe('submitCheckin (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST y
 
   it('öğretmen makbuzdan önce "Gelmedi" yaptıysa makbuz kaydı günceller ve izine yazar', async () => {
     const att = db.doc(`institutions/${INST}/events/bm305-2026-12-08/attendance/s-ali`);
-    await att.set({ instId: INST, studentId: 's-ali', source: 'manual', status: 'absent', listed: true, flags: [], editedBy: 'u-hoca' });
+    await att.set({
+      instId: INST, studentId: 's-ali', source: 'manual', status: 'absent', listed: true, flags: [],
+      reason: 'Derste yoktu', note: 'sınıfta görmedim', editedBy: 'u-hoca', editedAt: Timestamp.fromMillis(NOW - 1000),
+    });
     const r = receipt(ali);
     assert.deepEqual(await call(student('s-ali'), r), { status: 'ok', recordedAt: r.deviceTime });
     const doc = (await att.get()).data()!;
     assert.deepEqual([doc.status, doc.source, doc.flags, doc.receipt], [null, 'app', ['receipt-after-absent'], r]);
+    // Öğretmenin gerekçesi artık geçerli değil: kayıtta kalırsa ekranlar makbuzlu kaydı "Elle" gösterir (iz edits'te).
+    assert.deepEqual(['reason', 'note', 'editedBy', 'editedAt'].filter((k) => k in doc), []);
     const edits = (await att.collection('edits').get()).docs.map((d) => d.data());
     assert.deepEqual(edits.map((e) => [e.from, e.to, e.by]), [['absent', null, 'system']]);
     // Elle verilmiş başka bir durum (ör. Mazeretli) makbuzla değişmez.

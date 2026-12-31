@@ -380,6 +380,32 @@ void main() {
   });
 
   group('davranış', () {
+    flow(
+      'biten ders kapanana kadar şeritte Alınmadı yazmaz',
+      () async {
+        final w = await staff(Lesson.waiting);
+        await event(w).update({'endAt': ts(now - min)});
+        // Öğretmen elle yoklama almış.
+        await event(w).collection('attendance').doc('n-2023123011').set({
+          'source': 'manual',
+          'listed': true,
+          'status': 'present',
+          'reason': 'Cihaz sorunu',
+          'editedAt': ts(now),
+        });
+        return w;
+      },
+      (t, w) async {
+        final tile = find.bySemanticsLabel(RegExp('BM305 · Nesnelerin'));
+        expect(t.getSemantics(tile).label, endsWith('Bitti'));
+        await t.runAsync(
+          () => event(w).update({'status': 'closed', 'untaken': true}),
+        );
+        await settle(t);
+        expect(t.getSemantics(tile).label, endsWith('Alınmadı'));
+      },
+    );
+
     flow('yükleyince kart canlıya döner ve cihaz hatırlanır', loading, (
       t,
       w,

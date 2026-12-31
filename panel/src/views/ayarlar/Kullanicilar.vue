@@ -24,6 +24,8 @@ const ROLES = [
 ];
 const REASONS = {
   'format:email': 'Bu e-posta adresi geçersiz görünüyor.',
+  member: 'Bu kişi zaten kurumda. Rollerini listeden kişiyi açıp değiştir; giriş yapamıyorsa oradan şifre bağlantısını yeniden gönder.',
+  'other-inst': 'Bu e-postanın hesabı başka bir kurumda. Bir hesap tek kurumda olur, başka bir e-posta kullan.',
   device: 'Bu adres bir cihazın hesabı; kişi olarak eklenemez.',
   dept: 'Seçtiğin bölüm artık yok. Bölümü yeniden seç.',
   depts: 'Bölüm yöneticisine en az bir bölüm seç.',
@@ -63,6 +65,8 @@ const locked = computed(() => {
 const taught = computed(() => (win.m ? courses.list.filter((c) => c.instructorUids?.includes(win.m.id)) : []));
 /** Kişi giderse öğretmeni kalmayacak dersler. */
 const alone = computed(() => taught.value.filter((c) => c.instructorUids.length === 1));
+/** Öğretmenliği biten kişiyi sunucu derslerinden çıkarır (functions/src/members.ts leaveCourses). */
+const leaves = computed(() => `${courseList(taught.value)} ${taught.value.length > 1 ? 'derslerinden' : 'dersinden'} çıkar, geçmiş yoklamalar aynı kalır.${alone.value.length ? ` ${courseList(alone.value)} öğretmensiz kalır; yeni öğretmeni dersin sayfasından seç.` : ''}`);
 const existing = computed(() => (win.m ? null : members.list.find((m) => mailKey(m.email) === mailKey(win.email))));
 const errors = computed(() => {
   if (!win.tried && !existing.value) return {};
@@ -80,7 +84,7 @@ async function check() {
   win.tried = true;
   if (Object.keys(errors.value).length) return false;
   if (!win.m || !has(win.m, 'instructor') || win.roles.includes('instructor') || !taught.value.length) return true;
-  const text = alone.value.length ? `${courseList(alone.value)} öğretmensiz kalır; yeni öğretmeni dersin sayfasından seç.` : `${courseList(taught.value)} öteki öğretmenlerinde kalır.`;
+  const text = `${leaves.value} Rolü geri verirsen derslerine yeniden eklemen gerekir.`;
   return ask({ title: 'Öğretmen rolü kaldırılsın mı?', text, yes: 'Kaldır', danger: true });
 }
 async function submit() {
@@ -128,7 +132,7 @@ const mail = () => act('mail', async () => {
 });
 async function out() {
   const { m } = win;
-  const text = `Panele ve uygulamadaki öğretmen ekranlarına erişimi en geç bir saat içinde kapanır. Geçmiş yoklamalar ve düzeltmeleri silinmez.${alone.value.length ? ` ${courseList(alone.value)} öğretmensiz kalır; yeni öğretmeni dersin sayfasından seç.` : ''}`;
+  const text = `Panele ve uygulamadaki öğretmen ekranlarına erişimi en geç bir saat içinde kapanır. ${taught.value.length ? leaves.value : 'Geçmiş yoklamalar ve düzeltmeleri silinmez.'}`;
   if (!(await ask({ title: `${nameOf(m)} kurumdan çıkarılsın mı?`, text, yes: 'Çıkar', danger: true }))) return;
   await act('out', async () => {
     await removeMember(m.id);
@@ -197,7 +201,7 @@ function show(m) {
             <div :class="['inp', { bad: errors.name }]"><Icon name="user" /><input :id="f.id" v-bind="f.aria" v-model="win.name" placeholder="Dr. Deniz Yılmaz" maxlength="120" autocomplete="off" :disabled="busy" /></div>
           </Field>
         </div>
-        <div v-if="existing" class="box blue"><Icon name="user" /><div class="grow">Rollerini değiştirmek için kişiyi aç<p>Davet, var olan rollerini siler; bu yüzden ikinci kez gönderilmez.</p></div><button type="button" class="btn ghost xs" @click="show(existing)">Kişiyi aç</button></div>
+        <div v-if="existing" class="box blue"><Icon name="user" /><div class="grow">Rollerini değiştirmek için kişiyi aç<p>Davet yalnız yeni kişiler içindir; var olan kişinin rolleri buradan değişir.</p></div><button type="button" class="btn ghost xs" @click="show(existing)">Kişiyi aç</button></div>
 
         <fieldset :data-bad="errors.roles ? '' : undefined">
           <legend class="lb">Roller</legend>
@@ -217,7 +221,7 @@ function show(m) {
           <p v-else-if="!win.roles.includes('dept_admin')" class="help">Listede görünür, yetki vermez.</p>
         </fieldset>
 
-        <p v-if="!win.m" class="note"><Icon name="mail" /><span>Hesabı yoksa açılır ve e-postasına şifre belirleme bağlantısı gider. Aynı adresin Google hesabıyla da girebilir.</span></p>
+        <p v-if="!win.m" class="note"><Icon name="mail" /><span>Hesabı yoksa açılır ve e-postasına şifre belirleme bağlantısı gider. Hesabı var ama e-postası doğrulanmamışsa eski şifresi geçersiz olur, ona da bağlantı gider. Aynı adresin Google hesabıyla da girebilir.</span></p>
         <template v-else>
           <ul class="rows acts2">
             <li>

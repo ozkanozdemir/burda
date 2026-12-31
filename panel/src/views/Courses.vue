@@ -174,7 +174,7 @@ const ahead = computed(() => listed.value.filter((s) => !doneBy(s)));
 const live = computed(() => ahead.value.filter(isLive));
 const coming = computed(() => ahead.value.filter((s) => !isLive(s)));
 
-/** Bitmiş oturumun sayıları; yoklama alınmadıysa ya da sayılar henüz gelmediyse null. Sunucunun roster'ı sonradan eklenenleri bilmez. */
+/** Bitmiş oturumun sayıları; yoklama alınmadıysa ya da sayılar henüz gelmediyse null. Sayılardaki roster eski oturumlarda derse sonradan eklenenleri bilmez. */
 function tally(s) {
   const k = s.counts;
   if (!k || phase(s, now.value) !== 'done' || !taken(s)) return null;

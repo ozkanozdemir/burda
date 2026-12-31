@@ -202,7 +202,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
       backend.resetPassword(email.trim());
 
   Future<void> signOut() async {
-    await backend.signOut();
+    if (backend.user != null) await backend.signOut();
     Receipts.owner = null;
     _uid = null;
     claims = const {};
@@ -299,12 +299,14 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Numara başka hesaba bağlandıysa (K18) belirteç iptal edilmiştir: oturum kapanır.
+  /// Numara başka hesaba bağlandıysa (K18) belirteç iptal edilmiştir: oturum kapanır. İptal edilmiş ya da silinmiş hesabı
+  /// SDK belirteci tazelerken kendisi çıkarır; ekran da girişe döner.
   Future<void> _checkAccount() async {
-    if (backend.user == null || _checking) return;
+    if (_checking) return;
     _checking = true;
     try {
-      await _check();
+      if (backend.user != null) await _check();
+      if (backend.user == null && _uid != null) await signOut();
     } finally {
       _checking = false;
     }

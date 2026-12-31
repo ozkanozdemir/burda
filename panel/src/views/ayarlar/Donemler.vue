@@ -125,7 +125,7 @@ async function submitHoliday() {
 }
 async function dropHoliday(t, h) {
   const e = effect(t, { ...t, holidays: t.holidays.filter((x) => x !== h) });
-  const text = !e ? 'Dönemin gelecek oturumları yeniden planlanır.' : e.added.n ? `Haftalık programa göre ${e.added.n} oturum takvime geri gelir: ${e.added.codes}.` : 'Bu günlerde gelecek oturum yok, takvim değişmez.';
+  const text = !e ? 'Dönemin gelecek oturumları yeniden planlanır.' : e.added.n ? `Haftalık programa göre en çok ${e.added.n} oturum takvime geri gelir: ${e.added.codes}.` : 'Bu günlerde gelecek oturum yok, takvim değişmez.';
   if (!(await ask({ title: `${hName(h)} tatili kaldırılsın mı?`, text, yes: 'Tatili kaldır' }))) return;
   try {
     needOnline();
@@ -192,7 +192,7 @@ async function dropHoliday(t, h) {
           <div v-if="clash" class="box warn"><Icon name="alert" /><div>{{ clash.name ?? 'Başka bir dönem' }} ile çakışıyor<p>O dönem {{ span(clash.startDate, clash.endDate) }}. Çakışan günlerde iki dönemin dersleri de takvime girer.</p></div></div>
           <template v-if="moved && termEffect">
             <div v-if="termEffect.gone.n" class="box warn"><Icon name="alert" /><div>Programa göre {{ termEffect.gone.n }} oturum iptal olur<p>{{ termEffect.gone.codes }}. Telafiler ve elle taşınanlar yerinde kalır.</p></div></div>
-            <div v-if="termEffect.added.n" class="box blue"><Icon name="cal" /><div>Programa göre {{ termEffect.added.n }} oturum eklenir<p>{{ termEffect.added.codes }}</p></div></div>
+            <div v-if="termEffect.added.n" class="box blue"><Icon name="cal" /><div>Programa göre en çok {{ termEffect.added.n }} oturum eklenir<p>{{ termEffect.added.codes }}</p></div></div>
           </template>
         </div>
       </template>

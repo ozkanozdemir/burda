@@ -57,26 +57,47 @@ Stream<List<Doc>> _watchMany(
 }) {
   if (qs.isEmpty) return Stream.value(const []);
   late final StreamController<List<Doc>> c;
-  final parts = List<Map<String, Doc>>.generate(qs.length, (_) => {});
+  final parts = List<Map<String, Doc>?>.filled(qs.length, null);
   final subs = <StreamSubscription>[];
   Timer? unsure;
+  Object? failed;
+  void emit(bool fromCache) {
+    // İlk sorgu tek başına yarım liste gösterir (öğretmen ve bölüm yöneticisi olan kişide).
+    if (parts.contains(null)) return;
+    final all = <String, Doc>{for (final p in parts) ...?p};
+    unsure?.cancel();
+    if (sure && all.isEmpty && fromCache) {
+      unsure = Timer(
+        const Duration(seconds: 4),
+        () => c.addError(TimeoutException('internet yok')),
+      );
+      return;
+    }
+    // Bir sorgu düştüyse boş liste "yok" demek değildir.
+    if (all.isEmpty && failed != null) return c.addError(failed!);
+    c.add(all.values.toList()..sort(sort));
+  }
+
   c = StreamController<List<Doc>>(
     onListen: () {
       for (var i = 0; i < qs.length; i++) {
         subs.add(
-          qs[i].snapshots(includeMetadataChanges: sure).listen((s) {
-            parts[i] = {for (final d in s.docs) d.id: _doc(d)};
-            final all = <String, Doc>{for (final p in parts) ...p};
-            unsure?.cancel();
-            if (sure && all.isEmpty && s.metadata.isFromCache) {
-              unsure = Timer(
-                const Duration(seconds: 4),
-                () => c.addError(TimeoutException('internet yok')),
-              );
-              return;
-            }
-            c.add(all.values.toList()..sort(sort));
-          }, onError: c.addError),
+          qs[i]
+              .snapshots(includeMetadataChanges: sure)
+              .listen(
+                (s) {
+                  parts[i] = {for (final d in s.docs) d.id: _doc(d)};
+                  emit(s.metadata.isFromCache);
+                },
+                onError: (Object e) {
+                  failed = e;
+                  c.addError(e);
+                  if (parts[i] != null) return;
+                  // Öteki sorgunun bildikleri yine görünür.
+                  parts[i] = const {};
+                  if (parts.any((p) => p?.isNotEmpty ?? false)) emit(false);
+                },
+              ),
         );
       }
     },
@@ -124,13 +145,15 @@ Stream<List<Doc>> watchEventsBetween(int from, int to) => _watchMany(
 
 Stream<List<Doc>> watchCourses() => _watchMany(
   _scoped('courses', (q) => q),
-  (a, b) => '${a['code']}'.compareTo('${b['code']}'),
+  (a, b) => trCompare('${a['code']}', '${b['code']}'),
+  sure: true,
 );
 
 /// Yalnızca courseId süzgeci kurallarda öğretmenin yetkisini kanıtlamaz; rol süzgeci de eklenir, sıralama istemcide.
 Stream<List<Doc>> watchCourseEvents(String courseId) => _watchMany(
   _scoped('events', (q) => q.where('courseId', isEqualTo: courseId)),
   _byStart,
+  sure: true,
 );
 
 Stream<Doc?> watchEvent(String id) => _inst
@@ -226,7 +249,8 @@ Future<void> correct(
   if (att == null) {
     try {
       att = (await ref.get(const GetOptions(source: Source.cache))).data();
-      if (att != null) from = classify(att, event, true)?.name;
+      final roster = event['roster'] as List? ?? const [];
+      if (att != null) from = classify(att, event, roster.contains(sid))?.name;
     } catch (_) {
       // telefonda kopyası yok: kayıt da yok
     }
@@ -269,28 +293,34 @@ Future<void> correct(
   await b.commit();
 }
 
-/// Derse ekle: Listede yok kaydındaki öğrenciyi dersin listesine ekler ve kaydı listeye alır.
+/// Derse ekle: Listede yok kaydındaki öğrenciyi dersin listesine ekler ve kaydı listeye alır. Dersi bırakmış ya da
+/// dondurmuş öğrencinin kaydı zaten vardır; adı, bölümü ve türü (Alttan, Erasmus) korunur.
 Future<void> addToCourse(Doc event, Doc att) async {
+  final ref = _inst
+      .collection('courses')
+      .doc(event['courseId'] as String)
+      .collection('enrollments')
+      .doc(att['id'] as String);
+  Doc? old;
+  try {
+    // Dersin listesi iki ekranda da dinleniyor: kaydı varsa telefondadır.
+    old = (await ref.get(const GetOptions(source: Source.cache))).data();
+  } catch (_) {
+    // telefonda kopyası yok: kayıt da yok
+  }
   final b = _db.batch();
-  b.set(
-    _inst
-        .collection('courses')
-        .doc(event['courseId'] as String)
-        .collection('enrollments')
-        .doc(att['id'] as String),
-    {
-      'instId': institution,
-      'studentId': att['id'],
-      'no': att['no'],
-      'name': att['name'],
-      'departmentId': event['departmentId'],
-      'status': 'active',
-      'kind': null,
-      'source': 'manual',
-      'addedBy': _uid,
-      'updatedAt': FieldValue.serverTimestamp(),
-    },
-  );
+  b.set(ref, {
+    'instId': institution,
+    'studentId': att['id'],
+    'no': old?['no'] ?? att['no'],
+    'name': old?['name'] ?? att['name'],
+    'departmentId': old?['departmentId'] ?? event['departmentId'],
+    'status': 'active',
+    'kind': old?['kind'],
+    'source': 'manual',
+    'addedBy': _uid,
+    'updatedAt': FieldValue.serverTimestamp(),
+  });
   b.update(
     _inst
         .collection('events')
@@ -344,6 +374,12 @@ Status? classify(Doc? att, Doc event, bool inRoster) {
   final late = ((event['lateAfterMin'] as num?) ?? 15) * 60000;
   return ms(t) <= ms(start) + late ? Status.present : Status.late;
 }
+
+/// Kaydı öğretmen mi işledi (düzeltme ya da makbuzsuz kayıt). Elle "Gelmedi"den sonra makbuzu gelen kayıtta eski sebep
+/// durabilir ama durum boştur: kayıt telefondandır.
+bool byHand(Doc? att) =>
+    att?['source'] == 'manual' ||
+    (att?['reason'] != null && att?['status'] != null);
 
 enum Phase { cancelled, done, live, soon }
 
@@ -400,8 +436,7 @@ class EventRow {
   /// Telefonda yazıldı, sunucu henüz onaylamadı.
   bool get pending => att?['_pending'] == true;
 
-  /// Öğretmenin elle işlediği kayıt (düzeltme ya da makbuzsuz kayıt).
-  bool get manual => att?['reason'] != null || att?['source'] == 'manual';
+  bool get manual => byHand(att);
 }
 
 /// Kimliği `n-<numara>` olan öğrencinin numarası (listede numarası yoksa).

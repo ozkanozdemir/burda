@@ -8,7 +8,7 @@
 
 import { randomBytes } from 'node:crypto';
 
-import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentData, type Firestore } from 'firebase-admin/firestore';
 
 import type { Caller } from './checkin.js';
 import { refreshClaims, type AuthLike } from './claims.js';
@@ -51,6 +51,16 @@ export interface ProvisionResult {
 export const ssidOf = (no: number) => `burda-${String(no).padStart(3, '0')}`;
 
 /**
+ * Eski sürüme dönülmez: çalınan cihazın eski anahtarı yeniden geçerli olmasın. Kartın sayacı bir bayttır, 255'ten sonra
+ * 1'e döner (firmware/src/token.cpp); yalnızca o adım kabul edilir, kayıtlı anahtarın kendisiyle değil.
+ */
+function checkKeyVersion(secret: DocumentData | undefined, kv: number, key: string): void {
+  const cur = secret?.version;
+  if (typeof cur !== 'number' || kv > cur || (cur === 255 && kv === 1 && key !== secret!.key)) return;
+  throw new ApiError('kv', 'failed-precondition');
+}
+
+/**
  * İstek: { inst, deviceId, key (base64, 32 bayt, cihazın `key new` çıktısı), kv, no (IT numarası, 1–999), psk? (ağ şifresi, sabit) }.
  * Panel anahtarı yalnızca aktarır, saklamaz (PROJE.md §8).
  */
@@ -84,9 +94,7 @@ export async function provisionDeviceCore(
   ]);
   // Bir numara tek cihazda: etiket ve ağ adı karışmasın.
   if (sameNo.docs.some((x) => x.id !== deviceId)) throw new ApiError('no-taken', 'failed-precondition');
-  // Eski sürüme dönülmez: çalınan cihazın eski anahtarı yeniden geçerli olmasın.
-  const current = secret.data()?.version;
-  if (typeof current === 'number' && (kv as number) <= current) throw new ApiError('kv', 'failed-precondition');
+  checkKeyVersion(secret.data(), kv as number, d.key as string);
 
   // Auth hesabı önce: setClaimsDevice tetikleyicisi belge yazılınca hesabı bulabilsin.
   const email = `${deviceId.toLowerCase()}@devices.burda`;
@@ -95,10 +103,14 @@ export async function provisionDeviceCore(
   try {
     await auth.createUser({ uid: deviceId, email, password });
   } catch (e) {
-    if ((e as { code?: string }).code !== 'auth/uid-already-exists') throw e;
-    // Var olan hesap bu cihazın hesabı olmalı: kişi hesabının ya da başka kurumun cihazının parolası sıfırlanmasın.
-    const user = await auth.getUser(deviceId);
-    if (user.email !== email) throw new ApiError('account', 'failed-precondition');
+    const code = (x: unknown) => (x as { code?: string }).code;
+    if (code(e) !== 'auth/uid-already-exists' && code(e) !== 'auth/email-already-exists') throw e;
+    // Var olan hesap bu cihazın hesabı olmalı: kişi hesabının ya da başka kurumun cihazının parolası sıfırlanmasın. E-posta
+    // başka hesapta da olabilir (kimlikleri yalnızca büyük-küçük harfle ayrılan iki cihaz).
+    const user = await auth.getUser(deviceId).catch((x) => {
+      if (code(x) !== 'auth/user-not-found') throw x;
+    });
+    if (user?.email !== email) throw new ApiError('account', 'failed-precondition');
     const owner = user.customClaims?.inst;
     if (typeof owner === 'string' && owner !== inst) throw new ApiError('inst', 'failed-precondition');
     await auth.updateUser(deviceId, { password, disabled: false });
@@ -106,7 +118,8 @@ export async function provisionDeviceCore(
   }
 
   // Yoklama ağının şifresi sabittir ve veritabanında durur (network/current; uygulamalar oradan alır, K14).
-  // İstekte verilirse o, yoksa cihazın kayıtlı şifresi korunur; hiç yoksa bir kez üretilir.
+  // İstekte verilirse o, yoksa cihazın kayıtlı şifresi korunur (devre dışı cihazınki deviceSecrets'ta durur, aşağıda);
+  // hiç yoksa bir kez üretilir.
   // Numara, sürüm ve ağ listesi işlem içinde yeniden okunur: aynı anda iki kurulum aynı numarayı alamasın, ağ listesini
   // birbirinin üstüne yazmasın.
   const secretRef = instRef.collection('deviceSecrets').doc(deviceId);
@@ -117,14 +130,14 @@ export async function provisionDeviceCore(
       tx.get(networkRef),
     ]);
     if (same.docs.some((x) => x.id !== deviceId)) throw new ApiError('no-taken', 'failed-precondition');
-    const cur = sec.data()?.version;
-    if (typeof cur === 'number' && (kv as number) <= cur) throw new ApiError('kv', 'failed-precondition');
+    checkKeyVersion(sec.data(), kv as number, d.key as string);
     const list = (net.data()?.aps ?? []) as Record<string, unknown>[];
     const old = list.find((a) => a.deviceId === deviceId);
-    const psk = typeof d.psk === 'string' ? d.psk : typeof old?.psk === 'string' ? old.psk : randomBytes(9).toString('base64url');
+    const known = [d.psk, old?.psk, sec.data()?.psk].find((x) => typeof x === 'string') as string | undefined;
+    const psk = known ?? randomBytes(9).toString('base64url');
     const aps = [...list.filter((a) => a.deviceId !== deviceId), { deviceId, no, ssid, psk }];
     tx.set(networkRef, { aps }, { merge: true });
-    tx.set(secretRef, { key: key.toString('base64'), version: kv, createdAt: Timestamp.now() });
+    tx.set(secretRef, { key: d.key, version: kv, psk, createdAt: Timestamp.now() });
     tx.set(
       instRef.collection('devices').doc(deviceId),
       {
@@ -145,6 +158,29 @@ export async function provisionDeviceCore(
 
   await refreshClaims(db, auth, deviceId, inst);
   return { deviceId, kv: kv as number, no: no as number, ssid, psk, email, password, status };
+}
+
+/**
+ * Devre dışı ya da silinmiş cihazın ağı uygulamalara inmez: network/current'tan çıkar, şifresi deviceSecrets'ta kalır
+ * (karttaki şifre değişmedi). Yeniden etkinleşince geri konur. Güncel belgeye bakar; geç ya da iki kez çalışsa da olur.
+ */
+export async function syncDeviceNetwork(db: Firestore, inst: string, deviceId: string): Promise<void> {
+  const instRef = db.doc(`institutions/${inst}`);
+  const networkRef = instRef.collection('network').doc('current');
+  const secretRef = instRef.collection('deviceSecrets').doc(deviceId);
+  await db.runTransaction(async (tx) => {
+    const [dev, sec, net] = await tx.getAll(instRef.collection('devices').doc(deviceId), secretRef, networkRef);
+    const list = (net.data()?.aps ?? []) as Record<string, unknown>[];
+    const ap = list.find((a) => a.deviceId === deviceId);
+    const d = dev.data();
+    const on = d !== undefined && d.enabled !== false;
+    if (!on && ap) {
+      tx.set(networkRef, { aps: list.filter((a) => a !== ap) }, { merge: true });
+      if (typeof ap.psk === 'string') tx.set(secretRef, { psk: ap.psk }, { merge: true });
+    } else if (on && !ap && typeof d.no === 'number' && typeof sec.data()?.psk === 'string') {
+      tx.set(networkRef, { aps: [...list, { deviceId, no: d.no, ssid: ssidOf(d.no), psk: sec.data()!.psk }] }, { merge: true });
+    }
+  });
 }
 
 export interface UnlinkResult {

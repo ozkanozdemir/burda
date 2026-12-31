@@ -51,6 +51,8 @@ export interface TodayEvent {
   id: string;
   title: string | null;
   courseId: string | null;
+  /** Dersin kodu, ör. "TÜR 101"; alan eklenmeden önce açılmış oturumda null. */
+  code: string | null;
   roomId: string | null;
   kind: string | null;
   startAt: number;
@@ -122,8 +124,8 @@ const openAtOf = (e: DocumentData) =>
   (ms(e.startAt) ?? 0) - (typeof e.openBeforeMin === 'number' ? e.openBeforeMin : DEFAULT_OPEN_BEFORE_MIN) * 60_000;
 
 /**
- * Cihazın şu an tuttuğu öteki oturum: deviceLoaded'ın cihaz belgesine yazdığı son yükleme (eventId), bitmemiş ve iptal
- * edilmemişse. Cihaz tek oturum tutar; yeni yükleme öncekinin yerine geçer, önceki oturumun öğrencileri o cihazdan artık
+ * Cihazın şu an tuttuğu öteki oturum: deviceLoaded'ın cihaz belgesine yazdığı son yükleme (eventId), bitmemişse. İptal
+ * edilmiş de olabilir. Cihaz tek oturum tutar; yeni yükleme öncekinin yerine geçer, önceki oturumun öğrencileri o cihazdan artık
  * makbuz alamaz.
  */
 async function heldOther(instRef: DocumentReference, device: DocumentData | undefined, eventId: string, now: number) {
@@ -131,7 +133,7 @@ async function heldOther(instRef: DocumentReference, device: DocumentData | unde
   if (typeof held !== 'string' || held === eventId || !ID.test(held)) return null;
   const snap = await instRef.collection('events').doc(held).get();
   const e = snap.data();
-  if (!e || e.status === 'cancelled' || (ms(e.endAt) ?? 0) <= now) return null;
+  if (!e || (ms(e.endAt) ?? 0) <= now) return null;
   return snap;
 }
 
@@ -189,13 +191,14 @@ export async function todayCore(
       id: x.id,
       title: typeof e.title === 'string' ? e.title : null,
       courseId: typeof e.courseId === 'string' ? e.courseId : null,
+      code: typeof e.code === 'string' ? e.code : null,
       roomId: typeof e.roomId === 'string' ? e.roomId : null,
       kind: typeof e.kind === 'string' ? e.kind : null,
       startAt,
       endAt: ms(e.endAt)!,
       openAt: startAt - (typeof e.openBeforeMin === 'number' ? e.openBeforeMin : DEFAULT_OPEN_BEFORE_MIN) * 60_000,
       devices: list(e.deviceIds)
-        .filter((id) => net.has(id) && net.get(id)!.doc?.enabled !== false)
+        .filter((id) => net.get(id)?.ssid && net.get(id)!.doc && net.get(id)!.doc!.enabled !== false) // silinmiş ya da devre dışı cihaza bağlanılmaz
         .map((id) => plain(net.get(id)!)),
     };
   };
@@ -250,8 +253,8 @@ export async function deviceTicketCore(
   // Cihaz başka bir oturumu tutuyorsa öğretmen onaylamadan değiştirilmez: süren dersin geç kalanları makbuz alamaz olur.
   if (d.force !== true) {
     const other = await heldOther(instRef, dev.data(), eventSnap.id, now);
-    if (other) {
-      const o = other.data()!;
+    const o = other?.data();
+    if (other && o && o.status !== 'cancelled') {
       throw new ApiError('busy', 'failed-precondition', {
         eventId: other.id,
         title: typeof o.title === 'string' ? o.title : null,
@@ -321,7 +324,8 @@ export async function deviceLoadedCore(
   const batch = db.batch();
   batch.update(eventRef, { deviceIds: FieldValue.arrayUnion(d.deviceId), devicesLoadedBy: caller.uid, devicesLoadedAt: Timestamp.fromMillis(now) });
   if (newer) batch.update(devSnap.ref, { eventId: d.eventId, eventLoadedAt: issuedAt });
-  if (other && openAtOf(other.data()!) > now) batch.update(other.ref, { deviceIds: FieldValue.arrayRemove(d.deviceId) });
+  // İptal oturumdan da çıkar: tatil kaldırılınca yeniden açılırsa, cihaz onu artık tutmuyor.
+  if (other && (other.data()!.status === 'cancelled' || openAtOf(other.data()!) > now)) batch.update(other.ref, { deviceIds: FieldValue.arrayRemove(d.deviceId) });
   await batch.commit();
   const after = (await eventRef.get()).data()?.deviceIds;
   return { deviceIds: list(after) };

@@ -57,7 +57,7 @@ describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATO
       db.doc(`${D}/deviceSecrets/esp-7`).set({ key: KEY.toString('base64'), version: 3 }),
       db.doc(`${D}/deviceSecrets/esp-9`).set({ key: KEY.toString('base64'), version: 1 }),
       db.doc(`${D}/network/current`).set({ aps: [{ deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' }] }),
-      ev('sabah', { title: 'Nesnelerin İnterneti · 2026-12-08', startAt: at(10), endAt: at(11, 50) }),
+      ev('sabah', { title: 'Nesnelerin İnterneti · 2026-12-08', code: 'BM 305', startAt: at(10), endAt: at(11, 50) }),
       ev('erken', { startAt: at(8), endAt: at(9, 30) }), // bitti
       ev('iptal', { startAt: at(13), endAt: at(14), status: 'cancelled' }),
       ev('baskasi', { startAt: at(15), endAt: at(16), instructorUids: ['u-baska'], departmentId: 'ee', roster: ['s-veli'] }),
@@ -74,6 +74,8 @@ describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATO
     assert.deepEqual(await today(veli).then((r) => ids(r.attend)), ['baskasi']);
     const [e] = (await today(hoca)).teach;
     assert.deepEqual([e.title, e.openAt, e.devices], ['Nesnelerin İnterneti · 2026-12-08', at(9, 50).toMillis(), []]); // henüz cihaz yok
+    assert.equal(e.code, 'BM 305');
+    assert.equal((await today(baska)).teach[0].code, null); // eski oturumda alan yok
     await rejects(today(danisman), 'role');
     await rejects(today(undefined), 'auth');
   });
@@ -109,6 +111,11 @@ describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATO
     assert.deepEqual([ev.deviceIds, ev.devicesLoadedBy], [['esp-7'], 'u-hoca']);
     assert.deepEqual((await today(ali)).attend[0].devices, [{ deviceId: 'esp-7', no: 7, ssid: 'burda-007', psk: 'sifre-007' }]);
     assert.deepEqual(await loaded(hoca, 'sabah'), { deviceIds: ['esp-7'] }); // iki kez eklemez
+    // Silinen cihaz uygulamaya gitmez.
+    await db.doc(`${D}/devices/esp-7`).delete(); // ağ listesinde kalmış olsa da
+    assert.deepEqual((await today(ali)).attend[0].devices, []);
+    await db.doc(`${D}/network/current`).set({ aps: [] });
+    assert.deepEqual((await today(ali)).attend[0].devices, []);
   });
 
   it('deviceLoaded: sahte ya da başka oturumun onayını, eskisini, yetkisizi reddeder', async () => {
@@ -154,6 +161,12 @@ describe('today ve deviceTicket (emulator)', { skip: !host && 'FIRESTORE_EMULATO
     await loadAt('suren', NOW - 60_000); // geç gelen eski onay cihazın oturumunu geri almaz
     assert.equal((await db.doc(`${D}/devices/esp-7`).get()).data()!.eventId, 'sabah');
     assert.ok(await ticket(hoca, 'sonra', 7, at(11, 51).toMillis())); // cihazdaki ders bitince onay istemez
+
+    // Programdan düşen oturum cihazını korur (geri açılabilir); cihaz başka derse yüklenince ondan da çıkar.
+    await db.doc(`${D}/events/sabah`).update({ status: 'cancelled', cancelReason: 'schedule', openBeforeMin: 120 }); // yoklaması açılmışken
+    assert.ok(await ticket(hoca, 'sonra', 7)); // iptal ders için onay istemez
+    await loadAt('sonra', NOW + 30_000);
+    assert.deepEqual([await dev('sonra'), await dev('sabah')], [['esp-7'], []]);
   });
 
   it('deviceTicket: yanlış numarayı, anahtarsız ve devre dışı cihazı, başkasının dersini, biteni reddeder', async () => {

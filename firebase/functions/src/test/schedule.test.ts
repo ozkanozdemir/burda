@@ -128,4 +128,42 @@ describe('editEvent (emulator)', { skip: !host && 'FIRESTORE_EMULATOR_HOST yok' 
     await rejects(call(murat, { action: 'move', eventId: 'yok', date: '2026-12-17', start: '13:00', end: '14:50' }), 'event');
     await rejects(call(murat, { action: 'add', courseId: 'bm305', date: '17.12.2026', start: '13:00', end: '14:50' }), 'format:date');
   });
+
+  it('iptal edilmiş ya da başka saate taşınmış telafinin saatine yeni telafi açılır', async () => {
+    const t = { action: 'add', courseId: 'bm305', date: '2026-12-19', start: '10:00', end: '11:50' };
+    const id = 'bm305-telafi-2026-12-19-1000';
+    assert.equal((await call(murat, t)).eventId, id);
+    await call(murat, { action: 'cancel', eventId: id, reason: 'Vazgeçildi' });
+    assert.equal((await call(murat, t)).eventId, `${id}-2`);
+    await call(murat, { action: 'move', eventId: `${id}-2`, date: '2026-12-20', start: '10:00', end: '11:50' });
+    const r = await call(murat, { action: 'cancel', eventId: 'sali', reason: 'x', makeup: { date: '2026-12-19', start: '10:00', end: '11:50' } });
+    assert.equal(r.makeupId, `${id}-3`);
+    assert.deepEqual([(await ev(id)).status, (await ev(`${id}-2`)).status, (await ev(`${id}-3`)).makeupFor], ['cancelled', 'planned', 'sali']);
+    await rejects(call(murat, t), 'overlap');
+  });
+
+  it('dersin kodunu telafiye yazar', async () => {
+    const r = await call(murat, { action: 'add', courseId: 'bm305', date: '2026-12-19', start: '10:00', end: '11:50' });
+    assert.equal((await ev(r.eventId!)).code, 'BM305');
+  });
+
+  it('aynı anda çakışan iki istekten biri overlap alır', async () => {
+    const reasons = (rs: PromiseSettledResult<unknown>[]) => rs.map((r) => (r.status === 'fulfilled' ? 'ok' : ((r.reason as { reason?: string }).reason ?? String(r.reason)))).sort();
+    const add = { action: 'add', courseId: 'bm305', date: '2026-12-20', start: '10:00', end: '11:50' };
+    assert.deepEqual(reasons(await Promise.allSettled([call(murat, add), call(bolum('bm'), add)])), ['ok', 'overlap']);
+    // Saatleri kaymış iki istek: kimlikler farklı, çakışma yalnızca işlemdeki denetimden görülür.
+    const next = { ...add, date: '2026-12-21' };
+    assert.deepEqual(reasons(await Promise.allSettled([call(murat, next), call(bolum('bm'), { ...next, start: '11:00' })])), ['ok', 'overlap']);
+    await db.doc(`${D}/events/carsamba`).set({ ...(await ev('sali')), startAt: at('2026-12-16T10:00:00+03:00'), endAt: at('2026-12-16T11:50:00+03:00') });
+    const w = { action: 'move', date: '2026-12-22', start: '12:00', end: '13:00' };
+    assert.deepEqual(reasons(await Promise.allSettled([call(murat, { ...w, eventId: 'sali' }), call(murat, { ...w, eventId: 'carsamba' })])), ['ok', 'overlap']);
+  });
+
+  it('aynı anda iki iptalden biri closed alır, tek telafi açılır', async () => {
+    const c = (start: string, end: string) => call(murat, { action: 'cancel', eventId: 'sali', reason: 'x', makeup: { date: '2026-12-18', start, end } });
+    const rs = await Promise.allSettled([c('09:00', '10:00'), c('15:00', '16:00')]);
+    assert.deepEqual(rs.map((r) => (r.status === 'fulfilled' ? 'ok' : r.reason.reason)).sort(), ['closed', 'ok']);
+    const made = await db.collection(`${D}/events`).where('kind', '==', 'makeup').get();
+    assert.deepEqual(made.docs.map((x) => x.id), [(await ev('sali')).makeupId]);
+  });
 });

@@ -116,7 +116,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             .toList()
           ..sort((a, b) {
             final d = at(a).compareTo(at(b));
-            return d != 0 ? d : '${a['code']}'.compareTo('${b['code']}');
+            return d != 0 ? d : trCompare('${a['code']}', '${b['code']}');
           });
     return [
       if (all.length > 6)
@@ -615,11 +615,12 @@ class _WeekRow extends StatelessWidget {
     final why = e['cancelReason'];
     int n(String key) => ((k?[key] ?? 0) as num).toInt();
     final came = n('present') + n('late');
-    // Sayılardaki roster, derse sonradan eklenenleri bilmez (functions/src/summarize.ts).
+    // Sayılardaki roster eski oturumlarda derse sonradan eklenenleri bilmez.
     final total = came + n('absent') + n('excused');
     final chip = cancelled
         ? const Chip2('İptal edildi')
-        : done && !taken(e)
+        // Alınmadı kararını sunucu dersi kapatırken verir.
+        : done && e['status'] == 'closed' && !taken(e)
         ? const Chip2('Yoklama alınmadı')
         : null;
     final big = bigText(context);

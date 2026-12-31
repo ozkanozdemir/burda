@@ -447,6 +447,33 @@ void main() {
     await end(t);
   });
 
+  testWidgets('today listesinde ders kodu alandan, eski kopyada kimlikten', (
+    t,
+  ) async {
+    await start(t, () async {
+      final w = await setUpWorld(empty: true, offline: true);
+      Map<String, dynamic> lesson(String id, int start) => {
+        'id': id,
+        'title': 'Türk Dili · bugün',
+        'courseId': 'tur-101-2027-bahar',
+        'roomId': 'B204',
+        'kind': 'weekly',
+        'startAt': start,
+        'endAt': start + 50 * min,
+        'openAt': start - 10 * min,
+        'devices': [],
+      };
+      w.attend = [
+        {...lesson('yeni', liveStart), 'code': 'TÜR 101'},
+        lesson('eski', liveStart + min),
+      ];
+      await cached(w, now);
+    });
+    expect(find.textContaining('TÜR 101 · B204'), findsOneWidget);
+    expect(find.textContaining('TUR-101 · B204'), findsOneWidget);
+    await end(t);
+  });
+
   testWidgets('zaten açık olan ders açılışta titretmez', (t) async {
     final buzz = haptics(t);
     await start(t, () async {
@@ -470,6 +497,23 @@ void main() {
       find.text('Öğretmenin işaretledi · ${dayMonth(d)} ${hm(now - day)}.'),
       findsOneWidget,
     );
+    await end(t);
+  });
+
+  testWidgets('elle Gelmedi sonrası gelen makbuz öğretmenin işareti değildir', (
+    t,
+  ) async {
+    await start(t, () async {
+      final w = await setUpWorld();
+      await att(w, 'bugun-1', {
+        'deviceTime': ts(liveStart),
+        'status': null,
+        'reason': 'Diğer',
+        'editedAt': ts(now),
+      });
+    });
+    expect(find.textContaining('Kaydın panelde'), findsOneWidget);
+    expect(find.textContaining('Öğretmenin işaretledi'), findsNothing);
     await end(t);
   });
 

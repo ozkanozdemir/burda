@@ -11,11 +11,11 @@ import { changedUids, refreshClaims } from './claims.js';
 import { CheckinError } from './receipt.js';
 import { claimStudentNoCore } from './student.js';
 import { registerPhoneCore, removePhoneCore } from './phone.js';
-import { provisionDeviceCore, unlinkStudentAccountCore } from './admin.js';
+import { provisionDeviceCore, syncDeviceNetwork, unlinkStudentAccountCore } from './admin.js';
 import * as plan from './plan.js';
 import { deviceLoadedCore, deviceTicketCore, todayCore } from './ticket.js';
 import { editEventCore } from './schedule.js';
-import { inviteMemberCore } from './members.js';
+import { inviteMemberCore, leaveCourses } from './members.js';
 import { closeDueEvents, summarizeStudent } from './summarize.js';
 
 initializeApp();
@@ -99,7 +99,8 @@ export const editEvent = callable((c, d) => editEventCore(getFirestore(), c, d))
 
 /**
  * Kurum yöneticisi e-postayla kişi ekler; hesabı yoksa şifresiz açılır (PROJE.md §3.5 Ayarlar, K6).
- * İstek: { inst, email, name?, roles, departmentIds? }. Cevap: { uid, created }.
+ * İstek: { inst, email, name?, roles, departmentIds? }. Cevap: { uid, created }; created: kişiye şifre bağlantısı gerekiyor.
+ * Kişi zaten kurumdaysa "member", hesabı başka kurumdaysa "other-inst" ile reddedilir.
  */
 export const inviteMember = callable((c, d) => inviteMemberCore(getFirestore(), getAuth(), c, d));
 
@@ -115,10 +116,17 @@ async function refresh(uid: string, inst?: string) {
 /** Sistem yöneticisi eklendi ya da çıkarıldı. */
 export const setClaimsAdmin = onDocumentWritten({ document: 'admins/{uid}', region }, (e) => refresh(e.params.uid));
 
-/** Panel kullanıcısının rolleri ya da bölümleri değişti. */
-export const setClaimsMember = onDocumentWritten({ document: 'institutions/{inst}/members/{uid}', region }, (e) =>
-  refresh(e.params.uid, e.params.inst),
-);
+/** Panel kullanıcısının rolleri ya da bölümleri değişti. Öğretmenliği bittiyse derslerinden de çıkar. */
+export const setClaimsMember = onDocumentWritten({ document: 'institutions/{inst}/members/{uid}', region }, async (e) => {
+  const { inst, uid } = e.params;
+  try {
+    await refresh(uid, inst);
+  } finally {
+    // Claim yazılamasa da çalışır; yetkiyi kapatan claim olduğu için önce o.
+    const n = await leaveCourses(getFirestore(), inst, uid, e.data?.before.data(), e.data?.after.data());
+    if (n) logger.info('leaveCourses', { inst, uid, courses: n });
+  }
+});
 
 /** Öğrenciye hesap bağlandı ya da çıkarıldı (authUids). */
 export const setClaimsStudent = onDocumentWritten({ document: 'institutions/{inst}/students/{sid}', region }, async (e) => {
@@ -126,12 +134,20 @@ export const setClaimsStudent = onDocumentWritten({ document: 'institutions/{ins
   for (const uid of uids) await refresh(uid, e.params.inst);
 });
 
-/** Cihaz eklendi, kaldırıldı ya da devre dışı bırakıldı. Cihazın Auth uid'i cihaz kimliğidir. */
+/**
+ * Cihaz eklendi, kaldırıldı ya da devre dışı bırakıldı: claim'i ve uygulamalara inen ağı güncellenir. Cihazın Auth uid'i
+ * cihaz kimliğidir.
+ */
 export const setClaimsDevice = onDocumentWritten({ document: 'institutions/{inst}/devices/{deviceId}', region }, async (e) => {
   const before = e.data?.before.data();
   const after = e.data?.after.data();
-  if (before && after && before.enabled === after.enabled) return; // durum bildirimi, claim'i etkilemez
-  await refresh(e.params.deviceId, e.params.inst);
+  if (before && after && before.enabled === after.enabled) return; // durum bildirimi, claim'i ve ağı etkilemez
+  // Claim önce: kapatılan cihazın yetkisi hemen düşsün. Biri düşerse öteki yine yapılır.
+  try {
+    await refresh(e.params.deviceId, e.params.inst);
+  } finally {
+    await syncDeviceNetwork(getFirestore(), e.params.inst, e.params.deviceId);
+  }
 });
 
 // ---------- planEvents ve buildRoster (PROJE.md §3.4, §4) ----------
@@ -146,33 +162,51 @@ export const planEvents = onDocumentWritten({ document: 'institutions/{inst}/cou
 });
 
 /** Dönemin tarihleri ya da tatilleri değişti: o dönemin bütün dersleri yeniden planlanır. */
-export const planEventsTerm = onDocumentWritten({ document: 'institutions/{inst}/terms/{termId}', region }, async (e) => {
+export const planEventsTerm = onDocumentWritten({ document: 'institutions/{inst}/terms/{termId}', region, timeoutSeconds: 540 }, async (e) => {
   const b = e.data?.before.data();
   const a = e.data?.after.data();
   if (b && a && same(b.startDate, a.startDate) && same(b.endDate, a.endDate) && same(b.holidays, a.holidays)) return;
   const db = getFirestore();
   const courses = await db.collection(`institutions/${e.params.inst}/courses`).where('termId', '==', e.params.termId).get();
-  for (const c of courses.docs) await plan.planCourse(db, e.params.inst, c.id);
-  logger.info('planEventsTerm', { ...e.params, courses: courses.size });
+  const failed = await plan.planCourses(db, e.params.inst, courses.docs.map((c) => c.id));
+  logger.info('planEventsTerm', { ...e.params, courses: courses.size, failed });
+});
+
+/** Kurumun yoklama varsayılanı değişti: kuralını kurumdan alan derslerin oturumları yeni kuralı alır. */
+export const planEventsInstitution = onDocumentWritten({ document: 'institutions/{inst}', region, timeoutSeconds: 540 }, async (e) => {
+  const b = e.data?.before.data()?.defaults;
+  const a = e.data?.after.data()?.defaults;
+  if (same(b?.openBeforeMin, a?.openBeforeMin) && same(b?.lateAfterMin, a?.lateAfterMin)) return;
+  const db = getFirestore();
+  const courses = await plan.coursesOnDefaults(db, e.params.inst);
+  const failed = await plan.planCourses(db, e.params.inst, courses);
+  logger.info('planEventsInstitution', { ...e.params, courses: courses.length, failed });
 });
 
 /** Dersin öğrenci listesi değişti: gelecekteki oturumların katılımcı listesi yeniden yazılır. */
 export const buildRoster = onDocumentWritten({ document: 'institutions/{inst}/courses/{courseId}/enrollments/{sid}', region }, async (e) => {
   if (same(e.data?.before.data()?.status, e.data?.after.data()?.status)) return; // ad, işaret gibi değişiklikler listeyi etkilemez
-  const n = await plan.buildRoster(getFirestore(), e.params.inst, e.params.courseId);
-  logger.info('buildRoster', { ...e.params, events: n });
+  // Silinen kaydın yazılma anı yoktur (updateTime boş): liste her zaman yeniden okunur.
+  const n = await plan.buildRoster(getFirestore(), e.params.inst, e.params.courseId, Date.now(), e.data?.after.updateTime);
+  if (n !== null) logger.info('buildRoster', { ...e.params, events: n });
 });
 
 // ---------- summarize (PROJE.md §3.4, §4.1) ----------
 
-/** Bitişi geçmiş oturumları kapatır; sayıları ve öğrencilerin devam özetlerini yazar. */
-export const closeEvents = onSchedule({ schedule: 'every 10 minutes', region, timeZone: 'Europe/Istanbul' }, async () => {
+/**
+ * Bitişi geçmiş oturumları kapatır; sayıları ve öğrencilerin devam özetlerini yazar. Yarıda kalanı sonraki çalışma
+ * tamamlar, ama en az 10 dakika sonra: varsayılan 60 saniye aynı saatte biten yüzlerce derse yetmeyebilir.
+ */
+export const closeEvents = onSchedule({ schedule: 'every 10 minutes', region, timeZone: 'Europe/Istanbul', timeoutSeconds: 180 }, async () => {
   const n = await closeDueEvents(getFirestore());
   if (n) logger.info('closeEvents', { closed: n });
 });
 
-/** Kapanmış oturuma kayıt geldi (makbuz 48 saat geçerli) ya da düzeltildi: o öğrencinin özeti güncellenir. */
-export const summarize = onDocumentWritten({ document: 'institutions/{inst}/events/{eventId}/attendance/{sid}', region }, async (e) => {
+/**
+ * Kapanmış oturuma kayıt geldi (makbuz 48 saat geçerli) ya da düzeltildi: o öğrencinin özeti güncellenir. Hata alırsa ya da
+ * süresi dolarsa 24 saat boyunca yeniden çağrılır; her çağrı kayıtları baştan okuduğu için tekrarı zararsızdır.
+ */
+export const summarize = onDocumentWritten({ document: 'institutions/{inst}/events/{eventId}/attendance/{sid}', region, retry: true }, async (e) => {
   const s = await summarizeStudent(getFirestore(), e.params.inst, e.params.eventId, e.params.sid);
   if (s) logger.info('summarize', { ...e.params, status: s });
 });

@@ -97,9 +97,9 @@ export function matches(query, fields) {
 export const lessonName = (e) => String(e.title ?? '').split(' · ')[0] || lessonCode(e);
 /** Ders kimliği → kodu ("tur-101-2027-bahar" → "TÜR 101"); App.vue doldurur. */
 export const courseCodes = reactive({});
-/** Ders kodu: "BM305". Dersin kendisi okunana kadar kimlikten türetilir; oradaki dönem ("bm305-2027-bahar") atılır. */
+/** Ders kodu: "BM305". Dersten, yoksa oturumdan okunur; eski oturumda kimlikten türetilir, oradaki dönem ("bm305-2027-bahar") atılır. */
 export function lessonCode(e) {
-  if (courseCodes[e.courseId]) return courseCodes[e.courseId];
+  if (courseCodes[e.courseId] ?? e.code) return courseCodes[e.courseId] ?? e.code;
   const id = String(e.courseId ?? '');
   const term = `-${e.termId}`;
   return (id.endsWith(term) ? id.slice(0, -term.length) : id.replace(/-\d{4}-\w+$/, '')).toLocaleUpperCase('tr-TR');
@@ -203,7 +203,6 @@ export const EDIT_REASONS = {
   room: 'Sınıf bulunamadı.',
   taken: 'Bu oturumda yoklama kaydı var; iptal edilemez, yoklama listesinden düzelt.',
   closed: 'Oturum kapanmış ya da zaten iptal edilmiş.',
-  exists: 'Bu dersin aynı saatte bir telafisi zaten var.',
   overlap: 'Bu saat dersin başka bir oturumuyla çakışıyor.',
   role: 'Bu dersi yönetme yetkin yok.',
   course: 'Ders bulunamadı.',

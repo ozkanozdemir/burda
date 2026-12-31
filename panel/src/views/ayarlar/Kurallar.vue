@@ -83,7 +83,7 @@ async function save() {
   try {
     const hours = Object.keys(changes.value).some((k) => k.startsWith('defaults.'));
     await send(() => saveInstitution(changes.value), slow);
-    toast(hours ? 'Kaydedildi. Takvimdeki oturumlar eski saatiyle kalır.' : 'Yoklama kuralları kaydedildi');
+    toast(hours ? 'Kaydedildi. Sıradaki oturumlar birkaç dakika içinde yeni kurala geçer.' : 'Yoklama kuralları kaydedildi');
   } catch (e) {
     error.value = errorText(e, 'Kaydedilemedi');
     if (left) toast(`Yoklama kuralları: ${error.value}`, { tone: 'bad' });
@@ -122,7 +122,7 @@ const keepFocus = (bar) => bar.querySelector(':focus-visible') && document.query
           </ol>
         </div>
         <p class="note"><Icon name="info" /><span>
-          Yeni planlanan oturumlara işler. Takvimdeki oturumlar eski kuralıyla kalır; dersin programı ya da dönemin tarihleri ve tatilleri değişince kalan oturumlar yeni kurala geçer.
+          Yoklaması henüz açılmamış bütün oturumlara işler, birkaç dakika sürebilir. Açılmış ve bitmiş oturumlar kendi kuralıyla kalır.
           <template v-if="own.length"> {{ courseList(own) }} kendi kuralını kullanıyor, bu ayardan etkilenmez.</template>
         </span></p>
       </section>

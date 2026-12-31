@@ -1652,7 +1652,7 @@ Future<Net?> pickNetwork(BuildContext context) => showBSheet<Net>(
         if (nets == null) return Skeleton.rows(3);
         if (nets.isEmpty) {
           return const AppNote(
-            'Cihaz listesi telefonuna inmemiş. İnternete bir kez bağlan; sonra internetsiz de seçebilirsin.',
+            'Seçilebilecek cihaz yok. Liste telefonuna inmediyse internete bir kez bağlan; sonra internetsiz de seçebilirsin.',
             icon: 'cloudoff',
             warn: false,
           );

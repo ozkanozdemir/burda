@@ -114,7 +114,18 @@ export async function submitCheckinCore(
       // cihazın yanında olduğunu gösterir, kayıt makbuzla güncellenir, durum saatten hesaplanır. Düzeltme izine yazılır,
       // öğretmen listede görür ve isterse yeniden düzeltir.
       if (x.status === 'absent' && !x.receipt) {
-        tx.update(attRef, { ...fromReceipt, source: 'app', status: null, flags: FieldValue.arrayUnion('receipt-after-absent') });
+        // Gerekçesi ve notu kayıttan silinir (izde duruyor): kalırsa ekranlar makbuzlu kaydı elle düzeltilmiş sanır.
+        const gone = FieldValue.delete();
+        tx.update(attRef, {
+          ...fromReceipt,
+          source: 'app',
+          status: null,
+          reason: gone,
+          note: gone,
+          editedBy: gone,
+          editedAt: gone,
+          flags: FieldValue.arrayUnion('receipt-after-absent'),
+        });
         tx.create(attRef.collection('edits').doc(), { from: 'absent', to: null, reason: 'Makbuz geldi', by: 'system', at: FieldValue.serverTimestamp() });
         const wasListed = x.listed === true || listed;
         return { status: wasListed ? 'ok' : 'unlisted', recordedAt: r.deviceTime };

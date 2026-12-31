@@ -41,7 +41,7 @@ class _EventScreenState extends State<EventScreen> {
   final _scroll = ScrollController();
   final _focusRow = GlobalKey();
   late Status? _filter = widget.initialFilter; // null: Tümü
-  int? _editWindowDays;
+  int? _editWindowDays = 14;
   bool _windowLoaded = false;
   final _adding = <String>{};
   String? _flash;
@@ -145,13 +145,16 @@ class _EventScreenState extends State<EventScreen> {
     });
   }
 
-  /// Düzeltme süresi: öğretmen bitişten sonra editWindowDays gün; bölüm ve kurum yöneticisi her zaman.
+  /// Düzeltme süresi: öğretmen bitişten sonra editWindowDays gün; dersin bölümünün ve kurumun yöneticisi her zaman.
   bool _canEdit(Doc e) {
     if (e['status'] == 'cancelled') return false;
     final s = Session.instance;
     if (s.claims['admin'] == true ||
         s.roles.contains('inst_admin') ||
-        s.roles.contains('dept_admin')) {
+        (s.roles.contains('dept_admin') &&
+            (s.claims['depts'] as List? ?? const []).contains(
+              e['departmentId'],
+            ))) {
       return true;
     }
     if (!_windowLoaded) return false;
@@ -1273,8 +1276,8 @@ class _CorrectSheetState extends State<_CorrectSheet> {
           from: r.status?.name,
           reason: _reason!,
           note: _note.text,
-          no: r.no,
-          name: r.name,
+          no: r.no.isEmpty ? null : r.no,
+          name: r.name == noName ? null : r.name,
           fixRequest: _fixes,
         ),
         widget.onLate,

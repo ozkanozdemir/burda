@@ -33,8 +33,10 @@ class StatusChip extends StatelessWidget {
 /// Dersin adı; oturum başlığındaki tarih eki atılır.
 String lessonName(Doc e) => '${e['title'] ?? e['courseId']}'.split(' · ').first;
 
-/// Ders kodu: "BM305". Panelde açılan dersin kimliğinde dönem de vardır ("bm305-2027-bahar"); atılır.
+/// Ders kodu: "TÜR 101". Oturumun kendi alanı; eski oturumlarda ve telefonda kalmış listede yoktur, kimlikten
+/// türetilir. Kimlikteki dönem ("bm305-2027-bahar") atılır.
 String lessonCode(Doc e) {
+  if ('${e['code'] ?? ''}' case final code when code.isNotEmpty) return code;
   final id = '${e['courseId'] ?? ''}';
   final term = '-${e['termId']}';
   // `today` cevabında dönem yoktur; ek yıl biçiminden tanınır.
@@ -88,7 +90,11 @@ class LessonTile extends StatelessWidget {
       Phase.live when waiting => ('Bekliyor', C.warnInk),
       Phase.live => ('Yüklenmedi', C.warnInk),
       Phase.soon => ('Sırada', C.muted),
-      Phase.done => (taken(event) ? 'Bitti' : 'Alınmadı', C.muted),
+      // Alınmadı kararını sunucu dersi kapatırken verir; o âna kadar elle alınmış yoklama buradan bilinmez.
+      Phase.done => (
+        event['status'] == 'closed' && !taken(event) ? 'Alınmadı' : 'Bitti',
+        C.muted,
+      ),
       Phase.cancelled => ('İptal', C.muted),
     };
     final over = p == Phase.done || p == Phase.cancelled;

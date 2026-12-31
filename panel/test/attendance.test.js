@@ -99,6 +99,7 @@ test('biçimler', () => {
   assert.equal(leftText(80 * 60_000), '1 sa 20 dk');
   assert.equal(lessonName({ title: 'Nesnelerin İnterneti · telafi' }), 'Nesnelerin İnterneti');
   assert.equal(lessonCode({ courseId: 'bm305-2027-bahar', termId: '2027-bahar' }), 'BM305');
+  assert.equal(lessonCode({ courseId: 'tur-101-2027-bahar', termId: '2027-bahar', code: 'TÜR 101' }), 'TÜR 101');
   assert.equal(lessonMeta({ ...event(), roomId: 'B204', kind: 'makeup' }), 'BM305 · B204 · 10:15–12:05 · telafi');
   assert.equal(errorText({ code: 'permission-denied' }), 'Bu işlem için yetkin yok.');
   assert.match(errorText({ code: 'unavailable' }), /İnternete ulaşılamadı/);

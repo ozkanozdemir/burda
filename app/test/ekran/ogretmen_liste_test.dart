@@ -1,9 +1,17 @@
 import 'dart:async';
 
 import 'package:burda/backend.dart' as backend;
+import 'package:burda/session.dart';
 import 'package:burda/staff/courses.dart';
 import 'package:burda/staff/data.dart'
-    show EventView, Status, noName, trCompare;
+    show
+        EventView,
+        Status,
+        correct,
+        noName,
+        trCompare,
+        watchCourses,
+        watchEventsBetween;
 import 'package:burda/staff/event.dart';
 import 'package:burda/staff/lists.dart';
 import 'package:burda/staff/parts.dart' show StatusChip, lessonCode;
@@ -22,8 +30,11 @@ import 'ekran.dart';
 
 /// Her sorgusu [stream]'i veren veritabanı: hiç gelmeyen cevap ya da hata.
 class StuckDb extends Fake implements FirebaseFirestore {
-  StuckDb(this.stream);
+  StuckDb(this.stream, {this.query});
   final Stream<Never> Function() stream;
+
+  /// Süzülen alana göre başka sorgu; null dönerse [stream].
+  final Query<Map<String, dynamic>>? Function(Object field)? query;
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
       _Col(this);
@@ -48,7 +59,7 @@ class _Col extends Fake implements CollectionReference<Map<String, dynamic>> {
     Iterable<Object?>? whereIn,
     Iterable<Object?>? whereNotIn,
     bool? isNull,
-  }) => this;
+  }) => db.query?.call(field) ?? this;
   @override
   Stream<QuerySnapshot<Map<String, dynamic>>> snapshots({
     bool includeMetadataChanges = false,
@@ -71,6 +82,40 @@ class _Doc extends Fake implements DocumentReference<Map<String, dynamic>> {
   }) => db.stream();
 }
 
+/// İnternetsiz telefonda kopyası olmayan sorgu: boş cevap verir.
+class _Uncached extends Fake implements Query<Map<String, dynamic>> {
+  @override
+  Query<Map<String, dynamic>> where(
+    Object field, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) => this;
+  @override
+  Stream<QuerySnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => Stream.value(_Nothing());
+}
+
+class _Nothing extends Fake
+    implements QuerySnapshot<Map<String, dynamic>>, SnapshotMetadata {
+  @override
+  final docs = const [];
+  @override
+  SnapshotMetadata get metadata => this;
+  @override
+  final isFromCache = true;
+}
+
 /// İnternetsiz telefon: veri telefondaki kopyadan gelir, yazım sunucu onayı bekler (`_pending`).
 class OfflineDb extends Fake implements FirebaseFirestore {
   OfflineDb(this.real, {this.denied = false, this.after = Duration.zero});
@@ -84,6 +129,28 @@ class OfflineDb extends Fake implements FirebaseFirestore {
       _OffCol(real.collection(path));
   @override
   WriteBatch batch() => _OffBatch(real.batch(), denied, after);
+}
+
+/// Telefonda kurum belgesinin kopyası yok.
+class _NoInstDb extends OfflineDb {
+  _NoInstDb(super.real);
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _NoInstCol(real.collection(path));
+}
+
+class _NoInstCol extends _OffCol {
+  _NoInstCol(super.real);
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) =>
+      _NoInstDoc(real.doc(path));
+}
+
+class _NoInstDoc extends _OffDoc {
+  _NoInstDoc(super.real);
+  @override
+  Future<DocumentSnapshot<Map<String, dynamic>>> get([GetOptions? o]) async =>
+      throw FirebaseException(plugin: 'firestore', code: 'unavailable');
 }
 
 class _OffCol extends Fake
@@ -152,6 +219,9 @@ DocumentReference<Map<String, dynamic>> _event(
   World w, [
   String id = 'bugun-1',
 ]) => w.inst.collection('events').doc(id);
+
+DocumentReference<Map<String, dynamic>> _enrollment(World w, String sid) =>
+    w.inst.collection('courses/bm305/enrollments').doc(sid);
 
 /// Dersler sekmesi: gezinmenin altında, tek başına.
 Widget _courses() => const Scaffold(
@@ -603,6 +673,33 @@ void main() {
       expect(lessonCode({'courseId': 'bm-305-2027-bahar'}), 'BM-305');
     });
 
+    test('ders kodu önce oturumdan okunur, eski oturumda kimlikten', () {
+      const id = {'courseId': 'tur-101-2027-bahar', 'termId': '2027-bahar'};
+      expect(lessonCode({...id, 'code': 'TÜR 101'}), 'TÜR 101');
+      expect(lessonCode({...id, 'code': null}), 'TUR-101');
+      expect(lessonCode(id), 'TUR-101');
+    });
+
+    test('makbuzu gelen "Gelmedi" kaydı artık elle sayılmaz', () {
+      bool manual(Map<String, dynamic> att) => EventView(
+        {
+          'startAt': ts(now - hour),
+          'endAt': ts(now + hour),
+          'deviceIds': ['burda-007'],
+          'roster': ['a'],
+        },
+        [
+          {'id': 'a', 'listed': true, ...att},
+        ],
+        const [],
+        const [],
+      ).rows.single.manual;
+      const old = {'source': 'app', 'reason': 'Diğer'};
+      expect(manual({...old, 'status': null}), isFalse);
+      expect(manual({...old, 'status': 'late'}), isTrue);
+      expect(manual({'source': 'manual', 'status': 'absent'}), isTrue);
+    });
+
     check('yolda makbuz varken kaydı olmayan Gelmedi görünmez', list, (
       t,
     ) async {
@@ -717,6 +814,29 @@ void main() {
         return w;
       },
     );
+
+    // Alınmadı kararını sunucu dersi kapatırken verir: o âna kadar elle alınmış yoklama buradan bilinmez.
+    for (final (status, word) in [
+      ('scheduled', 'Sayılıyor'),
+      ('closed', 'Yoklama alınmadı'),
+    ]) {
+      check(
+        'biten derste $status iken $word',
+        () => const CourseScreen(course: _bm305),
+        (t) async {
+          expect(find.text(word), findsOneWidget);
+        },
+        world: () async {
+          final w = await setUpWorld(staff: true, lesson: Lesson.waiting);
+          await _event(w).update({
+            'endAt': ts(now - 1000),
+            'status': status,
+            if (status == 'closed') 'untaken': true,
+          });
+          return w;
+        },
+      );
+    }
 
     check('arama ve süzgeç satırları daraltır', list, (t) async {
       await type(t, 'irem');
@@ -897,6 +1017,182 @@ void main() {
       expect(edits!.docs.single['from'], 'present');
     });
 
+    testWidgets('düzeltme izinin eski durumu listeye bakar', (t) async {
+      await t.runAsync(() async {
+        w = await staff();
+        // Öğrenci listede değil; kaydı, kaydı yok sanılırken gelmiş.
+        final a = _event(w).collection('attendance').doc('n-2021120077');
+        final e = {'id': 'bugun-1', ...(await _event(w).get()).data()!};
+        await correct(e, a.id, null, to: 'present', reason: 'Diğer');
+        final edits = await a.collection('edits').get();
+        expect(edits.docs.single['from'], 'unlisted');
+      });
+      tearDownWorld();
+    });
+
+    check(
+      'adı bilinmeyen öğrencinin kaydına "Adı yok" yazılmaz',
+      list,
+      (t) async {
+        await openRow(t, noName);
+        await t.tap(find.text('Diğer'));
+        await settle(t, rounds: 1);
+        await t.tap(find.text('Kaydet'));
+        await settle(t);
+        final a = await read(t, _event(w).collection('attendance').doc('s-9'));
+        expect((a['status'], a['name'], a['no']), ('present', null, null));
+      },
+      world: () async {
+        final w = await staff();
+        await _event(w).update({
+          'roster': FieldValue.arrayUnion(['s-9']),
+        });
+        return w;
+      },
+    );
+
+    // Başka bölümün yöneticisi kendi dersinde yalnız öğretmendir (kurallar: manages).
+    for (final (dept, can) in [('mat', false), ('bm', true)]) {
+      check(
+        'süresi geçmiş derste $dept bölümünün yöneticisi ${can ? 'düzeltir' : 'düzeltemez'}',
+        list,
+        (t) async {
+          expect(
+            find.textContaining('Düzeltme süresi doldu'),
+            can ? findsNothing : findsOneWidget,
+          );
+        },
+        world: () async {
+          final w = await old();
+          Session.instance.claims = {
+            'inst': 'dpu',
+            'roles': ['instructor', 'dept_admin'],
+            'depts': [dept],
+          };
+          return w;
+        },
+      );
+    }
+
+    check(
+      'kurum belgesi okunamazsa düzeltme süresi 14 gündür',
+      list,
+      (t) async {
+        expect(find.textContaining('Düzeltme süresi doldu'), findsOneWidget);
+      },
+      world: () async {
+        final w = await old();
+        backend.fakeDb = _NoInstDb(w.db);
+        return w;
+      },
+    );
+
+    test(
+      'iki rolün dersleri birlikte gelir, kodlar Türkçe sıralanır',
+      () async {
+        w = await staff();
+        addTearDown(tearDownWorld);
+        Session.instance.claims = {
+          'inst': 'dpu',
+          'roles': ['instructor', 'dept_admin'],
+          'depts': ['dil'],
+        };
+        for (final (id, code) in [('ing', 'İNG 101'), ('tur', 'TÜR 101')]) {
+          await w.inst.collection('courses').doc(id).set({
+            'code': code,
+            'departmentId': 'dil',
+            'instructorUids': [],
+          });
+        }
+        await w.inst.collection('events').doc('dil-1').set({
+          'courseId': 'ing',
+          'departmentId': 'dil',
+          'instructorUids': [],
+          'startAt': ts(now),
+        });
+        // İlk cevap yarım liste değildir.
+        final l = await watchCourses().first;
+        expect(l.map((c) => c['code']), [
+          'BM305',
+          'BM307',
+          'BM311',
+          'İNG 101',
+          'MAT201',
+          'TÜR 101',
+        ]);
+        final e = await watchEventsBetween(now - hour, now + hour).first;
+        expect(e.map((x) => x['id']), containsAll(['bugun-1', 'dil-1']));
+      },
+    );
+
+    test(
+      'iki rolden birinin sorgusu düşerse ötekinin dersleri yine gelir',
+      () async {
+        w = await staff();
+        addTearDown(tearDownWorld);
+        Session.instance.claims = {
+          'inst': 'dpu',
+          'roles': ['instructor', 'dept_admin'],
+          'depts': ['bm'],
+        };
+        final courses = w.inst.collection('courses');
+        backend.fakeDb = StuckDb(
+          () => Stream.error('ret'),
+          query: (f) => f == 'departmentId' ? courses : null,
+        );
+        expect(watchCourses(), emitsInOrder([emitsError('ret'), hasLength(4)]));
+        backend.fakeDb = StuckDb(() => Stream.error('ret'));
+        final all = <Object>[];
+        final sub = watchCourses().listen(all.add, onError: all.add);
+        await pumpEventQueue();
+        expect(all, ['ret', 'ret']);
+        await sub.cancel();
+
+        // Öteki sorgu boş dönerse "dersin yok" denmez, hata durur.
+        final none = w.inst.collection('bos');
+        backend.fakeDb = StuckDb(
+          () => Stream.error('ret'),
+          query: (f) => f == 'departmentId' ? none : null,
+        );
+        all.clear();
+        final empty = watchCourses().listen(all.add, onError: all.add);
+        await pumpEventQueue();
+        expect(all, isNotEmpty);
+        expect(all, everyElement('ret'));
+        await empty.cancel();
+      },
+    );
+
+    for (final (name, build, title, lie) in [
+      ('dersler', _courses, 'Derslerin yüklenemedi', 'Henüz dersin yok'),
+      (
+        'haftalar',
+        () => const CourseScreen(course: _bm305),
+        'Haftalar yüklenemedi',
+        'Henüz hafta yok',
+      ),
+    ]) {
+      check(
+        'internet yok, telefonda kopyası da yok: $name yok denmez',
+        build,
+        (t) async {
+          expect(find.text(lie), findsNothing);
+          await t.pump(const Duration(seconds: 5));
+          await settle(t, rounds: 1);
+          expect(find.text(title), findsOneWidget);
+          expect(find.text(lie), findsNothing);
+        },
+        world: () async {
+          final w = await staff();
+          backend.fakeDb = StuckDb(
+            () => StreamController<Never>().stream,
+            query: (_) => _Uncached(),
+          );
+          return w;
+        },
+      );
+    }
+
     check('internet yokken kaydedince kutu kapanır, satır bekler', list, (
       t,
     ) async {
@@ -966,7 +1262,49 @@ void main() {
         _event(w).collection('attendance').doc('n-2021120077'),
       );
       expect(a['listed'], true);
+      final e = await read(t, _enrollment(w, 'n-2021120077'));
+      expect(
+        (e['status'], e['name'], e['no']),
+        ('active', 'Yusuf Tekin', '2021120077'),
+      );
+      expect((e['departmentId'], e['kind']), ('bm', null));
     });
+
+    check(
+      'dersi bırakan yeniden eklenince adı, bölümü ve türü kalır',
+      list,
+      (t) async {
+        await t.ensureVisible(find.text('Derse ekle'));
+        await settle(t, rounds: 1);
+        await t.tap(find.text('Derse ekle'));
+        await settle(t);
+        final e = await read(t, _enrollment(w, 'n-2021120077'));
+        expect(e['status'], 'active');
+        expect(
+          (e['name'], e['no'], e['departmentId'], e['kind']),
+          ('Yusuf Can Tekin', '2021120077', 'mat', 'erasmus'),
+        );
+      },
+      world: () async {
+        final w = await staff();
+        await _enrollment(w, 'n-2021120077').set({
+          'instId': 'dpu',
+          'studentId': 'n-2021120077',
+          'name': 'Yusuf Can Tekin',
+          'no': '2021120077',
+          'departmentId': 'mat',
+          'status': 'dropped',
+          'kind': 'erasmus',
+          'source': 'manual',
+        });
+        // Kayıtta ad ve numara olmayabilir (öğrenci belgesi eksik).
+        await _event(w).collection('attendance').doc('n-2021120077').update({
+          'name': null,
+          'no': null,
+        });
+        return w;
+      },
+    );
 
     check(
       'odaktaki öğrencinin satırı 180 kişide görünür',

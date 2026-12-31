@@ -280,7 +280,7 @@ Future<SubmitResult> submit(Map<String, dynamic> receipt) async {
 }
 
 /// Bugünün dersleri: { teach: öğretmenin cihaza yükleyebileceği oturumlar, attend: öğrencinin listesinde olduğu oturumlar }.
-/// Her oturum: { id, title, courseId, roomId, kind, startAt, endAt, openAt, devices: [{ deviceId, no, ssid, psk }] }.
+/// Her oturum: { id, title, code, courseId, roomId, kind, startAt, endAt, openAt, devices: [{ deviceId, no, ssid, psk }] }.
 /// deviceNo verilirse o cihazın ağı da gelir (device; yoksa null): listede olmayan öğrenci etiketteki numarayla bağlanır.
 Future<
   ({
