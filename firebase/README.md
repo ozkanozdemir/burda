@@ -44,12 +44,12 @@ Etiket testi, firmware'e karşı doğrulanmış Python uygulamasıyla üretilen 
 
 ## Yayın
 
-2026-12-12'de `burda-yoklama`'ya yayınlandı: kurallar, indeksler ve 16 Function.
+Son yayın 2026-12-31, `burda-yoklama`: kurallar, indeksler ve 21 Function (ilk yayın 2026-12-12).
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes,functions --project burda-yoklama
 ```
 
-`summarize` hatada yeniden çağrılır (`retry`). Bu ayarın ilk yayınında komut onay ister: terminalde elle çalıştırıp onaylayın. `--force` kullanmayın, işlev silme onayını da atlar. `summaryDue` dizini hazır olana kadar `closeEvents` günlüğe hata yazar ama oturumları kapatmayı sürdürür.
+`summarize` hatada yeniden çağrılır (`retry`). Yeniden deneme bir işlevde ilk kez açılırken komut onay ister: terminalde elle çalıştırıp onaylayın. `--force` kullanmayın, işlev silme onayını da atlar. Yeni indeks eklendiyse önce `--only firestore:indexes` ile yayınlayın; durumu Firebase konsolunda "Enabled" olunca kalanını gönderin.
 
 İlk 2. nesil yayında Eventarc'ın servis hesabı izinleri birkaç dakikada yayılır; tetikleyiciler ilk denemede `Permission denied while using the Eventarc Service Agent` ile düşerse birkaç dakika sonra yeniden yayınlayın. Artifact Registry temizleme politikası kurulu: `europe-west3`'teki 1 günden eski derleme imajları silinir (`firebase functions:artifacts:setpolicy --location europe-west3 --days 1`).
